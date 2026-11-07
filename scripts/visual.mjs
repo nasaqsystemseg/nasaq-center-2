@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+// Visual QA capture harness.
+//
+//   npm run visual                 # capture every screen
+//   npm run visual -- students     # capture one screen
+//   npm run visual -- --dark       # capture every screen in dark mode
+//
+// Launches the built Electron app (out/) against a deterministic demo profile,
+// logs in as the admin, opens each screen at 1536x1024 and writes
+// artifacts/visual/<screen>[-dark].png. Unless --no-compare is given, the
+// matching reference image is fed to scripts/visual-compare.mjs which writes
+// .diff.png / .overlay.png / .json next to the screenshot.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { _electron as electron } from '@playwright/test';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PROFILE = path.join(ROOT, 'artifacts', 'visual-profile');
+const OUT = path.join(ROOT, 'artifacts', 'visual');
+const REFS = path.join(ROOT, 'reference', 'images');
+const DEVICE_ID = '0123456789abcdef01234567';
+
+/**
+ * Screen catalogue. `ref` is the reference image id from
+ * docs/spec/IMAGE_INDEX.md, `route` is the hash route, `title` is the h1 that
+ * proves the screen rendered. `prepare` runs after navigation and puts the
+ * screen in the state shown by the reference image (panels, tabs).
+ */
+const SCREENS = {
+  login: { ref: 's01', title: null },
+  dashboard: { ref: 's02', route: 'dashboard', title: 'الرئيسية' },
+  students: {
+    ref: 's03',
+    route: 'students/1',
+    title: 'الطلاب',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: /^طالب/ }).first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+    },
+  },
+  groups: {
+    ref: 's04',
+    route: 'groups',
+    title: 'المجموعات',
+    prepare: async (page) => {
+      const firstSession = page.locator('section button').first();
+      if (await firstSession.count()) {
+        await firstSession.click();
+        await page.waitForTimeout(250);
+      }
+    },
+  },
+  attendance: { ref: 's05', route: 'attendance', title: 'الحضور' },
+  archive: { ref: 's06', route: 'archive', title: 'الأرشيف' },
+  collection: { ref: 's07', route: 'collection', title: 'التحصيل' },
+  payments: { ref: 's07', route: 'payments', title: 'المدفوعات' },
+  expenses: { ref: 's08', route: 'expenses', title: 'المصروفات' },
+  handouts: { ref: 's09', route: 'handouts', title: 'المذكرات' },
+  exams: { ref: 's10', route: 'exams', title: 'الامتحانات' },
+  performance: { ref: 's11', route: 'performance', title: 'الأداء' },
+  reports: { ref: 's12', route: 'reports', title: 'التقارير' },
+  settings: { ref: 's13', route: 'settings', title: 'الإعدادات' },
+  system: { ref: 's14', route: 'system', title: 'معلومات النظام' },
+  barcode: { ref: 's15', route: 'barcode', title: 'الباركود' },
+};
+
+function parseArgs(argv) {
+  const screens = [];
+  let compare = true;
+  let dark = false;
+  for (const arg of argv) {
+    if (arg === '--no-compare') compare = false;
+    else if (arg === '--dark') dark = true;
+    else if (arg.startsWith('--')) {
+      console.error(`unknown option: ${arg}`);
+      process.exit(2);
+    } else screens.push(arg);
+  }
+  return { screens: screens.length ? screens : Object.keys(SCREENS), compare, dark };
+}
+
+function electronExecutable() {
+  const relative = fs.readFileSync(path.join(ROOT, 'node_modules', 'electron', 'path.txt'), 'utf8').trim();
+  return path.join(ROOT, 'node_modules', 'electron', 'dist', relative);
+}
+
+/** Seed the deterministic demo profile when it does not exist yet. */
+function ensureProfile() {
+  const dbFile = path.join(PROFILE, 'nasaq.db');
+  if (fs.existsSync(dbFile)) return;
+  if (!fs.existsSync(path.join(ROOT, 'out', 'main', 'index.js'))) {
+    throw new Error('Missing out/main/index.js — run `npm run build` (or `npm run seed:demo`) first.');
+  }
+  fs.rmSync(PROFILE, { recursive: true, force: true });
+  fs.mkdirSync(PROFILE, { recursive: true });
+  console.log('Seeding demo profile for visual QA…');
+  const result = spawnSync(electronExecutable(), ['.', '--seed-demo'], {
+    cwd: ROOT,
+    env: { ...process.env, NASAQ_DATA_DIR: PROFILE, NASAQ_DEVICE_ID: DEVICE_ID },
+    stdio: 'inherit',
+    windowsHide: true,
+  });
+  if (result.status !== 0) throw new Error(`Demo seed exited with code ${result.status}`);
+}
+
+async function launch() {
+  const app = await electron.launch({
+    args: ['.', '--force-device-scale-factor=1'],
+    cwd: ROOT,
+    env: { ...process.env, NASAQ_DATA_DIR: PROFILE, NASAQ_DEVICE_ID: DEVICE_ID },
+    timeout: 60_000,
+  });
+  const page = await app.firstWindow();
+  await page.waitForLoadState('domcontentloaded');
+  await page.setViewportSize({ width: 1536, height: 1024 }).catch(async () => {
+    // Some Electron versions refuse setViewportSize; resize the window instead.
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1536, 1024);
+    });
+  });
+  await page.waitForTimeout(150);
+  const size = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  if (size.w !== 1536 || size.h !== 1024) {
+    throw new Error(`Viewport is ${size.w}x${size.h}, expected 1536x1024 (device scale factor 1).`);
+  }
+  return { app, page };
+}
+
+async function login(page) {
+  await page.getByRole('button', { name: 'أدمن' }).click();
+  await page.getByLabel('اسم المستخدم').fill('admin');
+  await page.getByLabel('كلمة المرور', { exact: true }).fill('admin123');
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
+  await page.getByRole('heading', { level: 1, name: 'الرئيسية' }).waitFor({ timeout: 20_000 });
+}
+
+async function settle(page) {
+  await page.evaluate(() => document.fonts.ready);
+  // Let data queries finish: skeletons disappear when the query resolves.
+  await page
+    .waitForFunction(() => document.querySelectorAll('.animate-pulse').length === 0, null, { timeout: 6000 })
+    .catch(() => {});
+  await page.waitForTimeout(250);
+}
+
+async function setDarkMode(page) {
+  await page.evaluate(async () => {
+    await window.api.invoke('settings.update', { values: { 'theme.mode': 'dark' } });
+  });
+  await page.reload();
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(400);
+}
+
+async function capture(page, name, { dark, compare }) {
+  const suffix = dark ? '-dark' : '';
+  const file = path.join(OUT, `${name}${suffix}.png`);
+  await page.screenshot({ path: file, animations: 'disabled' });
+  console.log(`captured ${path.relative(ROOT, file)}`);
+  const ref = SCREENS[name].ref;
+  if (!compare || !ref) return;
+  const reference = path.join(REFS, `${ref}.png`);
+  if (!fs.existsSync(reference)) return;
+  const result = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'visual-compare.mjs'), file, reference, OUT], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  if (result.status !== 0) {
+    console.error(result.stderr.trim());
+    return;
+  }
+  console.log(result.stdout.trim());
+}
+
+async function main() {
+  const { screens, compare, dark } = parseArgs(process.argv.slice(2));
+  for (const name of screens) {
+    if (!SCREENS[name]) {
+      console.error(`unknown screen "${name}". Known: ${Object.keys(SCREENS).join(', ')}`);
+      process.exit(2);
+    }
+  }
+  fs.mkdirSync(OUT, { recursive: true });
+  ensureProfile();
+
+  const { app, page } = await launch();
+  try {
+    if (dark) await setDarkMode(page);
+
+    // Login is captured before authenticating; every other screen needs a session.
+    if (screens.includes('login')) {
+      await settle(page);
+      await capture(page, 'login', { dark, compare });
+    }
+
+    await login(page);
+
+    for (const name of screens) {
+      if (name === 'login') continue;
+      const screen = SCREENS[name];
+      await page.evaluate((route) => {
+        window.location.hash = `#/${route}`;
+      }, screen.route);
+      if (screen.title) {
+        await page.getByRole('heading', { level: 1, name: screen.title }).waitFor({ timeout: 20_000 });
+      }
+      await settle(page);
+      if (screen.prepare) await screen.prepare(page);
+      await settle(page);
+      await capture(page, name, { dark, compare });
+    }
+  } finally {
+    await app.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

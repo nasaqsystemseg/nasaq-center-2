@@ -139,7 +139,7 @@ export function BarcodeScreen() {
         }
       />
 
-      <div className="grid grid-cols-[minmax(0,1fr)_290px] items-start gap-3">
+      <div className="grid grid-cols-[290px_minmax(0,1fr)] items-start gap-3">
         <div className="flex flex-col gap-3">
           <Card className="p-3">
             <div className="flex flex-wrap items-end gap-2">
@@ -226,7 +226,7 @@ export function BarcodeScreen() {
           )}
 
           {!loading && rows.length > 0 && view === 'grid' && (
-            <div ref={printRef} className={`grid gap-2 ${columns === 2 ? 'grid-cols-2' : columns === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+            <div ref={printRef} className="grid grid-cols-4 gap-2">
               {rows.map((student) => (
                 <Card key={student.id} className="flex flex-col items-center gap-1.5 p-3 text-center">
                   {showLogo && <Logo variant="compact" />}
@@ -240,9 +240,9 @@ export function BarcodeScreen() {
                   <Barcode
                     value={student.code}
                     bcid={barcodeType}
-                    height={cardSize === 'large' ? 14 : cardSize === 'medium' ? 12 : 9}
-                    scale={cardSize === 'small' ? 1.6 : 2}
-                    className="h-auto w-full"
+                    height={cardSize === 'large' ? 20 : cardSize === 'medium' ? 18 : 16}
+                    scale={1.5}
+                    className="mx-auto h-11 w-auto max-w-full"
                   />
                   <div className="text-[9px] text-ink-faint">{student.gradeName ?? ''}{student.groupName ? ` · ${student.groupName}` : ''}</div>
                 </Card>
@@ -254,7 +254,7 @@ export function BarcodeScreen() {
             <Card className="overflow-hidden">
               <table className="w-full text-right">
                 <thead className="bg-tablehead">
-                  <tr className="h-10 text-tablehead text-ink-muted">
+                  <tr className="h-10 text-[12px] text-ink-muted">
                     <th className="px-3 font-semibold">الكود</th>
                     <th className="px-3 font-semibold">الطالب</th>
                     <th className="px-3 font-semibold">الصف</th>
@@ -308,7 +308,7 @@ export function BarcodeScreen() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-3">
+        <div className="order-first flex flex-col gap-3">
           <Card>
             <div className="flex items-center justify-between border-b border-line px-3 py-2.5">
               <h3 className="flex items-center gap-1.5 text-xs font-bold text-ink-strong">

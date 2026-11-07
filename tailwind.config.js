@@ -74,7 +74,6 @@ export default {
         page: '24px',
         card: '15px',
         kpi: '34px',
-        tablehead: '12px',
         helper: '11px',
       },
       transitionDuration: {

@@ -75,6 +75,12 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(Boolean(bootstrap?.settings['ui.sidebarCollapsed']));
   const license = bootstrap?.license;
 
+  // Layout constants are exposed as CSS variables so a SidePanel can reserve
+  // its own width without every screen having to coordinate with the shell.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--sidebar-w', collapsed ? '72px' : '200px');
+  }, [collapsed]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
@@ -100,7 +106,10 @@ export function AppShell() {
   return (
     <div className="fixed inset-x-0 bottom-0 top-titlebar bg-app">
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
-      <main className={`h-full overflow-y-auto transition-[margin] duration-200 ${collapsed ? 'ms-sidebarcol' : 'ms-sidebar'}`}>
+      <main
+        className="h-full overflow-y-auto transition-[margin] duration-200"
+        style={{ marginInlineStart: 'max(var(--sidebar-w, 200px), var(--panel-w, 0px))' }}
+      >
         <div className="mx-auto w-full max-w-[1420px] px-5 py-4">
           {license && (license.status === 'grace' || license.readOnly) && (
             <div className="mb-3 flex items-center justify-between rounded-[10px] border border-warning-border bg-warning-bg px-4 py-2.5 text-xs font-semibold text-warning">

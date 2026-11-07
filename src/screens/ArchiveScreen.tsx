@@ -283,7 +283,7 @@ export function ArchiveScreen() {
                   </div>
                   <table className="w-full border-collapse text-right">
                     <thead className="bg-tablehead">
-                      <tr className="h-10 border-b border-line text-tablehead text-ink-muted">
+                      <tr className="h-10 border-b border-line text-[12px] text-ink-muted">
                         <th className="px-3 font-semibold">#</th>
                         <th className="px-3 font-semibold">اسم الطالب</th>
                         <th className="px-3 font-semibold">الكود</th>

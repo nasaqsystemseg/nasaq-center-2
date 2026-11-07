@@ -74,7 +74,7 @@ export function DataTable<T>({
                 <th
                   key={col.key}
                   style={{ width: col.width }}
-                  className={`px-4 text-tablehead font-semibold text-ink-muted ${col.align === 'center' ? 'text-center' : col.align === 'end' ? 'text-left' : 'text-right'} ${col.className ?? ''}`}
+                  className={`px-4 text-[12px] font-semibold text-ink-muted ${col.align === 'center' ? 'text-center' : col.align === 'end' ? 'text-left' : 'text-right'} ${col.className ?? ''}`}
                 >
                   {col.header}
                 </th>

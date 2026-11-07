@@ -16,6 +16,15 @@ export interface SidePanelProps {
 export function SidePanel({ open, onClose, title, subtitle, children, footer, width = 400, headerExtra }: SidePanelProps) {
   useEffect(() => {
     if (!open) return;
+    const root = document.documentElement;
+    root.style.setProperty('--panel-w', `${width}px`);
+    return () => {
+      root.style.removeProperty('--panel-w');
+    };
+  }, [open, width]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -29,8 +38,8 @@ export function SidePanel({ open, onClose, title, subtitle, children, footer, wi
   if (!open) return null;
   return (
     <aside
-      className="fixed bottom-0 top-titlebar start-0 z-40 flex flex-col border-e border-line bg-surface shadow-panel animate-panel"
-      style={{ width }}
+      className="fixed bottom-0 top-titlebar z-40 flex flex-col border-e border-line bg-surface shadow-panel animate-panel"
+      style={{ width, insetInlineStart: 0 }}
       role="dialog"
       aria-modal="false"
     >
