@@ -1,0 +1,114 @@
+/* AUTO-GENERATED from docs/design/tokens.json - do not edit by hand. */
+/* Run: node scripts/gen-tokens.mjs */
+
+:root {
+  --color-primary-600: #2563EB;
+  --color-primary-700: #1D4ED8;
+  --color-primary-800: #1E3A8A;
+  --color-primary-50: #EFF6FF;
+  --color-primary-100: #DBEAFE;
+  --color-secondary: #10B981;
+  --color-success: #16A34A;
+  --color-success-bg: #E8F7EE;
+  --color-success-border: #BFE8CF;
+  --color-danger: #DC2626;
+  --color-danger-bg: #FDECEC;
+  --color-danger-border: #F6C4C4;
+  --color-warning: #B45309;
+  --color-warning-bg: #FEF3C7;
+  --color-warning-border: #F6E0A0;
+  --color-purple: #7C3AED;
+  --color-purple-bg: #F1EAFE;
+  --color-purple-border: #DCCBFA;
+  --color-neutral: #6B7280;
+  --color-neutral-bg: #F1F3F6;
+  --color-neutral-border: #DDE1E8;
+  --color-info: #2563EB;
+  --color-info-bg: #E8F0FE;
+  --color-text-strong: #0F2350;
+  --color-text-body: #334155;
+  --color-text-muted: #64748B;
+  --color-text-faint: #94A3B8;
+  --color-surface: #FFFFFF;
+  --color-app-bg: #F5F8FE;
+  --color-border: #E5EAF3;
+  --color-table-head: #F7F9FD;
+  --app-bg: var(--color-app-bg);
+}
+
+.dark {
+  --color-primary-600: #3B82F6;
+  --color-primary-700: #2563EB;
+  --color-primary-800: #BFD3FF;
+  --color-primary-50: #13213F;
+  --color-primary-100: #1B2D55;
+  --color-secondary: #34D399;
+  --color-success: #4ADE80;
+  --color-success-bg: #10261A;
+  --color-success-border: #1E4A31;
+  --color-danger: #F87171;
+  --color-danger-bg: #2B1313;
+  --color-danger-border: #5A2222;
+  --color-warning: #FBBF24;
+  --color-warning-bg: #2B2210;
+  --color-warning-border: #5A4617;
+  --color-purple: #A78BFA;
+  --color-purple-bg: #1F1836;
+  --color-purple-border: #3C2F66;
+  --color-neutral: #9CA3AF;
+  --color-neutral-bg: #1A2236;
+  --color-neutral-border: #2A3350;
+  --color-info: #60A5FA;
+  --color-info-bg: #13213F;
+  --color-text-strong: #E6ECF8;
+  --color-text-body: #C3CCDF;
+  --color-text-muted: #8A96B0;
+  --color-text-faint: #66728D;
+  --color-surface: #111A2E;
+  --color-app-bg: #0B1220;
+  --color-border: #1F2A44;
+  --color-table-head: #141F36;
+  --app-bg: var(--color-app-bg);
+}
+
+:root {
+  --radius-card: 14px;
+  --radius-control: 10px;
+  --radius-chip: 6px;
+  --radius-key: 10px;
+  --radius-popup: 16px;
+  --size-input-height: 44px;
+  --size-button-height: 40px;
+  --size-button-large: 60px;
+  --size-code-input-height: 56px;
+  --size-table-row: 52px;
+  --size-keypad-key: 56px;
+  --size-sidebar-width: 200px;
+  --size-sidebar-collapsed: 72px;
+  --size-panel-width: 400px;
+  --size-popup-width: 480px;
+  --size-title-bar: 36px;
+  --size-chip-height: 24px;
+  --size-kpi-icon: 48px;
+  --size-reference-viewport: 1536px 1024px;
+  --size-min-viewport: 1280px 720px;
+  --font-size-page-title: 24px;
+  --font-size-card-title: 15px;
+  --font-size-body: 14px;
+  --font-size-body-sm: 13px;
+  --font-size-table-head: 12px;
+  --font-size-helper: 11px;
+  --font-size-kpi: 34px;
+  --shadow-card: 0 2px 8px rgba(20,50,120,0.06);
+  --shadow-panel: 0 8px 24px rgba(20,50,120,0.12);
+  --shadow-popup: 0 16px 40px rgba(15,35,80,0.20);
+  --font-sans: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --motion-panel: 180ms;
+  --motion-popup: 120ms;
+  --motion-toast: 200ms;
+}
+
+:root {
+  --gradient-primary: linear-gradient(90deg, #1D4ED8, #2563EB);
+  --gradient-sidebar: linear-gradient(90deg, #1D4ED8, #2563EB);
+}

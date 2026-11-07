@@ -1,0 +1,951 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Archive,
+  BookMarked,
+  CalendarCheck,
+  ClipboardList,
+  Database,
+  GraduationCap,
+  LayoutDashboard,
+  Lock,
+  Palette,
+  Plus,
+  RotateCcw,
+  Save,
+  Settings2,
+  ShieldCheck,
+  UserCog,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
+import { Input, Select } from '@/components/ui/input';
+import { Checkbox, Switch } from '@/components/ui/toggle';
+import { Popup } from '@/components/ui/popup';
+import { SidePanel } from '@/components/ui/side-panel';
+import { Banner, EmptyState, Skeleton } from '@/components/ui/feedback';
+import { invoke, useQuery } from '@/services/api';
+import { useAppStore, usePerm } from '@/store/app';
+import { errorText, formatDateTime } from '@/lib/format';
+import { ADMIN_ONLY_KEYS, PERMISSION_LABELS, SECRETARY_DEFAULTS, type PermissionKey } from '@shared/permissions';
+
+interface UserRow {
+  id: number;
+  username: string;
+  displayName: string;
+  role: 'admin' | 'secretary';
+  status: 'active' | 'disabled';
+  lastLoginAt: string | null;
+  pinLength: number | null;
+  permissions: PermissionKey[];
+}
+
+interface MatrixRow {
+  key: PermissionKey;
+  allowed: boolean;
+  adminOnly: boolean;
+}
+
+interface BackupEntry {
+  id: number | null;
+  fileName: string;
+  path: string;
+  size: number;
+  at: string;
+  status: string;
+  integrityOk: boolean;
+}
+
+type Draft = Record<string, unknown>;
+
+const TABS = [
+  { key: 'general', label: 'عام', icon: <Settings2 size={15} /> },
+  { key: 'accounts', label: 'الحسابات والصلاحيات', icon: <UserCog size={15} /> },
+  { key: 'students', label: 'الطلاب والكود', icon: <Users size={15} /> },
+  { key: 'attendance', label: 'الحضور', icon: <CalendarCheck size={15} /> },
+  { key: 'collection', label: 'التحصيل والإعفاء', icon: <Wallet size={15} /> },
+  { key: 'groups', label: 'المجموعات', icon: <GraduationCap size={15} /> },
+  { key: 'handouts', label: 'المذكرات', icon: <BookMarked size={15} /> },
+  { key: 'exams', label: 'الامتحانات', icon: <ClipboardList size={15} /> },
+  { key: 'analytics', label: 'الأداء والتنبيهات', icon: <LayoutDashboard size={15} /> },
+  { key: 'archive', label: 'الأرشيف', icon: <Archive size={15} /> },
+  { key: 'backup', label: 'النسخ الاحتياطي', icon: <Database size={15} /> },
+  { key: 'security', label: 'الأمان والترخيص', icon: <ShieldCheck size={15} /> },
+  { key: 'ui', label: 'الواجهة', icon: <Palette size={15} /> },
+];
+
+const DAYS: { key: string; label: string }[] = [
+  { key: 'sun', label: 'الأحد' },
+  { key: 'mon', label: 'الإثنين' },
+  { key: 'tue', label: 'الثلاثاء' },
+  { key: 'wed', label: 'الأربعاء' },
+  { key: 'thu', label: 'الخميس' },
+  { key: 'fri', label: 'الجمعة' },
+  { key: 'sat', label: 'السبت' },
+];
+
+const PAGE_KEYS = Object.keys(PERMISSION_LABELS).filter((key) => key.startsWith('page.')) as PermissionKey[];
+const ACTION_KEYS = Object.keys(PERMISSION_LABELS).filter((key) => !key.startsWith('page.')) as PermissionKey[];
+
+function str(value: unknown, fallback = ''): string {
+  return value == null ? fallback : String(value);
+}
+function num(value: unknown, fallback = 0): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+function bool(value: unknown, fallback = false): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+export function SettingsScreen() {
+  const toast = useAppStore((s) => s.toast);
+  const bootstrap = useAppStore((s) => s.bootstrap);
+  const setBootstrap = useAppStore((s) => s.setBootstrap);
+  const navigate = useAppStore((s) => s.navigate);
+  const canManage = usePerm('settings.manage');
+  const canUsers = usePerm('users.manage');
+  const canBackup = usePerm('backup.manage');
+
+  const [tab, setTab] = useState('general');
+  const [draft, setDraft] = useState<Draft>({});
+  const [baseline, setBaseline] = useState<Draft>({});
+  const [saving, setSaving] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [userPanel, setUserPanel] = useState<'create' | 'edit' | null>(null);
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null);
+  const [matrix, setMatrix] = useState<MatrixRow[]>([]);
+  const [userForm, setUserForm] = useState({ username: '', displayName: '', role: 'secretary' as 'admin' | 'secretary', password: '', pin: '', pinLength: 4 });
+  const [userError, setUserError] = useState<string | null>(null);
+  const [pinTarget, setPinTarget] = useState<UserRow | null>(null);
+  const [pinValue, setPinValue] = useState('');
+  const [passwordTarget, setPasswordTarget] = useState<UserRow | null>(null);
+  const [passwordValue, setPasswordValue] = useState('');
+
+  const { data: settings, loading } = useQuery<Draft>('settings.get');
+  const { data: users, reload: reloadUsers } = useQuery<UserRow[]>('users.list', undefined, [], canUsers);
+  const { data: backups, reload: reloadBackups } = useQuery<BackupEntry[]>('backup.list', undefined, [], canBackup);
+
+  useEffect(() => {
+    if (settings && Object.keys(baseline).length === 0) {
+      setDraft(settings);
+      setBaseline(settings);
+    }
+  }, [settings, baseline]);
+
+  const set = (key: string, value: unknown) => setDraft((d) => ({ ...d, [key]: value }));
+  const changedKeys = useMemo(
+    () => Object.keys(draft).filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(baseline[key])),
+    [draft, baseline],
+  );
+
+  const save = async () => {
+    if (changedKeys.length === 0) {
+      toast('info', 'لا توجد تغييرات لحفظها');
+      return;
+    }
+    setSaving(true);
+    try {
+      const values: Draft = {};
+      for (const key of changedKeys) values[key] = draft[key];
+      await invoke('settings.update', { values });
+      const nextSettings = { ...(bootstrap?.settings ?? {}), ...values };
+      if (bootstrap) setBootstrap({ ...bootstrap, settings: nextSettings });
+      setBaseline(draft);
+      toast('success', `تم حفظ ${changedKeys.length} إعداد`);
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const cancel = () => {
+    setDraft(baseline);
+    toast('info', 'تم إلغاء التغييرات غير المحفوظة');
+  };
+
+  const resetSettings = async () => {
+    setBusy(true);
+    try {
+      const fresh = await invoke<Draft>('settings.reset');
+      setDraft(fresh);
+      setBaseline(fresh);
+      if (bootstrap) setBootstrap({ ...bootstrap, settings: fresh });
+      setResetOpen(false);
+      toast('success', 'تم إعادة ضبط الإعدادات');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openCreate = () => {
+    setEditingUser(null);
+    setMatrix(
+      Object.keys(PERMISSION_LABELS).map((key) => ({
+        key: key as PermissionKey,
+        allowed: SECRETARY_DEFAULTS.includes(key as PermissionKey),
+        adminOnly: ADMIN_ONLY_KEYS.includes(key as PermissionKey),
+      })),
+    );
+    setUserForm({ username: '', displayName: '', role: 'secretary', password: '', pin: '', pinLength: 4 });
+    setUserError(null);
+    setUserPanel('create');
+  };
+
+  const openEdit = async (user: UserRow) => {
+    setEditingUser(user);
+    setUserForm({ username: user.username, displayName: user.displayName, role: user.role, password: '', pin: '', pinLength: user.pinLength ?? 4 });
+    setUserError(null);
+    setUserPanel('edit');
+    try {
+      const rows = await invoke<MatrixRow[]>('users.matrix', { userId: user.id });
+      setMatrix(rows);
+    } catch (err) {
+      toast('error', errorText(err));
+    }
+  };
+
+  const saveUser = async () => {
+    setUserError(null);
+    if (userForm.displayName.trim().length < 2) return setUserError('الاسم المعروض مطلوب');
+    if (userPanel === 'create' && !/^[a-zA-Z0-9_.-]{3,40}$/.test(userForm.username.trim())) return setUserError('اسم المستخدم يجب أن يكون 3 أحرف إنجليزية على الأقل');
+    if (userPanel === 'create' && userForm.role === 'secretary' && !/^\d{4,6}$/.test(userForm.pin)) return setUserError('رمز الدخول يجب أن يكون من 4 إلى 6 أرقام');
+    if (userPanel === 'create' && userForm.role === 'admin' && userForm.password.length < 6) return setUserError('كلمة المرور يجب ألا تقل عن 6 أحرف');
+    setBusy(true);
+    try {
+      const permissions = matrix.filter((row) => row.allowed && !row.adminOnly).map((row) => row.key);
+      if (userPanel === 'create') {
+        await invoke('users.create', {
+          username: userForm.username.trim(),
+          displayName: userForm.displayName.trim(),
+          role: userForm.role,
+          password: userForm.role === 'admin' ? userForm.password : undefined,
+          pin: userForm.role === 'secretary' ? userForm.pin : undefined,
+          pinLength: userForm.role === 'secretary' ? userForm.pinLength : undefined,
+          permissions: userForm.role === 'secretary' ? permissions : undefined,
+        });
+        toast('success', 'تم إنشاء المستخدم');
+      } else if (editingUser) {
+        await invoke('users.update', {
+          id: editingUser.id,
+          displayName: userForm.displayName.trim(),
+          permissions: editingUser.role === 'secretary' ? permissions : undefined,
+        });
+        toast('success', 'تم تحديث المستخدم');
+      }
+      setUserPanel(null);
+      reloadUsers();
+    } catch (err) {
+      setUserError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleUserStatus = async (user: UserRow) => {
+    try {
+      await invoke('users.update', { id: user.id, status: user.status === 'active' ? 'disabled' : 'active' });
+      reloadUsers();
+      toast('success', user.status === 'active' ? 'تم إيقاف المستخدم' : 'تم تفعيل المستخدم');
+    } catch (err) {
+      toast('error', errorText(err));
+    }
+  };
+
+  const resetPin = async () => {
+    if (!pinTarget) return;
+    if (!/^\d{4,6}$/.test(pinValue)) {
+      toast('warning', 'رمز الدخول يجب أن يكون من 4 إلى 6 أرقام');
+      return;
+    }
+    setBusy(true);
+    try {
+      await invoke('users.resetPin', { id: pinTarget.id, pin: pinValue });
+      toast('success', 'تم تعيين رمز دخول جديد');
+      setPinTarget(null);
+      setPinValue('');
+      reloadUsers();
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetPassword = async () => {
+    if (!passwordTarget) return;
+    if (passwordValue.length < 6) {
+      toast('warning', 'كلمة المرور يجب ألا تقل عن 6 أحرف');
+      return;
+    }
+    setBusy(true);
+    try {
+      await invoke('users.resetPassword', { id: passwordTarget.id, password: passwordValue });
+      toast('success', 'تم تعيين كلمة مرور جديدة');
+      setPasswordTarget(null);
+      setPasswordValue('');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createBackup = async () => {
+    setBusy(true);
+    try {
+      await invoke('backup.create');
+      toast('success', 'تم إنشاء نسخة احتياطية');
+      reloadBackups();
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const activeTab = TABS.find((t) => t.key === tab) ?? TABS[0]!;
+
+  return (
+    <>
+      <PageHeader
+        subtitle="إعدادات السنتر والنظام"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="danger" size="sm" icon={<RotateCcw size={15} />} onClick={() => setResetOpen(true)} disabled={!canManage}>
+              إعادة ضبط الإعدادات
+            </Button>
+            <Button variant="secondary" onClick={cancel} disabled={changedKeys.length === 0}>إلغاء</Button>
+            <Button icon={<Save size={16} />} onClick={() => void save()} loading={saving} disabled={!canManage || changedKeys.length === 0}>
+              حفظ الإعدادات
+            </Button>
+          </div>
+        }
+      />
+
+      {!canManage && <Banner tone="warning" className="mb-3" icon={<Lock size={15} />}>إعدادات النظام متاحة للأدمن فقط.</Banner>}
+
+      <div className="grid grid-cols-[230px_minmax(0,1fr)] items-start gap-3">
+        <Card className="p-1.5">
+          {TABS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setTab(item.key)}
+              className={`mb-0.5 flex w-full items-center gap-2 rounded-[9px] px-3 py-2.5 text-right text-[12px] font-semibold transition-colors ${
+                tab === item.key ? 'bg-primary-50 text-primary-700' : 'text-ink-body hover:bg-neutral-bg'
+              }`}
+            >
+              <span className={tab === item.key ? 'text-primary-700' : 'text-ink-muted'}>{item.icon}</span>
+              <span className="flex-1">{item.label}</span>
+              {tab === item.key && <span className="h-1.5 w-1.5 rounded-full bg-primary-600" />}
+            </button>
+          ))}
+          <div className="mt-2 border-t border-line/60 p-2">
+            <div className="rounded-[8px] bg-app px-2 py-1.5 text-[9px] leading-4 text-ink-muted">
+              جميع التغييرات تُسجَّل في سجل العمليات مع المستخدم والوقت.
+            </div>
+          </div>
+        </Card>
+
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between rounded-control border border-line bg-surface px-4 py-2.5">
+            <div className="flex items-center gap-2 text-sm font-bold text-ink-strong">
+              <span className="text-primary-700">{activeTab.icon}</span>
+              {activeTab.label}
+            </div>
+            {changedKeys.length > 0 ? (
+              <Chip color="warning" size="sm">{changedKeys.length} تغيير غير محفوظ</Chip>
+            ) : (
+              <Chip color="success" size="sm">محفوظ</Chip>
+            )}
+          </div>
+
+          {loading && !settings && <Card className="p-4"><Skeleton className="h-60" /></Card>}
+
+          {settings && (
+            <>
+              {tab === 'general' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Section title="معلومات السنتر">
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input label="اسم السنتر" value={str(draft['center.name'])} onChange={(e) => set('center.name', e.target.value)} />
+                      <Input label="الشعار (مسار)" value={str(draft['center.logoPath'])} onChange={(e) => set('center.logoPath', e.target.value)} placeholder="اتركه فارغًا للشعار الافتراضي" />
+                      <Input label="العملة" value={str(draft['center.currency'])} onChange={(e) => set('center.currency', e.target.value)} />
+                      <Input label="السنة الدراسية" value={str(draft['center.schoolYear'])} onChange={(e) => set('center.schoolYear', e.target.value)} />
+                    </div>
+                    <div>
+                      <div className="mb-1.5 text-[11px] font-semibold text-ink-body">أيام الإجازة الأسبوعية</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {DAYS.map((day) => {
+                          const offDays = Array.isArray(draft['center.offDays']) ? (draft['center.offDays'] as string[]) : [];
+                          const checked = offDays.includes(day.key);
+                          return (
+                            <button
+                              key={day.key}
+                              type="button"
+                              onClick={() => set('center.offDays', checked ? offDays.filter((d) => d !== day.key) : [...offDays, day.key])}
+                              className={`rounded-chip border px-2.5 py-1 text-[11px] font-semibold ${
+                                checked ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-line text-ink-muted'
+                              }`}
+                            >
+                              {day.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input label="بداية العمل" type="time" value={str(draft['center.workStart'])} onChange={(e) => set('center.workStart', e.target.value)} className="num" />
+                      <Input label="نهاية العمل" type="time" value={str(draft['center.workEnd'])} onChange={(e) => set('center.workEnd', e.target.value)} className="num" />
+                    </div>
+                  </Section>
+
+                  <Section title="الإعدادات العامة">
+                    <div className="grid grid-cols-2 gap-3">
+                      <Select label="اللغة" value={str(draft['general.language'], 'ar')} onChange={(e) => set('general.language', e.target.value)} options={[{ value: 'ar', label: 'العربية' }]} />
+                      <Select
+                        label="المنطقة الزمنية"
+                        value={str(draft['general.timezone'])}
+                        onChange={(e) => set('general.timezone', e.target.value)}
+                        options={[
+                          { value: 'Africa/Cairo', label: 'القاهرة (UTC +02:00)' },
+                          { value: 'Asia/Riyadh', label: 'الرياض (UTC +03:00)' },
+                        ]}
+                      />
+                      <Select
+                        label="تنسيق التاريخ"
+                        value={str(draft['general.dateFormat'])}
+                        onChange={(e) => set('general.dateFormat', e.target.value)}
+                        options={[
+                          { value: 'YYYY/MM/DD', label: 'YYYY/MM/DD' },
+                          { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },
+                        ]}
+                      />
+                      <Select
+                        label="تنسيق الوقت"
+                        value={str(draft['general.timeFormat'], '12h')}
+                        onChange={(e) => set('general.timeFormat', e.target.value)}
+                        options={[
+                          { value: '12h', label: '12 ساعة (ص/م)' },
+                          { value: '24h', label: '24 ساعة' },
+                        ]}
+                      />
+                    </div>
+                  </Section>
+
+                  <Section title="خيارات العمل">
+                    <SwitchRow label="منع العمل بعد وقت الإغلاق" checked={bool(draft['general.preventWorkAfterClose'])} onChange={(v) => set('general.preventWorkAfterClose', v)} />
+                    <div className="flex items-end gap-3">
+                      <div className="flex-1">
+                        <SwitchRow label="قفل الشاشة بعد فترة خمول" checked={num(draft['general.idleLockMinutes'], 15) > 0} onChange={(v) => set('general.idleLockMinutes', v ? 15 : 1)} />
+                      </div>
+                      <Input label="مدة الخمول (دقيقة)" type="number" min={1} max={240} value={String(num(draft['general.idleLockMinutes'], 15))} onChange={(e) => set('general.idleLockMinutes', Number(e.target.value))} className="w-28 num" />
+                    </div>
+                    <SwitchRow label="عرض التنبيهات الفورية" checked={bool(draft['general.liveAlerts'])} onChange={(v) => set('general.liveAlerts', v)} />
+                  </Section>
+
+                  <Section title="إعدادات النظام">
+                    <SwitchRow label="تسجيل العمليات في السجل" checked={bool(draft['system.logActions'])} onChange={(v) => set('system.logActions', v)} />
+                    <SwitchRow label="تأكيد العمليات الحساسة" checked={bool(draft['system.confirmSensitive'])} onChange={(v) => set('system.confirmSensitive', v)} />
+                    <SwitchRow label="إظهار التلميحات" checked={bool(draft['system.showHints'])} onChange={(v) => set('system.showHints', v)} />
+                    <SwitchRow label="تشغيل الأصوات" checked={bool(draft['system.sounds'])} onChange={(v) => set('system.sounds', v)} />
+                    <SwitchRow label="التحديث الفوري للبيانات" checked={bool(draft['system.instantRefresh'])} onChange={(v) => set('system.instantRefresh', v)} />
+                  </Section>
+
+                  <Section title="الهوية البصرية">
+                    <div className="grid grid-cols-2 gap-3">
+                      <ColorField label="اللون الأساسي" value={str(draft['theme.primary'], '#2563EB')} onChange={(v) => set('theme.primary', v)} />
+                      <ColorField label="اللون الثانوي" value={str(draft['theme.secondary'], '#10B981')} onChange={(v) => set('theme.secondary', v)} />
+                    </div>
+                    <Select
+                      label="نمط النظام"
+                      value={str(draft['theme.mode'], 'light')}
+                      onChange={(e) => set('theme.mode', e.target.value)}
+                      options={[
+                        { value: 'light', label: 'فاتح' },
+                        { value: 'dark', label: 'داكن' },
+                      ]}
+                    />
+                    <div className="flex items-end gap-3">
+                      <div className="flex-1">
+                        <div className="text-[11px] font-semibold text-ink-body">حجم الخط</div>
+                        <input type="range" min={85} max={125} step={5} value={num(draft['theme.fontScale'], 100)} onChange={(e) => set('theme.fontScale', Number(e.target.value))} className="mt-2 w-full accent-[var(--color-primary-600)]" />
+                      </div>
+                      <span className="num text-xs font-bold text-ink-strong">{num(draft['theme.fontScale'], 100)}%</span>
+                    </div>
+                    <Select
+                      label="ترتيب الكيباد"
+                      value={str(draft['theme.keypadOrder'], 'calc')}
+                      onChange={(e) => set('theme.keypadOrder', e.target.value)}
+                      options={[
+                        { value: 'calc', label: 'آلة حاسبة (7 8 9)' },
+                        { value: 'asc', label: 'تصاعدي (1 2 3)' },
+                      ]}
+                    />
+                  </Section>
+
+                  <Section title="منطقة الخطر" tone="danger">
+                    <DangerRow
+                      label="تصفير بيانات التشغيل"
+                      description="يحذف الحضور والمدفوعات والمصروفات والمذكرات والامتحانات — لا يمكن التراجع."
+                      actionLabel="تصفير"
+                      onClick={() => toast('info', 'تصفير بيانات التشغيل يتطلب تأكيدًا إضافيًا — راجع الدعم الفني')}
+                    />
+                    <DangerRow
+                      label="إعادة ضبط الإعدادات"
+                      description="إرجاع كل الإعدادات إلى القيم الافتراضية."
+                      actionLabel="إعادة ضبط"
+                      onClick={() => setResetOpen(true)}
+                    />
+                    <DangerRow
+                      label="قفل البرنامج الآن"
+                      description="إغلاق الجلسة الحالية وطلب تسجيل الدخول مجددًا."
+                      actionLabel="قفل"
+                      onClick={() => void invoke('auth.lock').catch(() => undefined)}
+                    />
+                  </Section>
+                </div>
+              )}
+
+              {tab === 'accounts' && (
+                <div className="flex flex-col gap-3">
+                  <Card className="overflow-hidden">
+                    <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+                      <h3 className="text-sm font-bold text-ink-strong">المستخدمون</h3>
+                      <Button size="sm" icon={<Plus size={14} />} onClick={openCreate} disabled={!canUsers}>إضافة سكرتير</Button>
+                    </div>
+                    <table className="w-full text-right">
+                      <thead className="bg-tablehead text-[11px] text-ink-muted">
+                        <tr className="h-9">
+                          <th className="px-3 font-semibold">الاسم</th>
+                          <th className="px-3 font-semibold">اسم المستخدم</th>
+                          <th className="px-3 font-semibold">الدور</th>
+                          <th className="px-3 font-semibold">الحالة</th>
+                          <th className="px-3 font-semibold">آخر دخول</th>
+                          <th className="px-3 font-semibold">إجراءات</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(users ?? []).map((user) => (
+                          <tr key={user.id} className="h-12 border-b border-line/50 text-xs">
+                            <td className="px-3 font-semibold text-ink-strong">{user.displayName}</td>
+                            <td className="px-3 text-ink-muted">{user.username}</td>
+                            <td className="px-3"><Chip size="sm" color={user.role === 'admin' ? 'purple' : 'primary'}>{user.role === 'admin' ? 'مدير' : 'سكرتير'}</Chip></td>
+                            <td className="px-3"><Chip size="sm" color={user.status === 'active' ? 'success' : 'neutral'}>{user.status === 'active' ? 'نشط' : 'موقوف'}</Chip></td>
+                            <td className="num px-3 text-[10px] text-ink-muted">{user.lastLoginAt ? formatDateTime(user.lastLoginAt) : '—'}</td>
+                            <td className="px-3">
+                              <div className="flex items-center gap-1">
+                                <Button size="sm" variant="secondary" onClick={() => void openEdit(user)}>تعديل</Button>
+                                <Button size="sm" variant="secondary" onClick={() => { setPinTarget(user); setPinValue(''); }} disabled={user.role !== 'secretary'}>رمز</Button>
+                                <Button size="sm" variant="secondary" onClick={() => { setPasswordTarget(user); setPasswordValue(''); }} disabled={user.role !== 'admin'}>كلمة سر</Button>
+                                <Button size="sm" variant={user.status === 'active' ? 'danger' : 'success'} onClick={() => void toggleUserStatus(user)}>
+                                  {user.status === 'active' ? 'إيقاف' : 'تفعيل'}
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                        {(users ?? []).length === 0 && <tr><td colSpan={6}><EmptyState title="لا يوجد مستخدمون" /></td></tr>}
+                      </tbody>
+                    </table>
+                  </Card>
+                  <Banner tone="info">
+                    لا يتم حذف المستخدمين نهائيًا — الإيقاف يمنع الدخول ويحفظ سجل العمليات. الصلاحيات الإدارية لا تُمنح للسكرتير.
+                  </Banner>
+                </div>
+              )}
+
+              {tab === 'students' && (
+                <Section title="الطلاب والكود">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input label="رقم بداية الكود" type="number" value={String(num(draft['students.codeStart'], 1001))} onChange={(e) => set('students.codeStart', Number(e.target.value))} className="num" />
+                    <Input label="عدد أرقام الكود" type="number" min={1} max={8} value={String(num(draft['students.codeDigits'], 4))} onChange={(e) => set('students.codeDigits', Number(e.target.value))} className="num" />
+                  </div>
+                  <SwitchRow label="منع تكرار الكود (دائم)" checked={bool(draft['students.duplicatePrevention'], true)} onChange={(v) => set('students.duplicatePrevention', v)} />
+                  <Banner tone="info">الكود يُولَّد تلقائيًا عند إضافة الطالب ويبدأ من رقم البداية. لا يمكن أن يتكرر كود طالبين.</Banner>
+                </Section>
+              )}
+
+              {tab === 'attendance' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Section title="وسائل التسجيل">
+                    <SwitchRow label="تفعيل الباركود" checked={bool(draft['attendance.barcodeEnabled'], true)} onChange={(v) => set('attendance.barcodeEnabled', v)} />
+                    <SwitchRow label="تفعيل الكيباد" checked={bool(draft['attendance.keypadEnabled'], true)} onChange={(v) => set('attendance.keypadEnabled', v)} />
+                    <SwitchRow label="تسجيل «متأخر»" checked={bool(draft['attendance.allowLate'])} onChange={(v) => set('attendance.allowLate', v)} />
+                    <SwitchRow label="تفعيل التعويض" checked={bool(draft['attendance.makeupEnabled'], true)} onChange={(v) => set('attendance.makeupEnabled', v)} />
+                    <SwitchRow label="تفعيل أصوات الحضور" checked={bool(draft['attendance.soundsEnabled'], true)} onChange={(v) => set('attendance.soundsEnabled', v)} />
+                  </Section>
+                  <Section title="التنبيهات والقواعد">
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input label="عدد الغيابات للتنبيه" type="number" min={1} max={30} value={String(num(draft['attendance.absenceThreshold'], 4))} onChange={(e) => set('attendance.absenceThreshold', Number(e.target.value))} className="num" />
+                      <Input label="الغيابات المتتالية" type="number" min={1} max={20} value={String(num(draft['attendance.consecutiveAbsenceThreshold'], 3))} onChange={(e) => set('attendance.consecutiveAbsenceThreshold', Number(e.target.value))} className="num" />
+                    </div>
+                    <SwitchRow label="تحذير خارج المجموعة" checked={bool(draft['attendance.outsideGroupWarning'], true)} onChange={(v) => set('attendance.outsideGroupWarning', v)} />
+                    <SwitchRow label="منع حضور المتأخر في الدفع" checked={bool(draft['attendance.blockLatePayment'])} onChange={(v) => set('attendance.blockLatePayment', v)} />
+                  </Section>
+                </div>
+              )}
+
+              {tab === 'collection' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Section title="نظام التحصيل">
+                    <Select
+                      label="نظام الدفع"
+                      value={str(draft['collection.mode'], 'monthly')}
+                      onChange={(e) => set('collection.mode', e.target.value)}
+                      options={[
+                        { value: 'monthly', label: 'شهري — سعر لكل صف' },
+                        { value: 'per_session', label: 'بالحصة — سعر الحصة' },
+                      ]}
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input label="فترة السماح (يوم)" type="number" min={0} max={31} value={String(num(draft['collection.graceDays'], 7))} onChange={(e) => set('collection.graceDays', Number(e.target.value))} className="num" />
+                      <Input label="الحصص المسموح بدينها" type="number" min={0} max={30} value={String(num(draft['collection.debtSessions'], 1))} onChange={(e) => set('collection.debtSessions', Number(e.target.value))} className="num" />
+                      <Input label="بدء الاستحقاق بعد يوم" type="number" min={1} max={28} value={String(num(draft['collection.startAfterDay'], 15))} onChange={(e) => set('collection.startAfterDay', Number(e.target.value))} className="num" />
+                    </div>
+                    <SwitchRow label="تسجيل الدفع من الحضور" checked={bool(draft['collection.payFromAttendance'], true)} onChange={(v) => set('collection.payFromAttendance', v)} />
+                    <SwitchRow label="طباعة الإيصال" checked={bool(draft['collection.printReceipt'])} onChange={(v) => set('collection.printReceipt', v)} />
+                  </Section>
+                  <Section title="الإعفاء وحجز المذكرات">
+                    <SwitchRow label="تفعيل الإعفاء" checked={bool(draft['collection.exemptionEnabled'], true)} onChange={(v) => set('collection.exemptionEnabled', v)} />
+                    <Select
+                      label="نوع الإعفاء"
+                      value={str(draft['collection.exemptionType'], 'both')}
+                      onChange={(e) => set('collection.exemptionType', e.target.value)}
+                      options={[
+                        { value: 'full', label: 'كامل' },
+                        { value: 'percent', label: 'نسبة' },
+                        { value: 'both', label: 'كامل ونسبة' },
+                      ]}
+                    />
+                    <Select
+                      label="نمط حجز المذكرة"
+                      value={str(draft['collection.reservationMode'], 'none')}
+                      onChange={(e) => set('collection.reservationMode', e.target.value)}
+                      options={[
+                        { value: 'none', label: 'بدون حجز' },
+                        { value: 'deposit', label: 'عربون' },
+                        { value: 'full', label: 'دفع كامل' },
+                      ]}
+                    />
+                    <Banner tone="info">الإعفاء من صلاحيات الأدمن فقط، وكل تغيير يُسجَّل في سجل العمليات.</Banner>
+                  </Section>
+                </div>
+              )}
+
+              {tab === 'groups' && (
+                <Section title="المجموعات">
+                  <SwitchRow label="منع تعارض الأوقات" checked={bool(draft['groups.preventTimeConflict'], true)} onChange={(v) => set('groups.preventTimeConflict', v)} />
+                  <Banner tone="info">إنشاء المجموعات وتعديل الأيام والأوقات وإضافة يوم خاص يتم من شاشة «المجموعات».</Banner>
+                  <Button variant="secondary" onClick={() => navigate('groups')}>فتح شاشة المجموعات</Button>
+                </Section>
+              )}
+
+              {tab === 'handouts' && (
+                <Section title="المذكرات">
+                  <SwitchRow label="حجز قبل الدفع" checked={bool(draft['handouts.allowReserveBeforePay'], true)} onChange={(v) => set('handouts.allowReserveBeforePay', v)} />
+                  <SwitchRow label="منع التسليم بدون دفع" checked={bool(draft['handouts.blockDeliveryWithoutPayment'])} onChange={(v) => set('handouts.blockDeliveryWithoutPayment', v)} />
+                  <Input label="اعتبار الحجز متأخرًا بعد (يوم)" type="number" min={1} max={60} value={String(num(draft['handouts.reserveLateDays'], 7))} onChange={(e) => set('handouts.reserveLateDays', Number(e.target.value))} className="w-48 num" />
+                  <Button variant="secondary" onClick={() => navigate('handouts')}>فتح شاشة المذكرات</Button>
+                </Section>
+              )}
+
+              {tab === 'exams' && (
+                <Section title="الامتحانات">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input label="درجة النجاح %" type="number" min={1} max={100} value={String(num(draft['exams.passPercent'], 50))} onChange={(e) => set('exams.passPercent', Number(e.target.value))} className="num" />
+                    <Input label="حد اللون الأخضر %" type="number" min={1} max={100} value={String(num(draft['exams.greenAtLeastPct'], 85))} onChange={(e) => set('exams.greenAtLeastPct', Number(e.target.value))} className="num" />
+                  </div>
+                  <Banner tone="info">تُستخدم هذه القيم في شرائح توزيع الدرجات وتقييم الامتحانات.</Banner>
+                </Section>
+              )}
+
+              {tab === 'analytics' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Section title="نسب Score">
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input label="وزن الدرجات %" type="number" min={0} max={100} value={String(num(draft['analytics.degreeWeight'], 70))} onChange={(e) => set('analytics.degreeWeight', Number(e.target.value))} className="num" />
+                      <Input label="وزن الحضور %" type="number" min={0} max={100} value={String(num(draft['analytics.attendanceWeight'], 30))} onChange={(e) => set('analytics.attendanceWeight', Number(e.target.value))} className="num" />
+                      <Input label="حد خطر حضور المجموعة %" type="number" min={0} max={100} value={String(num(draft['analytics.riskAttendancePercent'], 70))} onChange={(e) => set('analytics.riskAttendancePercent', Number(e.target.value))} className="num" />
+                      <Input label="نقاط التراجع" type="number" min={1} max={100} value={String(num(draft['analytics.declinePoints'], 10))} onChange={(e) => set('analytics.declinePoints', Number(e.target.value))} className="num" />
+                    </div>
+                  </Section>
+                  <Section title="أنواع التنبيهات">
+                    <SwitchRow label="تنبيهات الدفع" checked={bool(draft['alerts.payment'], true)} onChange={(v) => set('alerts.payment', v)} />
+                    <SwitchRow label="تنبيهات الغياب" checked={bool(draft['alerts.absence'], true)} onChange={(v) => set('alerts.absence', v)} />
+                    <SwitchRow label="تنبيهات المذكرات" checked={bool(draft['alerts.handouts'], true)} onChange={(v) => set('alerts.handouts', v)} />
+                    <SwitchRow label="تنبيه حضور المجموعات" checked={bool(draft['alerts.groupAttendance'], true)} onChange={(v) => set('alerts.groupAttendance', v)} />
+                  </Section>
+                </div>
+              )}
+
+              {tab === 'archive' && (
+                <Section title="الأرشيف">
+                  <Input label="مدة الاحتفاظ (يوم، 0 = دائم)" type="number" min={0} max={36500} value={String(num(draft['archive.retentionDays'], 0))} onChange={(e) => set('archive.retentionDays', Number(e.target.value))} className="w-56 num" />
+                  <Banner tone="info">لا تُحذف السجلات تلقائيًا عندما تكون المدة 0. أرشفة الطلاب لا تحذف حضورهم أو مدفوعاتهم.</Banner>
+                  <Button variant="secondary" onClick={() => navigate('archive')}>فتح الأرشيف</Button>
+                </Section>
+              )}
+
+              {tab === 'backup' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Section title="إعدادات النسخ الاحتياطي">
+                    <SwitchRow label="نسخ احتياطي يومي" checked={bool(draft['backup.dailyEnabled'], true)} onChange={(v) => set('backup.dailyEnabled', v)} />
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input label="وقت النسخ اليومي" type="time" value={str(draft['backup.dailyTime'], '22:00')} onChange={(e) => set('backup.dailyTime', e.target.value)} className="num" />
+                      <Input label="عدد النسخ المحتفظ بها" type="number" min={7} max={365} value={String(num(draft['backup.retention'], 14))} onChange={(e) => set('backup.retention', Number(e.target.value))} className="num" />
+                    </div>
+                    <Input label="مكان النسخ" value={str(draft['backup.location'])} onChange={(e) => set('backup.location', e.target.value)} placeholder="المسار الافتراضي" />
+                    <Button icon={<Database size={15} />} onClick={() => void createBackup()} loading={busy} disabled={!canBackup}>إنشاء نسخة الآن</Button>
+                  </Section>
+                  <Section title="النسخ المتاحة">
+                    {(backups ?? []).slice(0, 6).map((backup) => (
+                      <div key={backup.path} className="flex items-center justify-between border-b border-line/50 py-2 last:border-0">
+                        <div className="min-w-0">
+                          <div className="truncate text-[11px] font-semibold text-ink-body">{backup.fileName}</div>
+                          <div className="num text-[9px] text-ink-faint">{formatDateTime(backup.at)} · {(backup.size / 1024 / 1024).toFixed(1)} MB</div>
+                        </div>
+                        <Chip size="sm" color={backup.integrityOk ? 'success' : 'danger'}>{backup.integrityOk ? 'سليمة' : 'تحتاج فحص'}</Chip>
+                      </div>
+                    ))}
+                    {(backups ?? []).length === 0 && <EmptyState title="لا توجد نسخ" description="أنشئ نسخة احتياطية الآن" />}
+                    <Button variant="secondary" onClick={() => navigate('system')}>إدارة النسخ من معلومات النظام</Button>
+                  </Section>
+                </div>
+              )}
+
+              {tab === 'security' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Section title="الترخيص">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-ink-muted">الحالة</span>
+                      <Chip color={bootstrap?.license.status === 'active' ? 'success' : 'warning'}>{bootstrap?.license.status === 'active' ? 'مفعل' : bootstrap?.license.status === 'grace' ? 'فترة سماح' : bootstrap?.license.status === 'expired' ? 'منتهي' : 'غير مفعل'}</Chip>
+                    </div>
+                    <InfoLine label="الجهاز" value={bootstrap?.license.deviceIdFormatted ?? '—'} />
+                    <InfoLine label="تاريخ التفعيل" value={bootstrap?.license.activatedAt ? formatDateTime(bootstrap.license.activatedAt) : '—'} />
+                    <InfoLine label="تاريخ الانتهاء" value={bootstrap?.license.expiresAt ?? '—'} />
+                    <InfoLine label="الأيام المتبقية" value={bootstrap?.license.daysLeft == null ? '—' : String(bootstrap.license.daysLeft)} />
+                    <Banner tone="info">لتجديد الترخيص أو تغييره استخدم شاشة التفعيل عند تشغيل البرنامج.</Banner>
+                  </Section>
+                  <Section title="الأمان">
+                    <SwitchRow label="تأكيد العمليات الحساسة" checked={bool(draft['system.confirmSensitive'], true)} onChange={(v) => set('system.confirmSensitive', v)} />
+                    <SwitchRow label="تسجيل العمليات" checked={bool(draft['system.logActions'], true)} onChange={(v) => set('system.logActions', v)} />
+                    <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[11px] leading-5 text-primary-700">
+                      قاعدة البيانات مشفّرة بـ SQLCipher. كلمات المرور محفوظة بـ Argon2id. لا توجد اتصالات شبكة أثناء التشغيل.
+                    </div>
+                    <Button variant="secondary" onClick={() => navigate('system')}>فتح معلومات النظام</Button>
+                  </Section>
+                </div>
+              )}
+
+              {tab === 'ui' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Section title="المظهر">
+                    <Select
+                      label="نمط النظام"
+                      value={str(draft['theme.mode'], 'light')}
+                      onChange={(e) => set('theme.mode', e.target.value)}
+                      options={[
+                        { value: 'light', label: 'فاتح' },
+                        { value: 'dark', label: 'داكن' },
+                      ]}
+                    />
+                    <div className="flex items-end gap-3">
+                      <div className="flex-1">
+                        <div className="text-[11px] font-semibold text-ink-body">حجم الخط</div>
+                        <input type="range" min={85} max={125} step={5} value={num(draft['theme.fontScale'], 100)} onChange={(e) => set('theme.fontScale', Number(e.target.value))} className="mt-2 w-full accent-[var(--color-primary-600)]" />
+                      </div>
+                      <span className="num text-xs font-bold text-ink-strong">{num(draft['theme.fontScale'], 100)}%</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <ColorField label="الأساسي" value={str(draft['theme.primary'], '#2563EB')} onChange={(v) => set('theme.primary', v)} />
+                      <ColorField label="الثانوي" value={str(draft['theme.secondary'], '#10B981')} onChange={(v) => set('theme.secondary', v)} />
+                    </div>
+                  </Section>
+                  <Section title="الحركة والكيباد">
+                    <SwitchRow label="تقليل الحركة" checked={bool(draft['theme.reduceMotion'])} onChange={(v) => set('theme.reduceMotion', v)} />
+                    <SwitchRow label="طي القائمة الجانبية" checked={bool(draft['ui.sidebarCollapsed'])} onChange={(v) => set('ui.sidebarCollapsed', v)} />
+                    <Select
+                      label="ترتيب الكيباد"
+                      value={str(draft['theme.keypadOrder'], 'calc')}
+                      onChange={(e) => set('theme.keypadOrder', e.target.value)}
+                      options={[
+                        { value: 'calc', label: 'آلة حاسبة (7 8 9)' },
+                        { value: 'asc', label: 'تصاعدي (1 2 3)' },
+                      ]}
+                    />
+                  </Section>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between rounded-control border border-line bg-surface px-4 py-2.5">
+                <span className="text-[11px] text-ink-muted">
+                  {changedKeys.length > 0 ? `${changedKeys.length} تغيير بانتظار الحفظ` : 'جميع التغييرات مطبقة'}
+                </span>
+                <div className="flex gap-2">
+                  <Button variant="secondary" onClick={cancel} disabled={changedKeys.length === 0}>إلغاء</Button>
+                  <Button icon={<Save size={15} />} onClick={() => void save()} loading={saving} disabled={!canManage || changedKeys.length === 0}>حفظ الإعدادات</Button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <SidePanel
+        open={userPanel != null}
+        onClose={() => setUserPanel(null)}
+        width={520}
+        title={userPanel === 'create' ? 'إضافة مستخدم' : 'تعديل مستخدم'}
+        subtitle="الصلاحيات تُطبَّق في العملية الرئيسية وليست مجرد إخفاء أزرار"
+        footer={
+          <div className="flex gap-2">
+            <Button fullWidth onClick={() => void saveUser()} loading={busy}>{userPanel === 'create' ? 'إنشاء المستخدم' : 'حفظ التعديلات'}</Button>
+            <Button variant="secondary" onClick={() => setUserPanel(null)}>إلغاء</Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          {userPanel === 'create' && (
+            <>
+              <Input label="اسم المستخدم *" value={userForm.username} onChange={(e) => setUserForm({ ...userForm, username: e.target.value })} dir="ltr" className="text-left" placeholder="secretary1" />
+              <Input label="الاسم المعروض *" value={userForm.displayName} onChange={(e) => setUserForm({ ...userForm, displayName: e.target.value })} placeholder="مثال: أحمد سامي" />
+              <Select
+                label="الدور *"
+                value={userForm.role}
+                onChange={(e) => setUserForm({ ...userForm, role: e.target.value as 'admin' | 'secretary' })}
+                options={[
+                  { value: 'secretary', label: 'سكرتير' },
+                  { value: 'admin', label: 'مدير' },
+                ]}
+              />
+              {userForm.role === 'secretary' ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <Input label="رمز الدخول (4-6 أرقام) *" value={userForm.pin} onChange={(e) => setUserForm({ ...userForm, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} dir="ltr" className="text-center" />
+                  <Input label="عدد الأرقام" type="number" min={4} max={6} value={String(userForm.pinLength)} onChange={(e) => setUserForm({ ...userForm, pinLength: Number(e.target.value) })} className="num" />
+                </div>
+              ) : (
+                <Input label="كلمة المرور (6 أحرف على الأقل) *" type="password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} />
+              )}
+            </>
+          )}
+          {userPanel === 'edit' && editingUser && (
+            <>
+              <Input label="الاسم المعروض *" value={userForm.displayName} onChange={(e) => setUserForm({ ...userForm, displayName: e.target.value })} />
+              <div className="rounded-[9px] bg-neutral-bg px-3 py-2 text-[11px] text-ink-muted">
+                اسم المستخدم: <b className="text-ink-strong">{editingUser.username}</b> · الدور: <b className="text-ink-strong">{editingUser.role === 'admin' ? 'مدير' : 'سكرتير'}</b>
+              </div>
+            </>
+          )}
+
+          {editingUser?.role !== 'admin' && userForm.role !== 'admin' && (
+            <div className="flex flex-col gap-3">
+              <div className="text-xs font-bold text-ink-strong">مصفوفة الصلاحيات</div>
+              <PermissionGroup title="الصفحات" rows={matrix.filter((m) => PAGE_KEYS.includes(m.key))} onToggle={(key, allowed) => setMatrix((rows) => rows.map((r) => (r.key === key ? { ...r, allowed } : r)))} />
+              <PermissionGroup title="العمليات" rows={matrix.filter((m) => ACTION_KEYS.includes(m.key))} onToggle={(key, allowed) => setMatrix((rows) => rows.map((r) => (r.key === key ? { ...r, allowed } : r)))} />
+            </div>
+          )}
+
+          {userError && <Banner tone="danger">{userError}</Banner>}
+        </div>
+      </SidePanel>
+
+      <Popup open={pinTarget != null} onClose={() => setPinTarget(null)} title="تعيين رمز دخول" confirmLabel="تعيين" onConfirm={() => void resetPin()} loading={busy}>
+        <div className="flex flex-col gap-3">
+          <div className="text-xs text-ink-muted">المستخدم: <b className="text-ink-strong">{pinTarget?.displayName}</b></div>
+          <Input label="رمز الدخول الجديد" value={pinValue} onChange={(e) => setPinValue(e.target.value.replace(/\D/g, '').slice(0, 6))} dir="ltr" className="text-center" autoFocus />
+        </div>
+      </Popup>
+
+      <Popup open={passwordTarget != null} onClose={() => setPasswordTarget(null)} title="تعيين كلمة مرور" confirmLabel="تعيين" onConfirm={() => void resetPassword()} loading={busy}>
+        <div className="flex flex-col gap-3">
+          <div className="text-xs text-ink-muted">المستخدم: <b className="text-ink-strong">{passwordTarget?.displayName}</b></div>
+          <Input label="كلمة المرور الجديدة" type="password" value={passwordValue} onChange={(e) => setPasswordValue(e.target.value)} autoFocus />
+        </div>
+      </Popup>
+
+      <Popup open={resetOpen} onClose={() => setResetOpen(false)} title="إعادة ضبط الإعدادات" confirmLabel="إعادة الضبط" danger onConfirm={() => void resetSettings()} loading={busy}>
+        <Banner tone="danger">سيتم إرجاع جميع الإعدادات إلى القيم الافتراضية. البيانات التشغيلية (الطلاب، الحضور، المدفوعات) لن تتأثر. لا يمكن التراجع.</Banner>
+      </Popup>
+    </>
+  );
+}
+
+function Section({ title, children, tone = 'default' }: { title: string; children: React.ReactNode; tone?: 'default' | 'danger' }) {
+  return (
+    <Card className={`p-4 ${tone === 'danger' ? 'border-danger-border' : ''}`}>
+      <h3 className={`mb-3 text-sm font-bold ${tone === 'danger' ? 'text-danger' : 'text-ink-strong'}`}>{title}</h3>
+      <div className="flex flex-col gap-3">{children}</div>
+    </Card>
+  );
+}
+
+function SwitchRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-[12px] text-ink-body">{label}</span>
+      <Switch checked={checked} onChange={onChange} />
+    </div>
+  );
+}
+
+function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <div className="mb-1.5 text-[11px] font-semibold text-ink-body">{label}</div>
+      <div className="flex items-center gap-2">
+        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="h-9 w-12 cursor-pointer rounded border border-line bg-surface p-0.5" aria-label={label} />
+        <Input value={value} onChange={(e) => onChange(e.target.value)} dir="ltr" className="text-left" />
+      </div>
+    </div>
+  );
+}
+
+function DangerRow({ label, description, actionLabel, onClick }: { label: string; description: string; actionLabel: string; onClick: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-[9px] border border-danger-border bg-danger-bg/30 px-3 py-2">
+      <div>
+        <div className="text-[12px] font-bold text-danger">{label}</div>
+        <div className="text-[10px] text-ink-muted">{description}</div>
+      </div>
+      <Button variant="danger" size="sm" onClick={onClick}>{actionLabel}</Button>
+    </div>
+  );
+}
+
+function InfoLine({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between border-b border-line/50 py-1.5 text-[11px] last:border-0">
+      <span className="text-ink-muted">{label}</span>
+      <span className="num font-semibold text-ink-strong">{value}</span>
+    </div>
+  );
+}
+
+function PermissionGroup({ title, rows, onToggle }: { title: string; rows: MatrixRow[]; onToggle: (key: PermissionKey, allowed: boolean) => void }) {
+  return (
+    <div>
+      <div className="mb-1.5 text-[10px] font-bold text-ink-muted">{title}</div>
+      <div className="grid grid-cols-2 gap-1.5">
+        {rows.map((row) => (
+          <div key={row.key} className={`flex items-center justify-between rounded-[7px] border px-2 py-1.5 ${row.adminOnly ? 'border-line bg-neutral-bg/50 opacity-60' : 'border-line'}`}>
+            <span className="text-[10px] text-ink-body">{PERMISSION_LABELS[row.key]}</span>
+            {row.adminOnly ? (
+              <span className="text-[8px] text-ink-faint">أدمن فقط</span>
+            ) : (
+              <Checkbox checked={row.allowed} onChange={(v) => onToggle(row.key, v)} />
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

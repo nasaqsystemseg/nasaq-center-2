@@ -1,0 +1,229 @@
+import { z } from 'zod';
+import type { IpcRegistry } from './registry';
+import { hasPermission } from '../services/permissions';
+import {
+  registerSubscriptionPayment,
+  cancelPayment,
+  listPaymentOperations,
+  paymentOperationCounts,
+  getPaymentDetail,
+  recentPaymentOperations,
+  revenueBetween,
+  studentPaidMonths,
+  unpaidMonthsFor,
+  registerExemption,
+  cancelExemption,
+  listExemptions,
+  paymentStatusFor,
+} from '../services/payments';
+import { currentMonthKey } from '@shared/domain/time';
+import { dateOnly, monthKey, unknownOutput } from './shared';
+
+function mapPaymentDetail(row: Record<string, unknown>): Record<string, unknown> {
+  const field = (key: string) => row[key] ?? null;
+  return {
+    id: field('id'),
+    recordType: field('kind') === 'handout' ? 'handout_payment' : 'subscription',
+    studentId: field('student_id'),
+    studentName: field('student_name'),
+    studentCode: field('student_code'),
+    gradeName: field('grade_name'),
+    handoutName: field('handout_name'),
+    kind: field('kind'),
+    receiptNo: field('receipt_no'),
+    periodMonth: field('period_month'),
+    sessionsCount: field('sessions_count'),
+    unitPriceCents: field('unit_price_cents'),
+    amountCents: field('amount_cents'),
+    isCustom: field('is_custom'),
+    note: field('note'),
+    status: field('status'),
+    userName: field('user_name'),
+    createdAt: field('created_at') ?? field('at'),
+    cancelledAt: field('cancelled_at'),
+    cancelledByName: field('cancelled_by_name'),
+    cancelReason: field('cancel_reason'),
+    operationType: field('kind') === 'handout' ? 'handout_payment' : 'subscription',
+  };
+}
+
+export function registerPaymentHandlers(registry: IpcRegistry): void {
+  registry.add('payments.register', {
+    input: z.object({
+      studentId: z.number().int().positive(),
+      months: z.number().int().min(1).max(12).optional(),
+      sessions: z.number().int().min(1).max(60).optional(),
+      customAmountCents: z.number().int().min(0).optional(),
+      note: z.string().max(500).optional(),
+    }),
+    output: unknownOutput,
+    permission: 'collection.register_payment',
+    write: true,
+    handler: (ctx, input) => {
+      const result = registerSubscriptionPayment(
+        ctx.db,
+        ctx.settings,
+        ctx.user!,
+        input,
+        ctx.now(),
+        hasPermission(ctx.db, ctx.user, 'custom_amount'),
+      );
+      const money = hasPermission(ctx.db, ctx.user, 'money_view');
+      return { ...result, amountCents: money ? result.amountCents : 0 };
+    },
+  });
+
+  registry.add('payments.cancel', {
+    input: z.object({ id: z.number().int().positive(), reason: z.string().min(3).max(500) }),
+    output: unknownOutput,
+    permission: 'payments.cancel',
+    write: true,
+    handler: (ctx, input) => {
+      cancelPayment(ctx.db, ctx.user!, input.id, input.reason, ctx.now());
+      return { cancelled: true };
+    },
+  });
+
+  registry.add('payments.list', {
+    input: z.object({
+      from: dateOnly.optional(),
+      to: dateOnly.optional(),
+      gradeId: z.number().int().positive().nullable().optional(),
+      userId: z.number().int().positive().nullable().optional(),
+      q: z.string().max(120).optional(),
+      kind: z.enum(['all', 'subscription', 'handout', 'handout_reserve']).optional(),
+      status: z.enum(['all', 'active', 'cancelled']).optional(),
+      page: z.number().int().min(1).optional(),
+      pageSize: z.number().int().min(1).max(200).optional(),
+    }).optional(),
+    output: unknownOutput,
+    permission: 'page.payments_log',
+    handler: (ctx, input) => {
+      const result = listPaymentOperations(ctx.db, ctx.settings, input ?? {});
+      const money = hasPermission(ctx.db, ctx.user, 'money_view');
+      return {
+        items: result.items.map((item) => ({ ...item, amountCents: money ? item.amountCents : 0 })),
+        total: result.total,
+      };
+    },
+  });
+
+  registry.add('payments.counts', {
+    input: z.object({
+      from: dateOnly.optional(),
+      to: dateOnly.optional(),
+      gradeId: z.number().int().positive().nullable().optional(),
+      userId: z.number().int().positive().nullable().optional(),
+      q: z.string().max(120).optional(),
+      kind: z.enum(['all', 'subscription', 'handout', 'handout_reserve']).optional(),
+      status: z.enum(['all', 'active', 'cancelled']).optional(),
+    }).optional(),
+    output: unknownOutput,
+    permission: 'page.payments_log',
+    handler: (ctx, input) => {
+      if (!hasPermission(ctx.db, ctx.user, 'money_view')) return { total: 0, paidStudents: 0, cancelled: 0, hidden: true };
+      return paymentOperationCounts(ctx.db, input ?? {});
+    },
+  });
+
+  registry.add('payments.detail', {
+    input: z.object({ recordType: z.enum(['payment', 'handout_reserve']), id: z.number().int().positive() }),
+    output: unknownOutput,
+    permission: 'page.payments_log',
+    handler: (ctx, input) => {
+      const row = mapPaymentDetail(getPaymentDetail(ctx.db, input.recordType, input.id));
+      const money = hasPermission(ctx.db, ctx.user, 'money_view');
+      return money ? row : { ...row, amountCents: 0, unitPriceCents: 0 };
+    },
+  });
+
+  registry.add('payments.recent', {
+    input: z.object({ limit: z.number().int().min(1).max(50).optional() }).optional(),
+    output: unknownOutput,
+    permission: 'page.payments_log',
+    handler: (ctx, input) => {
+      const rows = recentPaymentOperations(ctx.db, input?.limit ?? 8);
+      const money = hasPermission(ctx.db, ctx.user, 'money_view');
+      return rows.map((r) => ({ ...r, amountCents: money ? r.amountCents : 0 }));
+    },
+  });
+
+  registry.add('payments.revenue', {
+    input: z.object({ from: dateOnly, to: dateOnly }),
+    output: unknownOutput,
+    permission: 'page.payments_log',
+    handler: (ctx, input) => {
+      if (!hasPermission(ctx.db, ctx.user, 'money_view')) return { subscription: 0, handout: 0, total: 0 };
+      return revenueBetween(ctx.db, input.from, input.to);
+    },
+  });
+
+  registry.add('payments.months', {
+    input: z.object({ studentId: z.number().int().positive(), count: z.number().int().min(1).max(24).optional() }).optional(),
+    output: unknownOutput,
+    permission: 'page.collection',
+    handler: (ctx, input) => {
+      if (!input) return { current: currentMonthKey(ctx.now()), paid: [] };
+      return {
+        current: currentMonthKey(ctx.now()),
+        paid: studentPaidMonths(ctx.db, input.studentId),
+        unpaid: unpaidMonthsFor(ctx.db, ctx.settings, input.studentId, input.count ?? 6, ctx.now()),
+      };
+    },
+  });
+
+  registry.add('payments.status', {
+    input: z.object({ studentId: z.number().int().positive() }),
+    output: unknownOutput,
+    permission: 'page.collection',
+    handler: (ctx, input) => {
+      const status = paymentStatusFor(ctx.db, ctx.settings, input.studentId, ctx.now());
+      const money = hasPermission(ctx.db, ctx.user, 'money_view');
+      return {
+        ...status,
+        state: money ? status.state : status.stateForSecretary,
+        amountDueCents: money ? status.amountDueCents : 0,
+        amountPaidCents: money ? status.amountPaidCents : 0,
+        exemptionPercent: money ? status.exemptionPercent : 0,
+      };
+    },
+  });
+
+  registry.add('exemptions.list', {
+    input: z.object({ studentId: z.number().int().positive().optional() }).optional(),
+    output: unknownOutput,
+    permission: 'page.collection',
+    handler: (ctx, input) => {
+      const rows = listExemptions(ctx.db, input?.studentId);
+      return hasPermission(ctx.db, ctx.user, 'money_view')
+        ? rows
+        : rows.map((r) => ({ ...r, percent: null }));
+    },
+  });
+
+  registry.add('exemptions.create', {
+    input: z.object({
+      studentId: z.number().int().positive(),
+      type: z.enum(['full', 'percent']),
+      percent: z.number().int().min(1).max(99).nullable().optional(),
+      fromMonth: monthKey,
+      toMonth: monthKey.nullable().optional(),
+      reason: z.string().min(3).max(500),
+    }),
+    output: unknownOutput,
+    permission: 'exemptions.manage',
+    write: true,
+    handler: (ctx, input) => ({ id: registerExemption(ctx.db, ctx.user!, input, ctx.now()) }),
+  });
+
+  registry.add('exemptions.cancel', {
+    input: z.object({ id: z.number().int().positive(), reason: z.string().min(3).max(500) }),
+    output: unknownOutput,
+    permission: 'exemptions.manage',
+    write: true,
+    handler: (ctx, input) => {
+      cancelExemption(ctx.db, ctx.user!, input.id, input.reason, ctx.now());
+      return { cancelled: true };
+    },
+  });
+}

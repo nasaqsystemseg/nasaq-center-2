@@ -1,0 +1,13 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 'lts/*', cache: npm }
+      - run: npm ci
+      - run: npm run verify
+      - run: npm run test:e2e
+      - run: node scripts/progress.mjs

@@ -1,0 +1,224 @@
+import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { openDatabase, migrate, type DB } from './db/connection';
+import { loadOrCreateDatabaseKey } from './db/keyring';
+import { seedDefaults } from './db/seedDefaults';
+import { applyPendingRestore } from './services/system';
+import { SettingsService } from './services/settings';
+import { AuthService } from './services/auth';
+import { LicenseService } from './license/service';
+import { IpcRegistry, type AppPaths } from './ipc/registry';
+import { registerHandlers } from './ipc/handlers';
+
+const mainDir = path.dirname(fileURLToPath(import.meta.url));
+const isDev = !app.isPackaged;
+const projectRoot = path.resolve(mainDir, '../..');
+
+app.setName('Nasaq Center');
+app.setAppUserModelId('com.nasaq.center');
+
+let mainWindow: BrowserWindow | null = null;
+let db: DB | null = null;
+let registry: IpcRegistry | null = null;
+let auth: AuthService | null = null;
+let autoLockTimer: NodeJS.Timeout | null = null;
+
+function buildPaths(): AppPaths {
+  // NASAQ_DATA_DIR lets e2e/visual/soak runs use an isolated profile instead of
+  // the user's real center data.
+  const userData = process.env.NASAQ_DATA_DIR ? path.resolve(process.env.NASAQ_DATA_DIR) : app.getPath('userData');
+  return {
+    userData,
+    dbFile: path.join(userData, 'nasaq.db'),
+    backupsDir: path.join(userData, 'backups'),
+    logsDir: path.join(userData, 'logs'),
+    keyFile: path.join(userData, 'nasaq.key'),
+    recoveryFile: path.join(userData, 'nasaq.recovery'),
+    exportsDir: path.join(app.getPath('documents'), 'NasaqCenter', 'Exports'),
+    tempDir: path.join(userData, 'temp'),
+  };
+}
+
+function broadcast(event: string, payload: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(event, payload);
+}
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1536,
+    height: 1024,
+    minWidth: 1280,
+    minHeight: 720,
+    show: false,
+    frame: false,
+    backgroundColor: '#F5F8FE',
+    title: 'نسق سنتر',
+    webPreferences: {
+      preload: path.join(mainDir, '../preload/index.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+
+  mainWindow.on('ready-to-show', () => mainWindow?.show());
+  mainWindow.on('maximize', () => broadcast('window:maximized', { maximized: true }));
+  mainWindow.on('unmaximize', () => broadcast('window:maximized', { maximized: false }));
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('http://localhost') && !url.startsWith('file://')) event.preventDefault();
+  });
+
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  if (devUrl) {
+    void mainWindow.loadURL(devUrl);
+  } else {
+    void mainWindow.loadFile(path.join(mainDir, '../renderer/index.html'));
+  }
+}
+
+function registerWindowIpc(): void {
+  ipcMain.on('window:minimize', () => mainWindow?.minimize());
+  ipcMain.on('window:maximize', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+  });
+  ipcMain.on('window:close', () => mainWindow?.close());
+  ipcMain.handle('window:isMaximized', () => mainWindow?.isMaximized() ?? false);
+  ipcMain.handle('app:info', () => ({
+    version: app.getVersion(),
+    build: process.env.BUILD_ID ?? 'dev',
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    platform: process.platform,
+    packaged: app.isPackaged,
+  }));
+}
+
+async function bootstrap(): Promise<void> {
+  const paths = buildPaths();
+  fs.mkdirSync(paths.userData, { recursive: true });
+  fs.mkdirSync(paths.backupsDir, { recursive: true });
+  fs.mkdirSync(paths.logsDir, { recursive: true });
+  fs.mkdirSync(paths.exportsDir, { recursive: true });
+  fs.mkdirSync(paths.tempDir, { recursive: true });
+
+  // A restore requested from the UI is applied before the database is opened.
+  applyPendingRestore(paths);
+
+  const key = loadOrCreateDatabaseKey(paths.keyFile, paths.recoveryFile);
+  db = openDatabase({ file: paths.dbFile, key: key.key });
+  migrate(db);
+
+  const settings = new SettingsService(db);
+  seedDefaults(db, settings);
+  auth = new AuthService(db, settings);
+  const license = new LicenseService(db);
+
+  registry = new IpcRegistry({
+    db,
+    auth,
+    settings,
+    license,
+    paths,
+    now: () => new Date(),
+    broadcast,
+    version: app.getVersion(),
+    recoveryKey: key.recoveryKey,
+  });
+  registerHandlers(registry);
+
+  ipcMain.handle('app:invoke', async (_event, channel: string, payload: unknown) => {
+    if (!registry) return { ok: false, error: { code: 'INTERNAL', message: 'التطبيق لم يجهز بعد' } };
+    return registry.invoke(channel, payload);
+  });
+
+  registerWindowIpc();
+
+  // Auto-lock on idle (default 15 minutes).
+  autoLockTimer = setInterval(() => {
+    if (auth?.shouldAutoLock()) {
+      auth.lock();
+      broadcast('auth:locked', {});
+    }
+  }, 10_000);
+  autoLockTimer.unref?.();
+
+  const seedFlag = process.argv.includes('--seed-demo');
+  if (seedFlag) {
+    const { seedDemo } = await import('./seed/demo');
+    await seedDemo({ db, settings, license, paths, version: app.getVersion() });
+    app.quit();
+    return;
+  }
+
+  // Close sessions left running on a previous day (after 04:00 local time).
+  try {
+    const { closeOrphanSessionsOnStartup } = await import('./services/sessions');
+    closeOrphanSessionsOnStartup(db, new Date());
+  } catch (error) {
+    console.error('orphan session check failed', error);
+  }
+
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+}
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(async () => {
+    try {
+      session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+        const headers = details.responseHeaders ?? {};
+        headers['Content-Security-Policy'] = [
+          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://localhost:* http://localhost:*",
+        ];
+        callback({ responseHeaders: headers });
+      });
+      await bootstrap();
+    } catch (error) {
+      console.error('Fatal startup error', error);
+      if (process.argv.includes('--seed-demo')) {
+        app.exit(1);
+        return;
+      }
+      dialog.showErrorBox('تعذر تشغيل نسق سنتر', `حدث خطأ أثناء فتح قاعدة البيانات.\n${(error as Error).message}`);
+      app.quit();
+    }
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+
+  app.on('before-quit', () => {
+    if (autoLockTimer) clearInterval(autoLockTimer);
+    try {
+      db?.close();
+    } catch {
+      // ignore close errors on shutdown
+    }
+  });
+}
+
+export { projectRoot, isDev };

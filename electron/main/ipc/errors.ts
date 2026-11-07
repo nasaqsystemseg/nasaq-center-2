@@ -1,0 +1,94 @@
+const MESSAGES: Record<string, string> = {
+  INVALID_INPUT: 'بيانات غير صالحة',
+  INVALID_CHANNEL: 'طلب غير معروف',
+  NOT_AUTHENTICATED: 'يجب تسجيل الدخول أولًا',
+  FORBIDDEN: 'لا توجد صلاحية لتنفيذ هذا الإجراء',
+  LOCKED: 'الشاشة مقفولة. أدخل بيانات الدخول للمتابعة',
+  LOCKED_OUT: 'تم قفل الدخول مؤقتًا بسبب محاولات خاطئة. حاول بعد قليل',
+  INVALID_CREDENTIALS: 'بيانات الدخول غير صحيحة',
+  NOT_FOUND: 'العنصر غير موجود',
+  DUPLICATE: 'مسجل بالفعل',
+  ALREADY_PAID: 'مدفوع بالفعل',
+  ALREADY_EXEMPT: 'الطالب معفي',
+  OUTSIDE_GROUP: 'الطالب مش في المجموعة دي',
+  SESSION_NOT_RUNNING: 'الحصة ليست شغالة',
+  SESSION_FINISHED: 'الحصة منتهية. استخدم وضع التعديل',
+  SESSION_HAS_ATTENDANCE: 'لا يمكن إلغاء حصة فيها حضور',
+  INVALID_SESSION_TRANSITION: 'لا يمكن تنفيذ هذا الانتقال على حالة الحصة',
+  INVALID_STUDENT: 'كود الطالب غير صحيح',
+  WRONG_GRADE: 'الطالب مش من الصف المختار',
+  INVALID_DEGREE: 'الدرجة خارج النطاق المسموح',
+  DEGREE_EXISTS: 'الدرجة مسجلة بالفعل لهذا الطالب',
+  PIN_TAKEN: 'الرقم السري مستخدم بالفعل',
+  INVALID_PIN: 'الرقم السري يجب أن يكون 4 إلى 6 أرقام',
+  WEAK_PASSWORD: 'كلمة المرور قصيرة (6 أحرف على الأقل)',
+  USERNAME_TAKEN: 'اسم المستخدم مستخدم بالفعل',
+  INVALID_USERNAME: 'اسم المستخدم غير صالح (3 أحرف لاتينية على الأقل)',
+  INVALID_DISPLAY_NAME: 'الاسم غير صالح',
+  LAST_ADMIN: 'لا يمكن إيقاف آخر حساب أدمن',
+  SETUP_ALREADY_DONE: 'تم إنشاء حساب الأدمن بالفعل',
+  NOT_ACTIVATED: 'البرنامج غير مفعل',
+  LICENSE_READ_ONLY: 'النسخة منتهية — الوضع للقراءة فقط',
+  MALFORMED_KEY: 'مفتاح التفعيل غير صالح',
+  INVALID_SIGNATURE: 'توقيع المفتاح غير صالح',
+  DEVICE_MISMATCH: 'المفتاح يخص جهازًا آخر',
+  EXPIRED: 'انتهت صلاحية المفتاح',
+  UNSUPPORTED_VERSION: 'إصدار المفتاح غير مدعوم',
+  CLOCK_ROLLBACK: 'تم اكتشاف تغيير ساعة النظام للخلف',
+  WRONG_USER: 'بيانات الدخول لا تخص المستخدم الحالي',
+  WRONG_UNLOCK_METHOD: 'طريقة الفتح غير صحيحة',
+  INVALID_SETTING: 'قيمة إعداد غير صالحة',
+  UNKNOWN_SETTING: 'إعداد غير معروف',
+  INSUFFICIENT_BALANCE: 'لا يوجد رصيد كافٍ',
+  HANDOUT_NOT_PAID: 'لا يمكن التسليم قبل الدفع',
+  RESERVATION_REQUIRED: 'يجب حجز المذكرة أولًا',
+  IMPORT_INVALID: 'ملف الاستيراد غير صالح',
+  BACKUP_INVALID: 'النسخة الاحتياطية غير صالحة',
+  RESTORE_FAILED: 'فشل الاسترجاع',
+  INTERNAL: 'حدث خطأ غير متوقع. تم تسجيل التفاصيل',
+  PASSCODE_REQUIRED: 'كلمة سر الأدمن مطلوبة',
+  CONFIRMATION_MISMATCH: 'عبارة التأكيد غير مطابقة',
+  CAPACITY_FULL: 'المجموعة وصلت للحد الأقصى. يمكن للأدمن تجاوز السعة',
+  REASON_REQUIRED: 'السبب مطلوب',
+  SESSION_NOT_FOUND: 'الحصة غير موجودة',
+  EXAM_NOT_FOUND: 'الامتحان غير موجود',
+  INVALID_SESSION_KIND: 'نوع الحصة غير صالح',
+  HANDOUT_NOT_FOUND: 'المذكرة غير موجودة',
+  PAYMENT_NOT_FOUND: 'عملية الدفع غير موجودة',
+  INVALID_DATE_RANGE: 'نطاق التاريخ غير صالح',
+  BACKUP_NOT_FOUND: 'النسخة الاحتياطية غير موجودة',
+  WRONG_PASSWORD: 'كلمة المرور غير صحيحة',
+  DEMO_ONLY: 'هذه العملية متاحة في نسخة العرض فقط',
+};
+
+export interface EnvelopeOk<T> {
+  ok: true;
+  data: T;
+}
+export interface EnvelopeErr {
+  ok: false;
+  error: { code: string; message: string };
+}
+export type Envelope<T> = EnvelopeOk<T> | EnvelopeErr;
+
+export class AppError extends Error {
+  constructor(
+    public readonly code: string,
+    message?: string,
+  ) {
+    super(message ?? code);
+  }
+}
+
+export function toMessage(code: string): string {
+  return MESSAGES[code] ?? MESSAGES.INTERNAL!;
+}
+
+export function failure(code: string): EnvelopeErr {
+  const clean = code.split(':')[0] ?? 'INTERNAL';
+  return { ok: false, error: { code: clean, message: toMessage(clean) } };
+}
+
+export function success<T>(data: T): EnvelopeOk<T> {
+  return { ok: true, data };
+}

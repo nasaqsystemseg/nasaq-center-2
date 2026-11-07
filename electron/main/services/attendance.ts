@@ -1,0 +1,313 @@
+import type { DB } from '../db/connection';
+import type { SettingsService } from './settings';
+import type { SessionUser } from './permissions';
+import { writeLog } from './logs';
+import { paymentStatusForStudent } from './paymentStatus';
+import { getSessionSummary, startSession } from './sessions';
+import { findStudentByCode } from './students';
+import { toLocalISO } from '@shared/domain/time';
+import type { SessionListItem } from '@shared/types';
+
+export interface StudentCard {
+  studentId: number;
+  code: number;
+  name: string;
+  gradeId: number | null;
+  gradeName: string | null;
+  groupId: number | null;
+  groupName: string | null;
+  inSession: boolean;
+  inGroup: boolean;
+  paymentState: string;
+  paymentStateForSecretary: string;
+  amountDueCents: number;
+  hasReservedHandout: boolean;
+  alreadyRegistered: boolean;
+  warnings: string[];
+}
+
+export function getSessionStudentCard(
+  db: DB,
+  settings: SettingsService,
+  sessionId: number,
+  code: number,
+  now: Date,
+): StudentCard | null {
+  const student = findStudentByCode(db, code);
+  if (!student) return null;
+  if (student.status === 'archived') throw new Error('NOT_FOUND:student');
+  const session = db.prepare('SELECT group_id, kind, no_roster FROM sessions WHERE id=?').get(sessionId) as
+    | { group_id: number | null; kind: string; no_roster: number }
+    | undefined;
+  if (!session) throw new Error('NOT_FOUND:session');
+  const roster = db.prepare('SELECT 1 FROM session_roster WHERE session_id=? AND student_id=?').get(sessionId, student.id);
+  const inGroup = session.group_id != null && student.group_id === session.group_id;
+  const inSession = session.kind === 'extra_open' ? true : !!roster || inGroup;
+  const existing = db.prepare('SELECT id FROM attendances WHERE session_id=? AND student_id=? AND cancelled_at IS NULL').get(sessionId, student.id);
+  const payment = paymentStatusForStudent(db, settings, student.id, now);
+  const reserved = !!db.prepare(
+    `SELECT 1 FROM handout_operations o WHERE o.student_id=? AND o.cancelled_at IS NULL AND o.status='reserved'
+     AND NOT EXISTS (SELECT 1 FROM handout_operations x WHERE x.student_id=o.student_id AND x.handout_id=o.handout_id
+       AND x.cancelled_at IS NULL AND x.status IN ('paid','delivered')) LIMIT 1`,
+  ).get(student.id);
+  const warnings: string[] = [];
+  if (payment.state === 'late') warnings.push('late_payment');
+  if (!inSession && session.kind !== 'extra_open') warnings.push('outside_group');
+  if (reserved) warnings.push('reserved_handout');
+  return {
+    studentId: student.id,
+    code: student.code,
+    name: student.name,
+    gradeId: student.grade_id,
+    gradeName: student.grade_name,
+    groupId: student.group_id,
+    groupName: student.group_name,
+    inSession,
+    inGroup,
+    paymentState: payment.state,
+    paymentStateForSecretary: payment.stateForSecretary,
+    amountDueCents: payment.amountDueCents,
+    hasReservedHandout: reserved,
+    alreadyRegistered: !!existing,
+    warnings,
+  };
+}
+
+export interface RegisterInput {
+  sessionId: number;
+  code: number;
+  makeup?: boolean;
+  makesUpSessionId?: number | null;
+  late?: boolean;
+}
+
+export interface RegisterResult {
+  card: StudentCard;
+  session: SessionListItem;
+  attendanceId: number;
+}
+
+export function registerAttendance(
+  db: DB,
+  settings: SettingsService,
+  actor: SessionUser,
+  input: RegisterInput,
+  now: Date,
+): RegisterResult {
+  const student = findStudentByCode(db, input.code);
+  if (!student) throw new Error('INVALID_STUDENT');
+  if (student.status === 'archived') throw new Error('NOT_FOUND:student');
+  const session = db.prepare('SELECT * FROM sessions WHERE id=?').get(input.sessionId) as
+    | { id: number; status: SessionListItem['status']; group_id: number | null; kind: string; no_roster: number }
+    | undefined;
+  if (!session) throw new Error('NOT_FOUND:session');
+  if (session.status === 'finished') throw new Error('SESSION_FINISHED');
+  if (session.status === 'cancelled') throw new Error('SESSION_CANCELLED');
+
+  // First scan on an upcoming session starts it and snapshots the roster (SPEC 5.6).
+  if (session.status === 'upcoming') startSession(db, actor, input.sessionId, now);
+
+  const roster = db.prepare('SELECT 1 FROM session_roster WHERE session_id=? AND student_id=?').get(input.sessionId, student.id);
+  const inGroup = session.group_id != null && student.group_id === session.group_id;
+  const outside = session.kind !== 'extra_open' && !roster && !inGroup;
+  if (outside && !input.makeup) throw new Error('OUTSIDE_GROUP');
+  if (input.makeup && !input.makesUpSessionId) {
+    // Optional link is allowed, but if provided it must exist and belong to this student.
+    input.makesUpSessionId = null;
+  }
+  if (input.makesUpSessionId != null) {
+    const missed = db
+      .prepare("SELECT 1 FROM attendances WHERE id=? AND student_id=? AND status='absent' AND cancelled_at IS NULL")
+      .get(input.makesUpSessionId, student.id);
+    if (!missed) throw new Error('NOT_FOUND:attendance');
+  }
+
+  const at = toLocalISO(now);
+  const iso = now.toISOString();
+  let attendanceId = 0;
+  db.transaction(() => {
+    const existing = db
+      .prepare('SELECT id FROM attendances WHERE session_id=? AND student_id=? AND cancelled_at IS NULL')
+      .get(input.sessionId, student.id);
+    if (existing) throw new Error('DUPLICATE:attendance');
+    const result = db
+      .prepare(
+        `INSERT INTO attendances (student_id, session_id, status, type, makes_up_session_id, auto_generated, recorded_by, recorded_at)
+         VALUES (?,?,?,?,?,0,?,?)`,
+      )
+      .run(
+        student.id,
+        input.sessionId,
+        input.late ? 'late' : 'present',
+        input.makeup ? 'makeup' : 'regular',
+        input.makesUpSessionId ?? null,
+        actor.id,
+        at,
+      );
+    attendanceId = Number(result.lastInsertRowid);
+    writeLog(db, {
+      action: 'attendance.register',
+      entity: 'attendances',
+      entityId: attendanceId,
+      details: { sessionId: input.sessionId, studentId: student.id, code: student.code, makeup: !!input.makeup },
+      userId: actor.id,
+      at: iso,
+    });
+  })();
+
+  const card = getSessionStudentCard(db, settings, input.sessionId, student.code, now);
+  if (!card) throw new Error('NOT_FOUND:student');
+  return { card, session: getSessionSummary(db, input.sessionId), attendanceId };
+}
+
+/** Edits a registration after the session ended (or during it). Reason is logged. */
+export function updateAttendance(
+  db: DB,
+  settings: SettingsService,
+  actor: SessionUser,
+  attendanceId: number,
+  changes: { status?: 'present' | 'absent' | 'late'; type?: 'regular' | 'makeup'; reason?: string },
+  now: Date,
+): void {
+  const row = db
+    .prepare(
+      `SELECT a.*, ss.status AS session_status FROM attendances a JOIN sessions ss ON ss.id=a.session_id
+       WHERE a.id=? AND a.cancelled_at IS NULL`,
+    )
+    .get(attendanceId) as
+    | {
+        id: number;
+        student_id: number;
+        session_id: number;
+        status: string;
+        type: string;
+        session_status: string;
+      }
+    | undefined;
+  if (!row) throw new Error('NOT_FOUND:attendance');
+  if (changes.type === 'makeup' && !row.session_id) throw new Error('INVALID_INPUT');
+  const at = now.toISOString();
+  db.transaction(() => {
+    db.prepare('UPDATE attendances SET status=COALESCE(?,status), type=COALESCE(?,type) WHERE id=?').run(
+      changes.status ?? null,
+      changes.type ?? null,
+      attendanceId,
+    );
+    writeLog(db, {
+      action: 'attendance.update',
+      entity: 'attendances',
+      entityId: attendanceId,
+      details: {
+        sessionId: row.session_id,
+        studentId: row.student_id,
+        before: { status: row.status, type: row.type },
+        after: changes,
+        reason: changes.reason ?? null,
+      },
+      userId: actor.id,
+      at,
+    });
+  })();
+}
+
+/** Adds a registration to a finished session from the archive screen. */
+export function addAttendanceToFinished(
+  db: DB,
+  settings: SettingsService,
+  actor: SessionUser,
+  input: { sessionId: number; code: number; status?: 'present' | 'absent' | 'late'; type?: 'regular' | 'makeup'; reason?: string },
+  now: Date,
+): number {
+  const session = db.prepare('SELECT status, kind FROM sessions WHERE id=?').get(input.sessionId) as
+    | { status: string; kind: string }
+    | undefined;
+  if (!session) throw new Error('NOT_FOUND:session');
+  if (session.status !== 'finished' && session.status !== 'running') throw new Error('SESSION_NOT_RUNNING');
+  const student = findStudentByCode(db, input.code);
+  if (!student) throw new Error('INVALID_STUDENT');
+  const existing = db
+    .prepare('SELECT id FROM attendances WHERE session_id=? AND student_id=? AND cancelled_at IS NULL')
+    .get(input.sessionId, student.id);
+  if (existing) throw new Error('DUPLICATE:attendance');
+  const at = toLocalISO(now);
+  const iso = now.toISOString();
+  let id = 0;
+  db.transaction(() => {
+    const result = db
+      .prepare(
+        `INSERT INTO attendances (student_id, session_id, status, type, auto_generated, recorded_by, recorded_at)
+         VALUES (?,?,?,?,0,?,?)`,
+      )
+      .run(student.id, input.sessionId, input.status ?? 'present', input.type ?? 'regular', actor.id, at);
+    id = Number(result.lastInsertRowid);
+    writeLog(db, {
+      action: 'attendance.add',
+      entity: 'attendances',
+      entityId: id,
+      details: {
+        sessionId: input.sessionId,
+        studentId: student.id,
+        code: student.code,
+        reason: input.reason ?? null,
+        after: { status: input.status ?? 'present', type: input.type ?? 'regular' },
+      },
+      userId: actor.id,
+      at: iso,
+    });
+  })();
+  return id;
+}
+
+/** Cancels a registration (never a hard delete). Reason is mandatory for the admin. */
+export function cancelAttendance(
+  db: DB,
+  actor: SessionUser,
+  attendanceId: number,
+  reason: string,
+  now: Date,
+): { sessionId: number } {
+  if (actor.role !== 'admin' && reason !== 'undo_last') throw new Error('FORBIDDEN');
+  if (reason.trim().length < 3 && reason !== 'undo_last') throw new Error('REASON_REQUIRED');
+  const row = db.prepare('SELECT * FROM attendances WHERE id=? AND cancelled_at IS NULL').get(attendanceId) as
+    | { id: number; session_id: number; student_id: number; status: string; type: string }
+    | undefined;
+  if (!row) throw new Error('NOT_FOUND:attendance');
+  const at = now.toISOString();
+  db.transaction(() => {
+    db.prepare('UPDATE attendances SET cancelled_at=?, cancelled_by=?, cancel_reason=? WHERE id=?').run(at, actor.id, reason.trim(), attendanceId);
+    writeLog(db, {
+      action: 'attendance.cancel',
+      entity: 'attendances',
+      entityId: attendanceId,
+      details: { sessionId: row.session_id, studentId: row.student_id, reason: reason.trim(), before: { status: row.status, type: row.type } },
+      userId: actor.id,
+      at,
+    });
+  })();
+  return { sessionId: row.session_id };
+}
+
+export function undoLastRegistration(db: DB, actor: SessionUser, sessionId: number, now: Date): number | null {
+  const last = db
+    .prepare('SELECT id FROM attendances WHERE session_id=? AND cancelled_at IS NULL ORDER BY id DESC LIMIT 1')
+    .get(sessionId) as { id: number } | undefined;
+  if (!last) return null;
+  cancelAttendance(db, actor, last.id, 'undo_last', now);
+  return last.id;
+}
+
+export function sessionCounters(db: DB, sessionId: number): { present: number; absent: number; makeup: number; notYet: number; total: number } {
+  const summary = getSessionSummary(db, sessionId);
+  const registered = (
+    db
+      .prepare("SELECT COUNT(*) AS n FROM attendances WHERE session_id=? AND cancelled_at IS NULL AND type='regular'")
+      .get(sessionId) as { n: number }
+  ).n;
+  return {
+    present: summary.presentCount,
+    absent: summary.absentCount,
+    makeup: summary.makeupCount,
+    notYet: Math.max(0, summary.rosterCount - registered),
+    total: summary.rosterCount,
+  };
+}

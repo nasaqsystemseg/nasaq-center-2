@@ -1,0 +1,110 @@
+import type { DB } from '../db/connection';
+import type { SessionUser } from './permissions';
+import { writeLog } from './logs';
+import type { Grade } from '@shared/types';
+
+interface GradeRow {
+  id: number;
+  name: string;
+  short_name: string;
+  subscription_price_cents: number;
+  session_price_cents: number;
+  sort: number;
+  active: number;
+  students_count?: number;
+}
+
+function map(row: GradeRow): Grade {
+  return {
+    id: row.id,
+    name: row.name,
+    shortName: row.short_name,
+    subscriptionPriceCents: row.subscription_price_cents,
+    sessionPriceCents: row.session_price_cents,
+    sort: row.sort,
+    active: row.active === 1,
+    studentsCount: row.students_count,
+  };
+}
+
+export function listGrades(db: DB, includeInactive = false): Grade[] {
+  const rows = db
+    .prepare(
+      `SELECT g.*, (SELECT COUNT(*) FROM students s WHERE s.grade_id=g.id AND s.status!='archived') AS students_count
+       FROM grades g ${includeInactive ? '' : 'WHERE g.active=1'} ORDER BY g.sort, g.id`,
+    )
+    .all() as GradeRow[];
+  return rows.map(map);
+}
+
+export function getGrade(db: DB, id: number): Grade | null {
+  const row = db.prepare('SELECT * FROM grades WHERE id=?').get(id) as GradeRow | undefined;
+  return row ? map(row) : null;
+}
+
+export function gradePrice(db: DB, id: number): { subscription: number; session: number } {
+  const row = db.prepare('SELECT subscription_price_cents, session_price_cents FROM grades WHERE id=?').get(id) as
+    | { subscription_price_cents: number; session_price_cents: number }
+    | undefined;
+  if (!row) throw new Error('NOT_FOUND:grade');
+  return { subscription: row.subscription_price_cents, session: row.session_price_cents };
+}
+
+export interface GradeInput {
+  name: string;
+  shortName: string;
+  subscriptionPriceCents: number;
+  sessionPriceCents: number;
+  sort?: number;
+  active?: boolean;
+}
+
+export function createGrade(db: DB, actor: SessionUser, input: GradeInput, now: Date): Grade {
+  if (!input.name.trim() || !input.shortName.trim()) throw new Error('INVALID_INPUT');
+  if (input.subscriptionPriceCents < 0 || input.sessionPriceCents < 0) throw new Error('INVALID_INPUT');
+  const at = now.toISOString();
+  const id = db.transaction(() => {
+    const sort = input.sort ?? Number((db.prepare('SELECT COALESCE(MAX(sort),0)+1 AS n FROM grades').get() as { n: number }).n);
+    const result = db
+      .prepare(
+        `INSERT INTO grades (name, short_name, subscription_price_cents, session_price_cents, sort, active)
+         VALUES (?,?,?,?,?,?)`,
+      )
+      .run(input.name.trim(), input.shortName.trim(), input.subscriptionPriceCents, input.sessionPriceCents, sort, input.active === false ? 0 : 1);
+    const gradeId = Number(result.lastInsertRowid);
+    writeLog(db, { action: 'grades.create', entity: 'grades', entityId: gradeId, details: { input }, userId: actor.id, at });
+    return gradeId;
+  })();
+  return getGrade(db, id)!;
+}
+
+export function updateGrade(db: DB, actor: SessionUser, id: number, input: Partial<GradeInput>, now: Date): Grade {
+  const before = getGrade(db, id);
+  if (!before) throw new Error('NOT_FOUND:grade');
+  if (input.name != null && !input.name.trim()) throw new Error('INVALID_INPUT');
+  if (input.shortName != null && !input.shortName.trim()) throw new Error('INVALID_INPUT');
+  if ((input.subscriptionPriceCents ?? 0) < 0 || (input.sessionPriceCents ?? 0) < 0) throw new Error('INVALID_INPUT');
+  const at = now.toISOString();
+  db.transaction(() => {
+    db.prepare(
+      `UPDATE grades SET
+        name = COALESCE(?, name),
+        short_name = COALESCE(?, short_name),
+        subscription_price_cents = COALESCE(?, subscription_price_cents),
+        session_price_cents = COALESCE(?, session_price_cents),
+        sort = COALESCE(?, sort),
+        active = COALESCE(?, active)
+       WHERE id=?`,
+    ).run(
+      input.name?.trim() ?? null,
+      input.shortName?.trim() ?? null,
+      input.subscriptionPriceCents ?? null,
+      input.sessionPriceCents ?? null,
+      input.sort ?? null,
+      input.active == null ? null : input.active ? 1 : 0,
+      id,
+    );
+    writeLog(db, { action: 'grades.update', entity: 'grades', entityId: id, details: { before, after: input }, userId: actor.id, at });
+  })();
+  return getGrade(db, id)!;
+}

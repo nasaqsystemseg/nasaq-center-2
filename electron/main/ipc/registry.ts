@@ -1,0 +1,136 @@
+import type { z } from 'zod';
+import type { DB } from '../db/connection';
+import type { AuthService } from '../services/auth';
+import type { SettingsService } from '../services/settings';
+import type { LicenseService } from '../license/service';
+import type { SessionUser } from '../services/permissions';
+import { hasPermission } from '../services/permissions';
+import type { PermissionKey } from '../../../shared/permissions';
+import { failure, success, type Envelope } from './errors';
+
+export interface AppPaths {
+  userData: string;
+  dbFile: string;
+  backupsDir: string;
+  logsDir: string;
+  keyFile: string;
+  recoveryFile: string;
+  exportsDir: string;
+  tempDir: string;
+}
+
+export interface AppDeps {
+  db: DB;
+  auth: AuthService;
+  settings: SettingsService;
+  license: LicenseService;
+  paths: AppPaths;
+  now: () => Date;
+  broadcast: (event: string, payload: unknown) => void;
+  version: string;
+  /** Present only on the first run, so the setup screen can show it exactly once. */
+  recoveryKey: string | null;
+}
+
+export interface HandlerCtx extends AppDeps {
+  user: SessionUser | null;
+}
+
+export interface ChannelDef<I, O> {
+  input: z.ZodType<I>;
+  output: z.ZodType<O>;
+  permission?: PermissionKey;
+  public?: boolean;
+  write?: boolean;
+  /** Allowed even in read-only license mode (backup/export/license). */
+  readOnlyAllowed?: boolean;
+  handler: (ctx: HandlerCtx, input: I) => O;
+}
+
+type AnyChannel = ChannelDef<unknown, unknown>;
+
+export class IpcRegistry {
+  private readonly channels = new Map<string, AnyChannel>();
+
+  constructor(private readonly deps: AppDeps) {}
+
+  add<I, O>(name: string, def: ChannelDef<I, O>): void {
+    if (this.channels.has(name)) throw new Error(`DUPLICATE_CHANNEL:${name}`);
+    if (!def.public && !def.permission) throw new Error(`MISSING_PERMISSION:${name}`);
+    this.channels.set(name, def as AnyChannel);
+  }
+
+  has(name: string): boolean {
+    return this.channels.has(name);
+  }
+
+  list(): string[] {
+    return [...this.channels.keys()].sort();
+  }
+
+  private assertGlobalGates(name: string, def: AnyChannel): void {
+    const license = this.deps.license.status();
+    if (license.status === 'not_activated') {
+      if (!def.public && !name.startsWith('license.') && !name.startsWith('auth.')) {
+        throw new Error('NOT_ACTIVATED');
+      }
+    }
+    if (license.readOnly && def.write && !def.readOnlyAllowed) {
+      throw new Error('LICENSE_READ_ONLY');
+    }
+    if (license.status === 'invalid' && def.write && !def.readOnlyAllowed) {
+      throw new Error('LICENSE_READ_ONLY');
+    }
+  }
+
+  async invoke(name: string, raw: unknown): Promise<Envelope<unknown>> {
+    const def = this.channels.get(name);
+    if (!def) return failure('INVALID_CHANNEL');
+
+    const auth = this.deps.auth;
+    const publicAuthChannels = new Set([
+      'auth.status',
+      'auth.setup',
+      'auth.loginAdmin',
+      'auth.loginPin',
+      'license.status',
+      'license.activate',
+      'app.bootstrap',
+    ]);
+    if (auth.locked && !publicAuthChannels.has(name) && name !== 'auth.unlockPin' && name !== 'auth.unlockAdmin' && name !== 'auth.logout') {
+      return failure('LOCKED');
+    }
+    if (!def.public && !auth.current) return failure('NOT_AUTHENTICATED');
+    if (def.permission && !hasPermission(this.deps.db, auth.current, def.permission)) {
+      return failure('FORBIDDEN');
+    }
+
+    const parsed = def.input.safeParse(raw);
+    if (!parsed.success) {
+      console.warn(`[ipc] invalid input for ${name}:`, parsed.error.issues?.map((i) => i.message).join('; '));
+      return failure('INVALID_INPUT');
+    }
+
+    try {
+      this.assertGlobalGates(name, def);
+      const ctx: HandlerCtx = { ...this.deps, user: auth.current };
+      const run = () => def.handler(ctx, parsed.data);
+      const data = def.write ? this.deps.db.transaction(run)() : await run();
+      const checked = def.output.safeParse(data);
+      if (!checked.success) {
+        console.error(`[ipc] invalid output for ${name}:`, checked.error.issues?.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
+        return failure('INTERNAL');
+      }
+      auth.touch();
+      return success(checked.data);
+    } catch (error) {
+      const code = (error instanceof Error ? error.message.split(':')[0] : undefined) ?? 'INTERNAL';
+      if (code === 'INTERNAL' || !/^[A-Z_]+$/.test(code)) {
+        console.error(`[ipc] ${name} failed:`, error);
+        return failure('INTERNAL');
+      }
+      console.warn(`[ipc] ${name} rejected: ${code}`);
+      return failure(code);
+    }
+  }
+}

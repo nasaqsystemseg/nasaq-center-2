@@ -1,0 +1,500 @@
+import type { DB } from '../db/connection';
+import type { SettingsService } from './settings';
+import type { SessionUser } from './permissions';
+import { writeLog } from './logs';
+import { loadPaymentContext, statusForStudent } from './paymentStatus';
+import { normalizeArabic, normalizeDigits, parseSearchShortcut } from '@shared/domain/arabic';
+import { addDays, monthKey, todayDateOnly } from '@shared/domain/time';
+import type { PaymentState } from '@shared/domain/paymentStatus';
+import type { StudentDetail, StudentListItem } from '@shared/types';
+
+interface StudentRow {
+  id: number;
+  code: number;
+  name: string;
+  name_normalized: string;
+  phone: string | null;
+  grade_id: number | null;
+  status: 'active' | 'paused' | 'archived';
+  photo_path: string | null;
+  notes: string | null;
+  registered_at: string;
+  archived_at: string | null;
+  archived_by: number | null;
+  grade_name: string | null;
+  grade_short_name: string | null;
+  group_id: number | null;
+  group_name: string | null;
+  assignment_from: string | null;
+}
+
+const BASE_SELECT = `
+  SELECT s.*, g.name AS grade_name, g.short_name AS grade_short_name,
+    (SELECT a.group_id FROM student_group_assignments a WHERE a.student_id=s.id AND a.to_date IS NULL ORDER BY a.id DESC LIMIT 1) AS group_id,
+    (SELECT gr.name FROM student_group_assignments a JOIN groups gr ON gr.id=a.group_id
+      WHERE a.student_id=s.id AND a.to_date IS NULL ORDER BY a.id DESC LIMIT 1) AS group_name,
+    (SELECT a.from_date FROM student_group_assignments a WHERE a.student_id=s.id AND a.to_date IS NULL ORDER BY a.id DESC LIMIT 1) AS assignment_from
+  FROM students s LEFT JOIN grades g ON g.id=s.grade_id`;
+
+export interface StudentQuery {
+  q?: string;
+  gradeId?: number | null;
+  groupId?: number | null;
+  status?: 'active' | 'paused' | 'archived' | 'all';
+  payment?: PaymentState | 'all';
+  page?: number;
+  pageSize?: number;
+  sort?: 'code' | 'name' | 'registered';
+  direction?: 'asc' | 'desc';
+  canSearchPhone?: boolean;
+  highAbsenceOnly?: boolean;
+}
+
+interface StatusMaps {
+  absence30: Map<number, number>;
+  highAbsence: Set<number>;
+}
+
+function loadAbsenceMaps(db: DB, settings: SettingsService, now: Date): StatusMaps {
+  const since = addDays(todayDateOnly(now), -30);
+  const rows = db
+    .prepare(
+      `SELECT student_id, COUNT(*) AS n FROM attendances
+       WHERE cancelled_at IS NULL AND status='absent' AND substr(COALESCE(recorded_at, ''),1,10) >= ?
+       GROUP BY student_id`,
+    )
+    .all(since) as { student_id: number; n: number }[];
+  const threshold = Math.max(1, settings.getNumber('attendance.absenceThreshold'));
+  const absence30 = new Map(rows.map((r) => [r.student_id, r.n]));
+  const highAbsence = new Set(rows.filter((r) => r.n >= threshold).map((r) => r.student_id));
+  return { absence30, highAbsence };
+}
+
+function summary(row: StudentRow, payment: ReturnType<typeof statusForStudent>, absence30: number, highAbsence: boolean): StudentListItem {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    phone: row.phone,
+    gradeId: row.grade_id,
+    gradeName: row.grade_name,
+    gradeShortName: row.grade_short_name,
+    groupId: row.group_id,
+    groupName: row.group_name,
+    status: row.status,
+    registeredAt: row.registered_at,
+    notes: row.notes,
+    photoPath: row.photo_path,
+    payment: {
+      state: payment.state,
+      stateForSecretary: payment.stateForSecretary,
+      amountDueCents: payment.amountDueCents,
+      exemptionPercent: payment.exemptionPercent,
+    },
+    highAbsence,
+    absenceCount30: absence30,
+  };
+}
+
+export function listStudents(
+  db: DB,
+  settings: SettingsService,
+  query: StudentQuery,
+  now: Date,
+  grades: { id: number; shortName: string }[] = [],
+): { items: StudentListItem[]; total: number; page: number; pageSize: number } {
+  const status = query.status ?? 'active';
+  const rows = db
+    .prepare(`${BASE_SELECT} ${status === 'all' ? '' : 'WHERE s.status=?'} ORDER BY s.code ASC`)
+    .all(...(status === 'all' ? [] : [status])) as StudentRow[];
+
+  const paymentCtx = loadPaymentContext(db, settings);
+  const absences = loadAbsenceMaps(db, settings, now);
+
+  const rawQuery = (query.q ?? '').trim();
+  const shortcut = parseSearchShortcut(rawQuery, grades.map((g) => g.shortName));
+  const normalizedQuery = normalizeArabic(rawQuery);
+  const digits = normalizeDigits(rawQuery).replace(/\D/g, '');
+
+  let filtered = rows.filter((row) => {
+    if (query.gradeId != null && row.grade_id !== query.gradeId) return false;
+    if (query.groupId != null && row.group_id !== query.groupId) return false;
+    if (rawQuery) {
+      let matches = false;
+      if (shortcut.kind === 'code') matches = String(row.code).startsWith(digits);
+      else if (shortcut.kind === 'grade') matches = normalizeArabic(row.grade_short_name ?? '') === shortcut.value;
+      else if (shortcut.kind === 'group') matches = normalizeArabic(row.group_name ?? '').includes(shortcut.value);
+      else {
+        matches =
+          row.name_normalized.includes(normalizedQuery) ||
+          String(row.code).startsWith(digits || '\u0000') ||
+          (query.canSearchPhone === true && !!row.phone && normalizeDigits(row.phone).includes(normalizeDigits(rawQuery).replace(/\D/g, '')));
+      }
+      if (!matches) return false;
+    }
+    if (query.highAbsenceOnly && !absences.highAbsence.has(row.id)) return false;
+    if (query.payment && query.payment !== 'all') {
+      const p = statusForStudent(paymentCtx, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
+      if (p.state !== query.payment) return false;
+    }
+    return true;
+  });
+
+  const direction = query.direction === 'desc' ? -1 : 1;
+  const sortKey = query.sort ?? 'code';
+  filtered = filtered.sort((a, b) => {
+    if (sortKey === 'name') return direction * a.name_normalized.localeCompare(b.name_normalized);
+    if (sortKey === 'registered') return direction * a.registered_at.localeCompare(b.registered_at);
+    return direction * (a.code - b.code);
+  });
+
+  const pageSize = Math.min(Math.max(query.pageSize ?? 50, 1), 200);
+  const page = Math.max(query.page ?? 1, 1);
+  const total = filtered.length;
+  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  return {
+    items: paged.map((row) => {
+      const p = statusForStudent(paymentCtx, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
+      return summary(row, p, absences.absence30.get(row.id) ?? 0, absences.highAbsence.has(row.id));
+    }),
+    total,
+    page,
+    pageSize,
+  };
+}
+
+export function getStudentRow(db: DB, id: number): StudentRow | undefined {
+  return db.prepare(`${BASE_SELECT} WHERE s.id=?`).get(id) as StudentRow | undefined;
+}
+
+export function findStudentByCode(db: DB, code: number): StudentRow | undefined {
+  return db.prepare(`${BASE_SELECT} WHERE s.code=?`).get(code) as StudentRow | undefined;
+}
+
+export function getStudentDetail(db: DB, settings: SettingsService, id: number, now: Date): StudentDetail {
+  const row = getStudentRow(db, id);
+  if (!row) throw new Error('NOT_FOUND:student');
+  const paymentCtx = loadPaymentContext(db, settings);
+  const payment = statusForStudent(paymentCtx, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
+  const absences = loadAbsenceMaps(db, settings, now);
+
+  const attendance = db
+    .prepare(
+      `SELECT a.id, a.session_id, ss.date, gr.name AS group_name, a.status, a.type, a.recorded_at
+       FROM attendances a JOIN sessions ss ON ss.id=a.session_id LEFT JOIN groups gr ON gr.id=ss.group_id
+       WHERE a.student_id=? AND a.cancelled_at IS NULL
+       ORDER BY ss.date DESC, a.id DESC LIMIT 60`,
+    )
+    .all(id) as {
+    id: number;
+    session_id: number;
+    date: string;
+    group_name: string | null;
+    status: 'present' | 'absent' | 'late';
+    type: 'regular' | 'makeup';
+    recorded_at: string | null;
+  }[];
+
+  const totals = db
+    .prepare(
+      `SELECT
+        SUM(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) AS attended,
+        SUM(CASE WHEN status='absent' THEN 1 ELSE 0 END) AS absent,
+        SUM(CASE WHEN type='makeup' THEN 1 ELSE 0 END) AS makeup
+       FROM attendances WHERE student_id=? AND cancelled_at IS NULL`,
+    )
+    .get(id) as { attended: number | null; absent: number | null; makeup: number | null };
+  const attendedCount = totals.attended ?? 0;
+  const absentCount = totals.absent ?? 0;
+  const totalRecords = attendedCount + absentCount;
+
+  const payments = db
+    .prepare(
+      `SELECT id, receipt_no, kind, period_month, amount_cents, status, created_at, note
+       FROM payments WHERE student_id=? ORDER BY id DESC LIMIT 40`,
+    )
+    .all(id) as {
+    id: number;
+    receipt_no: number;
+    kind: 'subscription' | 'handout';
+    period_month: string | null;
+    amount_cents: number;
+    status: 'active' | 'cancelled';
+    created_at: string;
+    note: string | null;
+  }[];
+
+  const handoutOperations = db
+    .prepare(
+      `SELECT o.id, h.name AS handout_name, o.action, o.status, o.amount_cents, o.at, o.cancelled_at
+       FROM handout_operations o JOIN handouts h ON h.id=o.handout_id
+       WHERE o.student_id=? ORDER BY o.id DESC LIMIT 40`,
+    )
+    .all(id) as {
+    id: number;
+    handout_name: string;
+    action: 'reserve' | 'pay' | 'deliver';
+    status: 'reserved' | 'paid' | 'delivered';
+    amount_cents: number;
+    at: string;
+    cancelled_at: string | null;
+  }[];
+
+  const exams = db
+    .prepare(
+      `SELECT e.id, e.name, e.date, e.max_degree, sc.degree
+       FROM exam_scores sc JOIN exams e ON e.id=sc.exam_id
+       WHERE sc.student_id=? ORDER BY e.date ASC`,
+    )
+    .all(id) as { id: number; name: string; date: string; max_degree: number; degree: number }[];
+
+  const monthlyRows = db
+    .prepare(
+      `SELECT substr(COALESCE(a.recorded_at, ss.date),1,7) AS month,
+        SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END) AS attended,
+        COUNT(*) AS total
+       FROM attendances a JOIN sessions ss ON ss.id=a.session_id
+       WHERE a.student_id=? AND a.cancelled_at IS NULL
+       GROUP BY month ORDER BY month DESC LIMIT 6`,
+    )
+    .all(id) as { month: string; attended: number; total: number }[];
+
+  return {
+    ...summary(row, payment, absences.absence30.get(row.id) ?? 0, absences.highAbsence.has(row.id)),
+    archivedAt: row.archived_at,
+    assignmentFrom: row.assignment_from,
+    attendance: attendance.map((a) => ({
+      id: a.id,
+      sessionId: a.session_id,
+      date: a.date,
+      groupName: a.group_name,
+      status: a.status,
+      type: a.type,
+      recordedAt: a.recorded_at,
+    })),
+    attendanceRate: totalRecords > 0 ? Math.round((attendedCount / totalRecords) * 100) : null,
+    attendedCount,
+    absentCount,
+    makeupCount: totals.makeup ?? 0,
+    payments: payments.map((p) => ({
+      id: p.id,
+      receiptNo: p.receipt_no,
+      kind: p.kind,
+      periodMonth: p.period_month,
+      amountCents: p.amount_cents,
+      status: p.status,
+      createdAt: p.created_at,
+      note: p.note,
+    })),
+    handoutOperations: handoutOperations.map((o) => ({
+      id: o.id,
+      handoutName: o.handout_name,
+      action: o.action,
+      status: o.status,
+      amountCents: o.amount_cents,
+      at: o.at,
+      cancelledAt: o.cancelled_at,
+    })),
+    exams: exams.map((e) => ({
+      id: e.id,
+      name: e.name,
+      date: e.date,
+      degree: e.degree,
+      maxDegree: e.max_degree,
+      percent: e.max_degree > 0 ? Math.round((e.degree / e.max_degree) * 1000) / 10 : 0,
+    })),
+    monthlyAttendance: monthlyRows
+      .map((m) => ({ month: m.month, rate: m.total > 0 ? Math.round((m.attended / m.total) * 100) : 0 }))
+      .reverse(),
+  };
+}
+
+export interface StudentInput {
+  name: string;
+  phone?: string | null;
+  gradeId: number;
+  groupId?: number | null;
+  notes?: string | null;
+  photoPath?: string | null;
+  registeredAt?: string;
+}
+
+function validateStudentInput(db: DB, input: StudentInput): void {
+  if (input.name.trim().length < 2 || input.name.trim().length > 120) throw new Error('INVALID_DISPLAY_NAME');
+  if (input.phone != null && input.phone !== '' && !/^[+\d\s-]{7,20}$/.test(input.phone)) throw new Error('INVALID_INPUT');
+  if (!db.prepare('SELECT id FROM grades WHERE id=?').get(input.gradeId)) throw new Error('NOT_FOUND:grade');
+  if (input.groupId != null) {
+    const group = db.prepare('SELECT grade_id, capacity, status FROM groups WHERE id=?').get(input.groupId) as
+      | { grade_id: number; capacity: number; status: string }
+      | undefined;
+    if (!group || group.status !== 'active') throw new Error('NOT_FOUND:group');
+    if (group.grade_id !== input.gradeId) throw new Error('WRONG_GRADE');
+  }
+}
+
+export function nextStudentCode(db: DB, settings: SettingsService): number {
+  const start = settings.getNumber('students.codeStart') || 1001;
+  const max = (db.prepare('SELECT MAX(code) AS m FROM students').get() as { m: number | null }).m;
+  return max == null || max < start ? start : max + 1;
+}
+
+export function createStudent(
+  db: DB,
+  settings: SettingsService,
+  actor: SessionUser,
+  input: StudentInput,
+  now: Date,
+  overrideCapacity = false,
+): { student: StudentDetail; capacityWarning: boolean } {
+  validateStudentInput(db, input);
+  const at = now.toISOString();
+  const registeredAt = input.registeredAt ?? at;
+  const code = nextStudentCode(db, settings);
+  let capacityWarning = false;
+  const id = db.transaction(() => {
+    if (input.groupId != null) {
+      const group = db.prepare('SELECT capacity FROM groups WHERE id=?').get(input.groupId) as { capacity: number };
+      const count = (
+        db.prepare("SELECT COUNT(*) AS n FROM student_group_assignments WHERE group_id=? AND to_date IS NULL").get(input.groupId) as { n: number }
+      ).n;
+      if (count >= group.capacity) {
+        if (!overrideCapacity) throw new Error('CAPACITY_FULL');
+        capacityWarning = true;
+      }
+    }
+    const result = db
+      .prepare(
+        `INSERT INTO students (code, name, name_normalized, phone, grade_id, status, photo_path, notes, registered_at)
+         VALUES (?,?,?,?,?, 'active', ?,?,?)`,
+      )
+      .run(code, input.name.trim(), normalizeArabic(input.name), input.phone || null, input.gradeId, input.photoPath ?? null, input.notes ?? null, registeredAt);
+    const studentId = Number(result.lastInsertRowid);
+    if (input.groupId != null) {
+      db.prepare('INSERT INTO student_group_assignments (student_id, group_id, from_date) VALUES (?,?,?)').run(
+        studentId,
+        input.groupId,
+        todayDateOnly(now),
+      );
+    }
+    writeLog(db, {
+      action: 'students.create',
+      entity: 'students',
+      entityId: studentId,
+      details: { code, name: input.name, gradeId: input.gradeId, groupId: input.groupId ?? null },
+      userId: actor.id,
+      at,
+    });
+    return studentId;
+  })();
+  return { student: getStudentDetail(db, settings, id, now), capacityWarning };
+}
+
+export function updateStudent(
+  db: DB,
+  settings: SettingsService,
+  actor: SessionUser,
+  id: number,
+  input: Partial<StudentInput>,
+  now: Date,
+  overrideCapacity = false,
+): StudentDetail {
+  const before = getStudentDetail(db, settings, id, now);
+  if (before.status === 'archived') throw new Error('NOT_FOUND:student');
+  const gradeId = input.gradeId ?? before.gradeId;
+  if (gradeId == null) throw new Error('NOT_FOUND:grade');
+  validateStudentInput(db, {
+    name: input.name ?? before.name,
+    phone: input.phone ?? before.phone,
+    gradeId,
+    groupId: input.groupId === undefined ? before.groupId : input.groupId,
+  });
+  const at = now.toISOString();
+  db.transaction(() => {
+    const nextName = input.name?.trim() ?? before.name;
+    db.prepare(
+      `UPDATE students SET name=?, name_normalized=?, phone=?, grade_id=?, notes=?, photo_path=? WHERE id=?`,
+    ).run(
+      nextName,
+      normalizeArabic(nextName),
+      input.phone === undefined ? before.phone : input.phone,
+      input.gradeId ?? before.gradeId,
+      input.notes === undefined ? before.notes : input.notes,
+      input.photoPath === undefined ? before.photoPath : input.photoPath,
+      id,
+    );
+    if (input.groupId !== undefined && input.groupId !== before.groupId) {
+      const today = todayDateOnly(now);
+      db.prepare('UPDATE student_group_assignments SET to_date=? WHERE student_id=? AND to_date IS NULL').run(today, id);
+      if (input.groupId != null) {
+        const group = db.prepare('SELECT capacity FROM groups WHERE id=?').get(input.groupId) as { capacity: number };
+        const count = (
+          db.prepare('SELECT COUNT(*) AS n FROM student_group_assignments WHERE group_id=? AND to_date IS NULL').get(input.groupId) as { n: number }
+        ).n;
+        if (count >= group.capacity && !overrideCapacity) throw new Error('CAPACITY_FULL');
+        db.prepare('INSERT INTO student_group_assignments (student_id, group_id, from_date) VALUES (?,?,?)').run(id, input.groupId, today);
+      }
+    }
+    writeLog(db, {
+      action: 'students.update',
+      entity: 'students',
+      entityId: id,
+      details: { before: { name: before.name, phone: before.phone, gradeId: before.gradeId, groupId: before.groupId }, after: input },
+      userId: actor.id,
+      at,
+    });
+  })();
+  return getStudentDetail(db, settings, id, now);
+}
+
+export function archiveStudent(db: DB, actor: SessionUser, id: number, reason: string, now: Date): void {
+  if (reason.trim().length < 3) throw new Error('REASON_REQUIRED');
+  const row = getStudentRow(db, id);
+  if (!row) throw new Error('NOT_FOUND:student');
+  const at = now.toISOString();
+  db.transaction(() => {
+    db.prepare("UPDATE students SET status='archived', archived_at=?, archived_by=? WHERE id=?").run(at, actor.id, id);
+    db.prepare('UPDATE student_group_assignments SET to_date=? WHERE student_id=? AND to_date IS NULL').run(todayDateOnly(now), id);
+    writeLog(db, { action: 'students.archive', entity: 'students', entityId: id, details: { reason }, userId: actor.id, at });
+  })();
+}
+
+export function setStudentStatus(db: DB, actor: SessionUser, id: number, status: 'active' | 'paused', now: Date): void {
+  const row = getStudentRow(db, id);
+  if (!row || row.status === 'archived') throw new Error('NOT_FOUND:student');
+  db.transaction(() => {
+    db.prepare('UPDATE students SET status=? WHERE id=?').run(status, id);
+    writeLog(db, { action: 'students.status', entity: 'students', entityId: id, details: { status }, userId: actor.id, at: now.toISOString() });
+  })();
+}
+
+/** Group members used for rosters and group filters. */
+export function groupMemberIds(db: DB, groupId: number): number[] {
+  return (
+    db
+      .prepare(
+        `SELECT s.id FROM students s JOIN student_group_assignments a ON a.student_id=s.id
+         WHERE a.group_id=? AND a.to_date IS NULL AND s.status='active'`,
+      )
+      .all(groupId) as { id: number }[]
+  ).map((r) => r.id);
+}
+
+export function studentsMissingFromGroup(db: DB, groupId: number, studentIds: number[]): number[] {
+  if (studentIds.length === 0) return [];
+  const members = new Set(groupMemberIds(db, groupId));
+  return studentIds.filter((id) => !members.has(id));
+}
+
+export function paymentStateOf(db: DB, settings: SettingsService, studentId: number, now: Date): PaymentState {
+  const row = db.prepare('SELECT id, registered_at, grade_id FROM students WHERE id=?').get(studentId) as
+    | { id: number; registered_at: string; grade_id: number | null }
+    | undefined;
+  if (!row) throw new Error('NOT_FOUND:student');
+  const ctx = loadPaymentContext(db, settings);
+  return statusForStudent(ctx, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now).state;
+}
+
+export function currentMonth(_db: DB): string {
+  return monthKey(todayDateOnly(new Date()));
+}

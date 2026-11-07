@@ -1,0 +1,145 @@
+import {
+  ARABIC_MONTHS,
+  ARABIC_WEEKDAYS,
+  addDays,
+  formatDateLong,
+  formatDateShort,
+  formatDateTime,
+  formatTime12,
+  monthLabel,
+  todayDateOnly,
+  weekdayKey,
+  weekdayName,
+} from '@shared/domain/time';
+import { formatMoney, formatNumber, parseMoneyToCents } from '@shared/domain/money';
+import { ApiError } from '@/services/api';
+
+export {
+  ARABIC_MONTHS,
+  ARABIC_WEEKDAYS,
+  addDays,
+  formatDateLong,
+  formatDateShort,
+  formatDateTime,
+  formatTime12,
+  formatMoney,
+  formatNumber,
+  formatTime12 as time12,
+  monthLabel,
+  parseMoneyToCents,
+  todayDateOnly,
+  weekdayKey,
+  weekdayName,
+};
+
+export function today(): string {
+  return todayDateOnly();
+}
+
+export function percent(value: number | null | undefined, digits = 0): string {
+  if (value == null || Number.isNaN(value)) return '—';
+  return `${value.toFixed(digits)}%`;
+}
+
+export function orDash(value: string | number | null | undefined): string {
+  if (value == null || value === '') return '—';
+  return String(value);
+}
+
+/** Maps an Arabic error code to the message we show in the UI. */
+export function errorText(error: unknown): string {
+  if (error instanceof ApiError) {
+    const map: Record<string, string> = {
+      INVALID_CREDENTIALS: 'بيانات الدخول غير صحيحة',
+      LOCKED_OUT: 'تم إيقاف الدخول مؤقتًا بسبب المحاولات الخاطئة',
+      LOCKED: 'الشاشة مقفولة — أدخل رمز الدخول',
+      NOT_AUTHENTICATED: 'انتهت الجلسة، سجّل الدخول من جديد',
+      FORBIDDEN: 'لا توجد صلاحية لتنفيذ هذه العملية',
+      INVALID_INPUT: 'البيانات المدخلة غير صحيحة',
+      NOT_FOUND: 'العنصر غير موجود',
+      INTERNAL: 'حدث خطأ غير متوقع، حاول مرة أخرى',
+      NETWORK: 'تعذر الاتصال بالتطبيق',
+      NOT_ACTIVATED: 'البرنامج غير مفعّل',
+      LICENSE_READ_ONLY: 'البرنامج في وضع القراءة فقط — جدّد الترخيص',
+      INVALID_LICENSE: 'مفتاح الترخيص غير صحيح',
+      LICENSE_DEVICE_MISMATCH: 'مفتاح الترخيص لا يخص هذا الجهاز',
+      LICENSE_EXPIRED: 'انتهت صلاحية الترخيص',
+      INVALID_AMOUNT: 'المبلغ غير صحيح',
+      INVALID_DATE: 'التاريخ غير صحيح',
+      INVALID_NAME: 'الاسم غير صحيح',
+      INVALID_DEGREE: 'الدرجة غير صحيحة',
+      DUPLICATE_NAME: 'الاسم مستخدم بالفعل',
+      DUPLICATE_CODE: 'الكود مستخدم بالفعل',
+      DUPLICATE_SCORE: 'الدرجة مسجلة بالفعل لهذا الطالب',
+      DUPLICATE_PAYMENT: 'الاشتراك مدفوع بالفعل لهذا الشهر',
+      ALREADY_PAID: 'تم سداد الاشتراك بالفعل',
+      ALREADY_RESERVED: 'المذكرة محجوزة بالفعل',
+      ALREADY_DELIVERED: 'تم تسليم المذكرة بالفعل',
+      NOT_RESERVED: 'لم يتم حجز المذكرة',
+      PAYMENT_REQUIRED: 'يجب دفع المذكرة أولًا',
+      RESERVE_NOT_ALLOWED: 'الحجز غير متاح حسب إعدادات السنتر',
+      CATEGORY_INACTIVE: 'التصنيف غير نشط',
+      HANDOUT_INACTIVE: 'المذكرة غير متاحة',
+      GRADE_MISMATCH: 'الطالب من صف دراسي مختلف',
+      GROUP_MISMATCH: 'الطالب ليس ضمن هذه المجموعة',
+      STUDENT_NOT_FOUND: 'كود الطالب غير موجود',
+      SESSION_FINISHED: 'الحصة منتهية بالفعل',
+      SESSION_CANCELLED: 'الحصة ملغية',
+      SESSION_RUNNING: 'الحصة شغالة بالفعل',
+      SESSION_NOT_RUNNING: 'الحصة لم تبدأ بعد',
+      ALREADY_REGISTERED: 'الطالب مسجل بالفعل في هذه الحصة',
+      INVALID_BACKUP: 'ملف النسخة الاحتياطية غير صالح',
+      LICENSE_READONLY: 'البرنامج في وضع القراءة فقط',
+      WRONG_USER: 'هذا الحساب لا يطابق الحساب المقفول',
+      WRONG_UNLOCK_METHOD: 'طريقة فتح القفل غير صحيحة',
+      SETUP_ALREADY_DONE: 'تم إعداد البرنامج بالفعل',
+      INVALID_USERNAME: 'اسم المستخدم يجب أن يكون 3 أحرف إنجليزية على الأقل',
+      WEAK_PASSWORD: 'كلمة المرور يجب ألا تقل عن 6 أحرف',
+      INVALID_DISPLAY_NAME: 'الاسم المعروض غير صحيح',
+      CAPACITY_FULL: 'المجموعة ممتلئة',
+      INVALID_STATUS: 'الحالة غير صحيحة',
+      INVALID_TRANSITION: 'لا يمكن تنفيذ هذا الإجراء في الحالة الحالية',
+      NO_ROSTER: 'لا يوجد طلاب في هذه الحصة',
+      INVALID_SETTING: 'قيمة إعداد غير صحيحة',
+      UNKNOWN_SETTING: 'إعداد غير معروف',
+      FILE_NOT_FOUND: 'الملف غير موجود',
+      EXPORT_FAILED: 'تعذر إنشاء الملف',
+    };
+    const base = error.code.split(':')[0] ?? error.code;
+    return map[base] ?? error.message ?? 'حدث خطأ غير متوقع';
+  }
+  if (error instanceof Error) return error.message;
+  return 'حدث خطأ غير متوقع';
+}
+
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).slice(0, 2);
+  return parts.map((p) => p[0] ?? '').join('');
+}
+
+export const PAYMENT_LABELS: Record<string, string> = {
+  paid: 'مدفوع',
+  due: 'مستحق',
+  late: 'متأخر',
+  exempt: 'معفي',
+  not_due: 'غير مستحق',
+  active: 'نشط',
+  cancelled: 'ملغي',
+};
+
+export const SESSION_STATUS_LABELS: Record<string, string> = {
+  upcoming: 'قادمة',
+  running: 'شغالة',
+  finished: 'منتهية',
+  cancelled: 'ملغية',
+};
+
+export const GROUP_DAY_LABELS: Record<string, string> = {
+  sun: 'الأحد',
+  mon: 'الإثنين',
+  tue: 'الثلاثاء',
+  wed: 'الأربعاء',
+  thu: 'الخميس',
+  fri: 'الجمعة',
+  sat: 'السبت',
+};
