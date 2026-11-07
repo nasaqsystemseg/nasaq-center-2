@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -9,7 +10,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@shared': new URL('./shared', import.meta.url).pathname,
+      '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
     },
   },
 });

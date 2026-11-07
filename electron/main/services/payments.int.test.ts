@@ -1,0 +1,140 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createFixture, AT, type Fixture } from './test-fixture';
+import { cancelPayment, registerSubscriptionPayment, revenueBetween, monthlyRevenue, studentPaidMonths } from './payments';
+import { paymentStatusForStudent } from './paymentStatus';
+
+let f: Fixture;
+
+beforeEach(() => {
+  f = createFixture();
+});
+
+afterEach(() => {
+  f.close();
+});
+
+function pay(studentId: number, months = 1, canCustom = true, customAmountCents?: number) {
+  return registerSubscriptionPayment(
+    f.db,
+    f.settings,
+    f.admin,
+    { studentId, months, customAmountCents },
+    AT,
+    canCustom,
+  );
+}
+
+describe('payments.register — monthly mode', () => {
+  it('registers the current month, assigns a receipt and flips the status to paid', () => {
+    const student = f.students[0]!;
+    expect(paymentStatusForStudent(f.db, f.settings, student.id, AT).state).toBe('late');
+
+    const result = pay(student.id);
+
+    expect(result.months).toEqual(['2026-01']);
+    expect(result.amountCents).toBe(50000);
+    expect(result.receiptNo).toBe(1);
+    expect(result.paymentIds).toHaveLength(1);
+    expect(paymentStatusForStudent(f.db, f.settings, student.id, AT).state).toBe('paid');
+    expect(studentPaidMonths(f.db, student.id)).toEqual(['2026-01']);
+  });
+
+  it('writes the payment row and the audit log in one transaction', () => {
+    const student = f.students[0]!;
+    const result = pay(student.id);
+    const row = f.db.prepare('SELECT status, amount_cents, receipt_no FROM payments WHERE id=?').get(result.paymentIds[0]) as {
+      status: string;
+      amount_cents: number;
+      receipt_no: number;
+    };
+    expect(row).toEqual({ status: 'active', amount_cents: 50000, receipt_no: 1 });
+
+    const log = f.db.prepare("SELECT details_json FROM logs WHERE action='payments.register'").get() as { details_json: string };
+    expect(JSON.parse(log.details_json)).toMatchObject({ studentId: student.id, amount: 50000, mode: 'monthly' });
+  });
+
+  it('frees the month for a new payment after the original one was cancelled', () => {
+    const student = f.students[0]!;
+    const first = pay(student.id);
+    cancelPayment(f.db, f.admin, first.paymentIds[0]!, 'خطأ في المبلغ', AT);
+    const second = pay(student.id);
+    expect(second.months).toEqual(['2026-01']);
+    expect(second.receiptNo).toBe(2);
+    expect(paymentStatusForStudent(f.db, f.settings, student.id, AT).state).toBe('paid');
+  });
+
+  it('advances to the next month when the current one is already paid', () => {
+    const student = f.students[0]!;
+    pay(student.id, 1);
+    const second = pay(student.id, 1);
+    expect(second.months).toEqual(['2026-02']);
+    expect(second.receiptNo).toBe(2);
+  });
+
+  it('forbids a custom amount for a secretary and accepts it for an admin', () => {
+    const student = f.students[0]!;
+    expect(() => pay(student.id, 1, false, 12345)).toThrow('FORBIDDEN:custom_amount');
+    const result = pay(student.id, 1, true, 12345);
+    expect(result.amountCents).toBe(12345);
+  });
+
+  it('starts from next month when the student registered after the start day', () => {
+    const late = f.insertStudent(1100, 'طالب متأخر التسجيل', 1);
+    f.db.prepare("UPDATE students SET registered_at='2026-01-20' WHERE id=?").run(late.id);
+    const status = paymentStatusForStudent(f.db, f.settings, late.id, AT);
+    expect(status.state).toBe('not_due');
+    expect(status.startMonth).toBe('2026-02');
+    expect(() => pay(late.id)).toThrow('NOT_DUE');
+  });
+});
+
+describe('payments.register — per-session mode', () => {
+  it('charges the session price for the requested number of sessions', () => {
+    f.settings.update({ 'collection.mode': 'per_session' }, f.admin.id);
+    const student = f.students[0]!;
+    const result = registerSubscriptionPayment(f.db, f.settings, f.admin, { studentId: student.id, sessions: 3 }, AT, true);
+    expect(result.sessionsCount).toBe(3);
+    expect(result.amountCents).toBe(15000);
+    expect(result.months).toEqual([]);
+    expect(paymentStatusForStudent(f.db, f.settings, student.id, AT).state).toBe('paid');
+  });
+
+  it('is late when attendance exceeds the paid sessions plus the allowed debt', () => {
+    f.settings.update({ 'collection.mode': 'per_session' }, f.admin.id);
+    const student = f.students[0]!;
+    for (let i = 0; i < 5; i += 1) {
+      const session = f.insertSession({ groupId: 1, date: `2026-01-1${i + 1}`, status: 'finished' });
+      f.db
+        .prepare("INSERT INTO attendances (student_id, session_id, status, type, recorded_at) VALUES (?,?, 'present', 'regular', ?)")
+        .run(student.id, session, AT.toISOString());
+    }
+    expect(paymentStatusForStudent(f.db, f.settings, student.id, AT).state).toBe('late');
+  });
+});
+
+describe('payments.cancel — no hard deletes', () => {
+  it('requires an admin and a reason', () => {
+    const result = pay(f.students[0]!.id);
+    const id = result.paymentIds[0]!;
+    expect(() => cancelPayment(f.db, f.secretary, id, 'خطأ في المبلغ', AT)).toThrow('FORBIDDEN');
+    expect(() => cancelPayment(f.db, f.admin, id, '  ', AT)).toThrow('REASON_REQUIRED');
+  });
+
+  it('keeps the row, logs the reason and removes the amount from revenue', () => {
+    const student = f.students[0]!;
+    const result = pay(student.id);
+    expect(revenueBetween(f.db, '2026-01-01', '2026-01-31').total).toBe(50000);
+
+    cancelPayment(f.db, f.admin, result.paymentIds[0]!, 'تم الإلغاء بالخطأ', AT);
+
+    const row = f.db.prepare('SELECT status, cancel_reason FROM payments WHERE id=?').get(result.paymentIds[0]) as {
+      status: string;
+      cancel_reason: string;
+    };
+    expect(row).toEqual({ status: 'cancelled', cancel_reason: 'تم الإلغاء بالخطأ' });
+    expect(revenueBetween(f.db, '2026-01-01', '2026-01-31').total).toBe(0);
+    expect(monthlyRevenue(f.db, '2026-01').total).toBe(0);
+    expect(paymentStatusForStudent(f.db, f.settings, student.id, AT).state).toBe('late');
+    expect(() => cancelPayment(f.db, f.admin, result.paymentIds[0]!, 'مرة أخرى', AT)).toThrow('ALREADY_CANCELLED');
+  });
+});
