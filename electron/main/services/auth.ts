@@ -56,6 +56,15 @@ export class AuthService {
     return row.n === 0;
   }
 
+  /** Used by destructive operations (reset, restore) to re-check the acting admin. */
+  async verifyAdminPassword(userId: number, password: string): Promise<boolean> {
+    const row = this.db
+      .prepare("SELECT password_hash FROM users WHERE id=? AND role='admin' AND status='active'")
+      .get(userId) as { password_hash: string | null } | undefined;
+    if (!row?.password_hash) return false;
+    return verifySecret(row.password_hash, password);
+  }
+
   private getMeta(key: string): string | null {
     const row = this.db.prepare('SELECT value FROM meta WHERE key=?').get(key) as { value: string } | undefined;
     return row?.value ?? null;

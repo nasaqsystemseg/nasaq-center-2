@@ -6,7 +6,7 @@ import { dashboardData, listAlerts } from '../services/dashboard';
 import { archiveDays, dayDetail, archiveMonthSummary } from '../services/archive';
 import { performanceData, compareGroups, recomputeAnalytics } from '../services/analytics';
 import { reportData } from '../services/reports';
-import { systemInfo, listBackups, createBackup, restoreBackup, deleteBackupFile, cleanupTemp } from '../services/system';
+import { systemInfo, listBackups, createBackup, restoreBackup, deleteBackupFile, cleanupTemp, previewBackup, resetOperationalData, backupLocation, pruneBackups } from '../services/system';
 import { dateOnly, monthKey, unknownOutput } from './shared';
 import { addDays, todayDateOnly } from '@shared/domain/time';
 
@@ -135,20 +135,65 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
     handler: (ctx) => listBackups(ctx.db, ctx.paths),
   });
 
+  registry.add('backup.info', {
+    input: z.unknown().optional(),
+    output: unknownOutput,
+    permission: 'backup.manage',
+    handler: (ctx) => {
+      const settings = ctx.settings.getAll();
+      const location = backupLocation(String(settings['backup.location'] ?? ''), ctx.paths);
+      return {
+        ...location,
+        retention: Number(settings['backup.retention'] ?? 14),
+        dailyEnabled: settings['backup.dailyEnabled'] !== false,
+        dailyTime: String(settings['backup.dailyTime'] ?? '22:00'),
+        lastRunAt: String(settings['backup.lastRunAt'] ?? ''),
+        lastStatus: String(settings['backup.lastStatus'] ?? ''),
+      };
+    },
+  });
+
   registry.add('backup.create', {
     input: z.unknown().optional(),
     output: unknownOutput,
     permission: 'backup.manage',
     readOnlyAllowed: true,
-    handler: (ctx) => createBackup(ctx.db, ctx.paths, ctx.user, ctx.now()),
+    handler: async (ctx) => {
+      const settings = ctx.settings.getAll();
+      const location = backupLocation(String(settings['backup.location'] ?? ''), ctx.paths);
+      const entry = await createBackup(ctx.db, ctx.paths, ctx.user, ctx.now(), { dir: location.dir });
+      const pruned = pruneBackups(ctx.db, Number(settings['backup.retention'] ?? 14));
+      ctx.settings.update(
+        { 'backup.lastRunAt': entry.at, 'backup.lastStatus': entry.integrityOk ? 'success' : 'integrity_failed' },
+        ctx.user?.id ?? null,
+      );
+      ctx.broadcast('backup:created', entry);
+      return { ...entry, pruned, location };
+    },
   });
 
-  registry.add('backup.restore', {
+  registry.add('backup.preview', {
     input: z.object({ path: z.string().min(1).max(1000) }),
     output: unknownOutput,
     permission: 'backup.manage',
+    readOnlyAllowed: true,
+    handler: (ctx, input) => previewBackup(input.path, ctx.dbKey),
+  });
+
+  registry.add('backup.restore', {
+    input: z.object({ path: z.string().min(1).max(1000), password: z.string().min(1).max(200) }),
+    output: unknownOutput,
+    permission: 'backup.manage',
     write: true,
-    handler: (ctx, input) => restoreBackup(ctx.db, ctx.paths, ctx.user!, input.path, ctx.now()),
+    manualTransaction: true,
+    handler: async (ctx, input) => {
+      if (!(await ctx.auth.verifyAdminPassword(ctx.user!.id, input.password))) throw new Error('INVALID_PASSWORD');
+      const location = backupLocation(ctx.settings.getString('backup.location'), ctx.paths);
+      return restoreBackup(ctx.db, ctx.paths, ctx.user!, input.path, ctx.now(), {
+        dbKey: ctx.dbKey,
+        dir: location.dir,
+      });
+    },
   });
 
   registry.add('backup.delete', {
@@ -159,6 +204,25 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
     handler: (ctx, input) => {
       deleteBackupFile(ctx.db, ctx.user!, input.path, ctx.now());
       return { deleted: true };
+    },
+  });
+
+  registry.add('data.reset', {
+    input: z.object({
+      password: z.string().min(1).max(200),
+      confirmation: z.string().min(1).max(100),
+    }),
+    output: unknownOutput,
+    permission: 'data.reset',
+    write: true,
+    manualTransaction: true,
+    handler: async (ctx, input) => {
+      if (input.confirmation.trim() !== 'تصفير البيانات') throw new Error('INVALID_CONFIRMATION');
+      if (!(await ctx.auth.verifyAdminPassword(ctx.user!.id, input.password))) throw new Error('INVALID_PASSWORD');
+      const location = backupLocation(ctx.settings.getString('backup.location'), ctx.paths);
+      const result = await resetOperationalData(ctx.db, ctx.paths, ctx.user!, ctx.now(), { dir: location.dir });
+      ctx.broadcast('data:reset', { backup: result.backup });
+      return result;
     },
   });
 

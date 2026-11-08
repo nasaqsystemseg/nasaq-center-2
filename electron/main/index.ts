@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { openDatabase, migrate, type DB } from './db/connection';
 import { loadOrCreateDatabaseKey } from './db/keyring';
 import { seedDefaults } from './db/seedDefaults';
-import { applyPendingRestore } from './services/system';
+import { applyPendingRestore, runDailyBackupIfDue } from './services/system';
 import { SettingsService } from './services/settings';
 import { AuthService } from './services/auth';
 import { LicenseService } from './license/service';
@@ -24,6 +24,8 @@ let db: DB | null = null;
 let registry: IpcRegistry | null = null;
 let auth: AuthService | null = null;
 let autoLockTimer: NodeJS.Timeout | null = null;
+let backupTimer: NodeJS.Timeout | null = null;
+let backupRunning = false;
 
 function buildPaths(): AppPaths {
   // NASAQ_DATA_DIR lets e2e/visual/soak runs use an isolated profile instead of
@@ -130,6 +132,7 @@ async function bootstrap(): Promise<void> {
     settings,
     license,
     paths,
+    dbKey: key.key,
     now: () => new Date(),
     broadcast,
     version: app.getVersion(),
@@ -168,6 +171,28 @@ async function bootstrap(): Promise<void> {
   } catch (error) {
     console.error('orphan session check failed', error);
   }
+
+  // Daily backup scheduler: checks every minute, runs at most once per day.
+  const checkBackup = async () => {
+    if (backupRunning || !db) return;
+    backupRunning = true;
+    try {
+      const result = await runDailyBackupIfDue({ db, settings, paths, now: () => new Date() });
+      if (result.ran && result.entry) broadcast('backup:created', result.entry);
+    } catch (error) {
+      console.error('daily backup failed', error);
+      try {
+        settings.update({ 'backup.lastStatus': 'failed' }, null);
+      } catch {
+        // ignore secondary failure
+      }
+    } finally {
+      backupRunning = false;
+    }
+  };
+  void checkBackup();
+  backupTimer = setInterval(() => void checkBackup(), 60_000);
+  backupTimer.unref?.();
 
   createWindow();
   app.on('activate', () => {
@@ -213,6 +238,7 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     if (autoLockTimer) clearInterval(autoLockTimer);
+    if (backupTimer) clearInterval(backupTimer);
     try {
       db?.close();
     } catch {

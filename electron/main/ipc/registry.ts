@@ -25,6 +25,8 @@ export interface AppDeps {
   settings: SettingsService;
   license: LicenseService;
   paths: AppPaths;
+  /** SQLCipher key, used to open backup snapshots read-only for preview/verification. */
+  dbKey: string;
   now: () => Date;
   broadcast: (event: string, payload: unknown) => void;
   version: string;
@@ -44,6 +46,8 @@ export interface ChannelDef<I, O> {
   write?: boolean;
   /** Allowed even in read-only license mode (backup/export/license). */
   readOnlyAllowed?: boolean;
+  /** Async handlers that need their own transaction (backup before delete, password re-check). */
+  manualTransaction?: boolean;
   handler: (ctx: HandlerCtx, input: I) => O | Promise<O>;
 }
 
@@ -115,7 +119,7 @@ export class IpcRegistry {
       this.assertGlobalGates(name, def);
       const ctx: HandlerCtx = { ...this.deps, user: auth.current };
       const run = () => def.handler(ctx, parsed.data);
-      const data = def.write ? this.deps.db.transaction(run)() : await run();
+      const data = def.write && !def.manualTransaction ? this.deps.db.transaction(run)() : await run();
       const checked = def.output.safeParse(data);
       if (!checked.success) {
         console.error(`[ipc] invalid output for ${name}:`, checked.error.issues?.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));

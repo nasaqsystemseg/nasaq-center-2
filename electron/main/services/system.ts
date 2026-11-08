@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { DB } from '../db/connection';
+import { openDatabase, type DB } from '../db/connection';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
 import type { AppPaths } from '../ipc/registry';
 import type { LicenseService } from '../license/service';
+import type { SettingsService } from './settings';
 
 export interface BackupEntry {
   id: number | null;
@@ -39,53 +40,208 @@ function stamp(now: Date): string {
   return `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
 }
 
-export async function createBackup(db: DB, paths: AppPaths, actor: SessionUser | null, now: Date): Promise<BackupEntry> {
-  fs.mkdirSync(paths.backupsDir, { recursive: true });
-  const dest = path.join(paths.backupsDir, `nasaq-${stamp(now)}.db`);
+function localDate(now: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+function driveOf(target: string): string {
+  return path.parse(path.resolve(target)).root.toLowerCase();
+}
+
+/**
+ * The spec asks for backups on a different physical drive when one exists.
+ * Falls back to `<userData>/backups` and surfaces the same-disk warning.
+ */
+export function preferredBackupDir(userData: string): string {
+  const userDrive = driveOf(userData);
+  if (process.platform === 'win32') {
+    for (const letter of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
+      const root = `${letter}:\\`;
+      if (root.toLowerCase() === userDrive) continue;
+      try {
+        if (fs.existsSync(root)) return path.join(root, 'NasaqBackup');
+      } catch {
+        // Unreadable/removable drive: try the next one.
+      }
+    }
+  }
+  return path.join(userData, 'backups');
+}
+
+export interface BackupLocation {
+  dir: string;
+  sameDrive: boolean;
+  warning: string | null;
+}
+
+export function backupLocation(configured: string, paths: AppPaths): BackupLocation {
+  const dir = configured.trim() ? path.resolve(configured.trim()) : preferredBackupDir(paths.userData);
+  const sameDrive = driveOf(dir) === driveOf(paths.userData);
+  return {
+    dir,
+    sameDrive,
+    warning: sameDrive ? 'مكان النسخ على نفس قرص قاعدة البيانات — يُفضّل اختيار قرص آخر.' : null,
+  };
+}
+
+export interface CreateBackupOptions {
+  dir?: string;
+  status?: 'success' | 'pre_restore' | 'pre_reset';
+  prefix?: string;
+}
+
+export async function createBackup(
+  db: DB,
+  paths: AppPaths,
+  actor: SessionUser | null,
+  now: Date,
+  options: CreateBackupOptions = {},
+): Promise<BackupEntry> {
+  const dir = options.dir?.trim() ? path.resolve(options.dir) : paths.backupsDir;
+  fs.mkdirSync(dir, { recursive: true });
+  const prefix = options.prefix ?? 'nasaq';
+  const dest = path.join(dir, `${prefix}-${stamp(now)}.db`);
   await db.backup(dest);
   const size = fs.statSync(dest).size;
   const integrity = db.prepare('PRAGMA integrity_check').get() as { integrity_check: string } | undefined;
   const ok = integrity?.integrity_check === 'ok';
   const at = now.toISOString();
+  const status = options.status ?? 'success';
   const result = db
     .prepare('INSERT INTO backups_log (path, size, at, status, integrity_ok) VALUES (?,?,?,?,?)')
-    .run(dest, size, at, 'success', ok ? 1 : 0);
+    .run(dest, size, at, status, ok ? 1 : 0);
   writeLog(db, {
-    action: 'backup.create',
+    action: status === 'success' ? 'backup.create' : `backup.${status}`,
     entity: 'backups',
     entityId: Number(result.lastInsertRowid),
     details: { path: dest, size, integrity: ok },
     userId: actor?.id ?? null,
     at,
   });
-  return { id: Number(result.lastInsertRowid), fileName: path.basename(dest), path: dest, size, at, status: 'success', integrityOk: ok };
+  return { id: Number(result.lastInsertRowid), fileName: path.basename(dest), path: dest, size, at, status, integrityOk: ok };
+}
+
+/** Keeps at least 7 snapshots; pre-restore/pre-reset safety copies are never pruned. */
+export function pruneBackups(db: DB, retention: number, protectPath?: string): number {
+  const keep = Math.max(7, Number.isFinite(retention) ? retention : 14);
+  const rows = db
+    .prepare("SELECT id, path FROM backups_log WHERE status='success' ORDER BY at DESC")
+    .all() as { id: number; path: string }[];
+  let removed = 0;
+  for (const row of rows.slice(keep)) {
+    if (protectPath && row.path === protectPath) continue;
+    try {
+      if (fs.existsSync(row.path)) fs.unlinkSync(row.path);
+    } catch {
+      // A missing/locked file must not block pruning the rest.
+    }
+    db.prepare('DELETE FROM backups_log WHERE id=?').run(row.id);
+    removed += 1;
+  }
+  return removed;
+}
+
+function assertSqliteFile(backupPath: string): void {
+  if (!fs.existsSync(backupPath)) throw new Error('NOT_FOUND:backup');
+  if (fs.statSync(backupPath).size < 1024) throw new Error('INVALID_BACKUP');
+  const header = Buffer.alloc(16);
+  const fd = fs.openSync(backupPath, 'r');
+  try {
+    fs.readSync(fd, header, 0, 16, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  if (header.subarray(0, 15).toString('latin1') !== 'SQLite format 3') throw new Error('INVALID_BACKUP');
+}
+
+export interface BackupPreview {
+  valid: boolean;
+  path: string;
+  fileName: string;
+  size: number;
+  at: string;
+  integrityOk: boolean;
+  schemaVersion: number | null;
+  counts: { students: number; sessions: number; payments: number; expenses: number; attendances: number };
+  error?: 'INVALID_BACKUP' | 'WRONG_KEY';
+}
+
+export function previewBackup(backupPath: string, dbKey?: string): BackupPreview {
+  assertSqliteFile(backupPath);
+  const empty = { students: 0, sessions: 0, payments: 0, expenses: 0, attendances: 0 };
+  let probe: DB | null = null;
+  try {
+    probe = openDatabase({ file: backupPath, ...(dbKey ? { key: dbKey } : {}), readonly: true });
+    const integrity = probe.pragma('integrity_check', { simple: true });
+    const count = (table: string) =>
+      (probe!.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number } | undefined)?.n ?? 0;
+    return {
+      valid: integrity === 'ok',
+      path: backupPath,
+      fileName: path.basename(backupPath),
+      size: fs.statSync(backupPath).size,
+      at: fs.statSync(backupPath).mtime.toISOString(),
+      integrityOk: integrity === 'ok',
+      schemaVersion: Number(probe.pragma('user_version', { simple: true }) ?? 0),
+      counts: {
+        students: count('students'),
+        sessions: count('sessions'),
+        payments: count('payments'),
+        expenses: count('expenses'),
+        attendances: count('attendances'),
+      },
+    };
+  } catch {
+    return {
+      valid: false,
+      path: backupPath,
+      fileName: path.basename(backupPath),
+      size: fs.statSync(backupPath).size,
+      at: fs.statSync(backupPath).mtime.toISOString(),
+      integrityOk: false,
+      schemaVersion: null,
+      counts: empty,
+      error: 'WRONG_KEY',
+    };
+  } finally {
+    probe?.close();
+  }
 }
 
 /** Copies a backup into place; the main process swaps it on the next start. */
-export function restoreBackup(db: DB, paths: AppPaths, actor: SessionUser, backupPath: string, now: Date): { restartRequired: true } {
-  if (!fs.existsSync(backupPath)) throw new Error('NOT_FOUND:backup');
-  const size = fs.statSync(backupPath).size;
-  if (size < 1024) throw new Error('INVALID_BACKUP');
-  // A SQLCipher database starts with the standard SQLite header, but its pages are encrypted.
-  const header = Buffer.alloc(16);
-  const fd = fs.openSync(backupPath, 'r');
-  fs.readSync(fd, header, 0, 16, 0);
-  fs.closeSync(fd);
-  if (header.subarray(0, 15).toString('latin1') !== 'SQLite format 3') throw new Error('INVALID_BACKUP');
+export async function restoreBackup(
+  db: DB,
+  paths: AppPaths,
+  actor: SessionUser,
+  backupPath: string,
+  now: Date,
+  options: { dbKey?: string; dir?: string } = {},
+): Promise<{ restartRequired: true; safetyBackup: BackupEntry }> {
+  assertSqliteFile(backupPath);
+  const preview = previewBackup(backupPath, options.dbKey);
+  if (!preview.valid || !preview.integrityOk) throw new Error(preview.error ?? 'INVALID_BACKUP');
+
+  const safetyBackup = await createBackup(db, paths, actor, now, {
+    dir: options.dir,
+    status: 'pre_restore',
+    prefix: 'pre-restore',
+  });
   fs.copyFileSync(backupPath, `${paths.dbFile}.restore`);
   writeLog(db, {
     action: 'backup.restore.requested',
     entity: 'backups',
     entityId: null,
-    details: { source: backupPath },
+    details: { source: backupPath, safetyBackup: safetyBackup.path },
     userId: actor.id,
     at: now.toISOString(),
   });
-  return { restartRequired: true };
+  return { restartRequired: true, safetyBackup };
 }
 
 export function deleteBackupFile(db: DB, actor: SessionUser, backupPath: string, now: Date): void {
-  if (!backupPath.startsWith('')) throw new Error('INVALID_PATH');
+  const known = db.prepare('SELECT 1 AS ok FROM backups_log WHERE path=?').get(backupPath) as { ok: number } | undefined;
+  if (!known) throw new Error('NOT_FOUND:backup');
   if (fs.existsSync(backupPath)) fs.unlinkSync(backupPath);
   db.prepare('DELETE FROM backups_log WHERE path=?').run(backupPath);
   writeLog(db, {
@@ -107,6 +263,95 @@ export function applyPendingRestore(paths: AppPaths): boolean {
   fs.copyFileSync(restoreFile, paths.dbFile);
   fs.unlinkSync(restoreFile);
   return true;
+}
+
+/** Tables cleared by "تصفير بيانات التشغيل". Configuration, users and logs stay. */
+export const RESET_TABLES = [
+  'attendances',
+  'session_roster',
+  'sessions',
+  'student_group_assignments',
+  'handout_operations',
+  'payments',
+  'exemptions',
+  'exam_scores',
+  'exams',
+  'expenses',
+  'analytics_students',
+  'analytics_groups',
+  'students',
+  'groups',
+  'handouts',
+] as const;
+
+export interface ResetResult {
+  backup: BackupEntry;
+  deleted: Record<string, number>;
+}
+
+/**
+ * Operational reset. A fresh backup is forced before anything is deleted; the
+ * deletion itself runs in one transaction so a failure leaves the centre intact.
+ */
+export async function resetOperationalData(
+  db: DB,
+  paths: AppPaths,
+  actor: SessionUser,
+  now: Date,
+  options: { dir?: string } = {},
+): Promise<ResetResult> {
+  const backup = await createBackup(db, paths, actor, now, {
+    dir: options.dir,
+    status: 'pre_reset',
+    prefix: 'pre-reset',
+  });
+  const deleted = db.transaction(() => {
+    const counts: Record<string, number> = {};
+    for (const table of RESET_TABLES) {
+      counts[table] = (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+      db.prepare(`DELETE FROM ${table}`).run();
+    }
+    return counts;
+  })();
+  writeLog(db, {
+    action: 'data.reset',
+    entity: 'system',
+    entityId: null,
+    details: { backup: backup.path, deleted },
+    userId: actor.id,
+    at: now.toISOString(),
+  });
+  return { backup, deleted };
+}
+
+export interface DailyBackupResult {
+  ran: boolean;
+  entry?: BackupEntry;
+  pruned?: number;
+}
+
+/** Runs at most once per local day, after the configured time. */
+export async function runDailyBackupIfDue(deps: {
+  db: DB;
+  settings: SettingsService;
+  paths: AppPaths;
+  now: () => Date;
+}): Promise<DailyBackupResult> {
+  const settings = deps.settings;
+  if (!settings.getBool('backup.dailyEnabled')) return { ran: false };
+  const now = deps.now();
+  const lastRunAt = settings.getString('backup.lastRunAt');
+  if (lastRunAt && localDate(new Date(lastRunAt)) === localDate(now)) return { ran: false };
+  const [hours, minutes] = settings.getString('backup.dailyTime').split(':').map(Number);
+  if (now.getHours() * 60 + now.getMinutes() < (hours || 0) * 60 + (minutes || 0)) return { ran: false };
+  const location = backupLocation(settings.getString('backup.location'), deps.paths);
+  const entry = await createBackup(deps.db, deps.paths, null, now, { dir: location.dir });
+  const pruned = pruneBackups(deps.db, settings.getNumber('backup.retention'));
+  settings.update(
+    { 'backup.lastRunAt': entry.at, 'backup.lastStatus': entry.integrityOk ? 'success' : 'integrity_failed' },
+    null,
+  );
+  return { ran: true, entry, pruned };
 }
 
 function dirSize(dir: string): number {

@@ -59,6 +59,29 @@ interface BackupEntry {
   integrityOk: boolean;
 }
 
+interface BackupInfo {
+  dir: string;
+  sameDrive: boolean;
+  warning: string | null;
+  retention: number;
+  dailyEnabled: boolean;
+  dailyTime: string;
+  lastRunAt: string;
+  lastStatus: string;
+}
+
+interface BackupPreview {
+  valid: boolean;
+  path: string;
+  fileName: string;
+  size: number;
+  at: string;
+  integrityOk: boolean;
+  schemaVersion: number | null;
+  counts: { students: number; sessions: number; payments: number; expenses: number; attendances: number };
+  error?: string;
+}
+
 type Draft = Record<string, unknown>;
 
 const TABS = [
@@ -116,6 +139,13 @@ export function SettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [resetDataOpen, setResetDataOpen] = useState(false);
+  const [resetDataPassword, setResetDataPassword] = useState('');
+  const [resetPhrase, setResetPhrase] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState<BackupPreview | null>(null);
+  const [restorePassword, setRestorePassword] = useState('');
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [userPanel, setUserPanel] = useState<'create' | 'edit' | null>(null);
   const [editingUser, setEditingUser] = useState<UserRow | null>(null);
   const [matrix, setMatrix] = useState<MatrixRow[]>([]);
@@ -129,6 +159,7 @@ export function SettingsScreen() {
   const { data: settings, loading } = useQuery<Draft>('settings.get');
   const { data: users, reload: reloadUsers } = useQuery<UserRow[]>('users.list', undefined, [], canUsers);
   const { data: backups, reload: reloadBackups } = useQuery<BackupEntry[]>('backup.list', undefined, [], canBackup);
+  const { data: backupInfo, reload: reloadBackupInfo } = useQuery<BackupInfo>('backup.info', undefined, [], canBackup);
 
   useEffect(() => {
     if (settings && Object.keys(baseline).length === 0) {
@@ -304,10 +335,59 @@ export function SettingsScreen() {
       await invoke('backup.create');
       toast('success', 'تم إنشاء نسخة احتياطية');
       reloadBackups();
+      reloadBackupInfo();
     } catch (err) {
       toast('error', errorText(err));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const openRestore = async (backup: BackupEntry) => {
+    setRestorePassword('');
+    try {
+      const preview = await invoke<BackupPreview>('backup.preview', { path: backup.path });
+      setRestoreTarget(preview);
+    } catch (err) {
+      toast('error', errorText(err));
+    }
+  };
+
+  const confirmRestore = async () => {
+    if (!restoreTarget) return;
+    setRestoreBusy(true);
+    try {
+      await invoke('backup.restore', { path: restoreTarget.path, password: restorePassword });
+      toast('success', 'تم تجهيز الاستعادة — سيعاد تشغيل البرنامج');
+      setRestoreTarget(null);
+      await invoke('system.restart');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setRestoreBusy(false);
+    }
+  };
+
+  const confirmResetData = async () => {
+    if (resetPhrase.trim() !== 'تصفير البيانات') {
+      toast('warning', 'اكتب عبارة التأكيد كما هي: تصفير البيانات');
+      return;
+    }
+    setResetBusy(true);
+    try {
+      const result = await invoke<{ backup: BackupEntry }>('data.reset', {
+        password: resetDataPassword,
+        confirmation: resetPhrase,
+      });
+      setResetDataOpen(false);
+      setResetDataPassword('');
+      setResetPhrase('');
+      toast('success', `تم تصفير بيانات التشغيل — نسخة الأمان: ${result.backup.fileName}`);
+      window.setTimeout(() => window.location.reload(), 1200);
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setResetBusy(false);
     }
   };
 
@@ -495,9 +575,13 @@ export function SettingsScreen() {
                   <Section title="منطقة الخطر" tone="danger">
                     <DangerRow
                       label="تصفير بيانات التشغيل"
-                      description="يحذف الحضور والمدفوعات والمصروفات والمذكرات والامتحانات — لا يمكن التراجع."
+                      description="يحذف الطلاب والمجموعات والحضور والمدفوعات والمصروفات والمذكرات والامتحانات — مع نسخة أمان إجبارية."
                       actionLabel="تصفير"
-                      onClick={() => toast('info', 'تصفير بيانات التشغيل يتطلب تأكيدًا إضافيًا — راجع الدعم الفني')}
+                      onClick={() => {
+                        setResetDataPassword('');
+                        setResetPhrase('');
+                        setResetDataOpen(true);
+                      }}
                     />
                     <DangerRow
                       label="إعادة ضبط الإعدادات"
@@ -703,17 +787,24 @@ export function SettingsScreen() {
                       <Input label="وقت النسخ اليومي" type="time" value={str(draft['backup.dailyTime'], '22:00')} onChange={(e) => set('backup.dailyTime', e.target.value)} className="num" />
                       <Input label="عدد النسخ المحتفظ بها" type="number" min={7} max={365} value={String(num(draft['backup.retention'], 14))} onChange={(e) => set('backup.retention', Number(e.target.value))} className="num" />
                     </div>
-                    <Input label="مكان النسخ" value={str(draft['backup.location'])} onChange={(e) => set('backup.location', e.target.value)} placeholder="المسار الافتراضي" />
+                    <Input label="مكان النسخ" value={str(draft['backup.location'])} onChange={(e) => set('backup.location', e.target.value)} placeholder="المسار الافتراضي (قرص آخر إن وجد)" />
+                    {backupInfo?.warning && <Banner tone="warning">{backupInfo.warning}</Banner>}
+                    <InfoLine label="المسار الفعلي" value={backupInfo?.dir ?? '—'} />
                     <Button icon={<Database size={15} />} onClick={() => void createBackup()} loading={busy} disabled={!canBackup}>إنشاء نسخة الآن</Button>
                   </Section>
                   <Section title="النسخ المتاحة">
                     {(backups ?? []).slice(0, 6).map((backup) => (
-                      <div key={backup.path} className="flex items-center justify-between border-b border-line/50 py-2 last:border-0">
+                      <div key={backup.path} className="flex items-center justify-between gap-2 border-b border-line/50 py-2 last:border-0">
                         <div className="min-w-0">
                           <div className="truncate text-[11px] font-semibold text-ink-body">{backup.fileName}</div>
                           <div className="num text-[9px] text-ink-faint">{formatDateTime(backup.at)} · {(backup.size / 1024 / 1024).toFixed(1)} MB</div>
                         </div>
-                        <Chip size="sm" color={backup.integrityOk ? 'success' : 'danger'}>{backup.integrityOk ? 'سليمة' : 'تحتاج فحص'}</Chip>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Chip size="sm" color={backup.integrityOk ? 'success' : 'danger'}>{backup.integrityOk ? 'سليمة' : 'تحتاج فحص'}</Chip>
+                          {canBackup && backup.status === 'success' && (
+                            <Button variant="secondary" size="sm" onClick={() => void openRestore(backup)}>استعادة</Button>
+                          )}
+                        </div>
                       </div>
                     ))}
                     {(backups ?? []).length === 0 && <EmptyState title="لا توجد نسخ" description="أنشئ نسخة احتياطية الآن" />}
@@ -874,6 +965,76 @@ export function SettingsScreen() {
 
       <Popup open={resetOpen} onClose={() => setResetOpen(false)} title="إعادة ضبط الإعدادات" confirmLabel="إعادة الضبط" danger onConfirm={() => void resetSettings()} loading={busy}>
         <Banner tone="danger">سيتم إرجاع جميع الإعدادات إلى القيم الافتراضية. البيانات التشغيلية (الطلاب، الحضور، المدفوعات) لن تتأثر. لا يمكن التراجع.</Banner>
+      </Popup>
+
+      <Popup
+        open={resetDataOpen}
+        onClose={() => setResetDataOpen(false)}
+        title="تصفير بيانات التشغيل"
+        confirmLabel="تصفير البيانات نهائيًا"
+        danger
+        onConfirm={() => void confirmResetData()}
+        loading={resetBusy}
+        confirmDisabled={resetPhrase.trim() !== 'تصفير البيانات' || resetDataPassword.length === 0}
+        width={540}
+      >
+        <div className="flex flex-col gap-3">
+          <Banner tone="danger">
+            سيتم حذف الطلاب والمجموعات والحضور والمدفوعات والمصروفات والمذكرات والامتحانات نهائيًا. تُنشأ نسخة أمان تلقائيًا قبل الحذف،
+            وتبقى حسابات المستخدمين والإعدادات والصلاحيات والتصنيفات.
+          </Banner>
+          <Input
+            label="كلمة مرور الأدمن *"
+            type="password"
+            value={resetDataPassword}
+            onChange={(e) => setResetDataPassword(e.target.value)}
+            autoFocus
+          />
+          <Input
+            label="اكتب عبارة التأكيد: تصفير البيانات *"
+            value={resetPhrase}
+            onChange={(e) => setResetPhrase(e.target.value)}
+            placeholder="تصفير البيانات"
+          />
+        </div>
+      </Popup>
+
+      <Popup
+        open={restoreTarget != null}
+        onClose={() => setRestoreTarget(null)}
+        title="استعادة نسخة احتياطية"
+        confirmLabel="استعادة وإعادة التشغيل"
+        danger
+        onConfirm={() => void confirmRestore()}
+        loading={restoreBusy}
+        confirmDisabled={restorePassword.length === 0}
+        width={560}
+      >
+        <div className="flex flex-col gap-3">
+          <Banner tone="warning">
+            ستُستبدل البيانات الحالية بمحتوى النسخة بعد إعادة التشغيل. تُنشأ نسخة أمان من البيانات الحالية أولًا.
+          </Banner>
+          {restoreTarget && (
+            <div className="rounded-[9px] border border-line bg-neutral-bg/40 px-3 py-2 text-[11px] leading-6 text-ink-body">
+              <div className="font-bold text-ink-strong">{restoreTarget.fileName}</div>
+              <div className="num">{formatDateTime(restoreTarget.at)} · {(restoreTarget.size / 1024 / 1024).toFixed(1)} MB</div>
+              <div>
+                الطلاب: <b className="num">{restoreTarget.counts.students}</b> · الحصص: <b className="num">{restoreTarget.counts.sessions}</b> · المدفوعات:{' '}
+                <b className="num">{restoreTarget.counts.payments}</b> · المصروفات: <b className="num">{restoreTarget.counts.expenses}</b>
+              </div>
+              <div className="text-[10px] text-ink-muted">
+                الفحص: {restoreTarget.integrityOk ? 'سليمة' : 'غير سليمة'} · إصدار المخطط: <span className="num">{restoreTarget.schemaVersion ?? '—'}</span>
+              </div>
+            </div>
+          )}
+          <Input
+            label="كلمة مرور الأدمن *"
+            type="password"
+            value={restorePassword}
+            onChange={(e) => setRestorePassword(e.target.value)}
+            autoFocus
+          />
+        </div>
       </Popup>
     </>
   );
