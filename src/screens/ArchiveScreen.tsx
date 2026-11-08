@@ -21,8 +21,9 @@ import { Select } from '@/components/ui/input';
 import { Tabs } from '@/components/ui/tabs';
 import { EmptyState, Banner, Skeleton } from '@/components/ui/feedback';
 import { useQuery } from '@/services/api';
-import { useAppStore } from '@/store/app';
-import { formatDateLong, formatTime12, monthLabel, today, weekdayName } from '@/lib/format';
+import { buildTableHtml, exportPdf, exportTable } from '@/services/export';
+import { useAppStore, usePerm } from '@/store/app';
+import { formatDateLong, formatTime12, monthLabel, today, weekdayName, errorText } from '@/lib/format';
 import type { AttendanceRow, SessionListItem } from '@shared/types';
 
 interface ArchiveDay {
@@ -73,6 +74,8 @@ function statusMeta(day: ArchiveDay) {
 
 export function ArchiveScreen() {
   const toast = useAppStore((s) => s.toast);
+  const canExport = usePerm('reports.export');
+  const [exporting, setExporting] = useState(false);
   const [month, setMonth] = useState(today().slice(0, 7));
   const [date, setDate] = useState(today());
   const [sessionId, setSessionId] = useState<number | null>(null);
@@ -136,6 +139,62 @@ export function ArchiveScreen() {
     }
     return out;
   }, []);
+
+  const exportRows = useMemo(() => {
+    const statusLabel = { present: 'حاضر', late: 'متأخر', absent: 'غائب' } as const;
+    return (day?.sessions ?? []).flatMap((session) =>
+      session.attendance.map((row) => ({
+        group: session.groupName ?? 'حصة مفتوحة',
+        time: `${formatTime12(session.startTime)} - ${formatTime12(session.endTime)}`,
+        code: row.code,
+        name: row.name,
+        status: statusLabel[row.status],
+        type: row.type === 'makeup' ? 'تعويض' : 'عادي',
+        recorded: row.recordedAt ? formatTime12(row.recordedAt) : '—',
+      })),
+    );
+  }, [day]);
+
+  const exportDay = async (kind: 'excel' | 'pdf') => {
+    if (!canExport || exportRows.length === 0) {
+      if (exportRows.length === 0) toast('warning', 'لا توجد بيانات لتصديرها في هذا اليوم');
+      return;
+    }
+    setExporting(true);
+    try {
+      const columns = [
+        { header: 'المجموعة', key: 'group', width: 22 },
+        { header: 'وقت الحصة', key: 'time', width: 18 },
+        { header: 'الكود', key: 'code', width: 10 },
+        { header: 'الطالب', key: 'name', width: 26 },
+        { header: 'الحالة', key: 'status', width: 10 },
+        { header: 'النوع', key: 'type', width: 10 },
+        { header: 'وقت التسجيل', key: 'recorded', width: 14 },
+      ];
+      const subtitle = `${formatDateLong(date)} — ${weekdayName(date)} — ${exportRows.length} تسجيل`;
+      if (kind === 'excel') {
+        const result = await exportTable({
+          fileName: `أرشيف-${date}.xlsx`,
+          sheetName: 'أرشيف اليوم',
+          title: 'أرشيف الحضور اليومي',
+          subtitle,
+          columns,
+          rows: exportRows,
+        });
+        if (!result.canceled) toast('success', 'تم تصدير أرشيف اليوم');
+      } else {
+        const result = await exportPdf(
+          buildTableHtml({ title: 'أرشيف الحضور اليومي', subtitle, columns, rows: exportRows }),
+          `أرشيف-${date}.pdf`,
+        );
+        if (!result.canceled) toast('success', 'تم حفظ ملف PDF');
+      }
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <>
@@ -387,10 +446,10 @@ export function ArchiveScreen() {
           <Card className="p-3">
             <div className="text-[11px] font-bold text-ink-strong">تصدير اليوم</div>
             <div className="mt-2 flex flex-col gap-1.5">
-              <Button variant="secondary" size="sm" fullWidth icon={<FileSpreadsheet size={14} />} onClick={() => toast('info', 'سيتم تجهيز ملف Excel بعد ربط التقارير')}>
+              <Button variant="secondary" size="sm" fullWidth icon={<FileSpreadsheet size={14} />} onClick={() => void exportDay('excel')} loading={exporting} disabled={!canExport}>
                 تصدير Excel
               </Button>
-              <Button variant="secondary" size="sm" fullWidth icon={<FileText size={14} />} onClick={() => toast('info', 'سيتم تجهيز ملف PDF بعد ربط التقارير')}>
+              <Button variant="secondary" size="sm" fullWidth icon={<FileText size={14} />} onClick={() => void exportDay('pdf')} loading={exporting} disabled={!canExport}>
                 تصدير PDF
               </Button>
             </div>

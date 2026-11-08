@@ -24,6 +24,7 @@ import { Switch } from '@/components/ui/toggle';
 import { DonutChart } from '@/components/ui/charts';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/feedback';
 import { useQuery } from '@/services/api';
+import { buildTableHtml, exportPdf, exportTable } from '@/services/export';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateTime, formatMoney, monthLabel, percent, today } from '@/lib/format';
 import type { Grade, Group } from '@shared/types';
@@ -85,6 +86,14 @@ interface ReportData {
   };
 }
 
+const TAB_LABEL: Record<string, string> = {
+  financial: 'المالي',
+  attendance: 'الحضور',
+  students: 'الطلاب',
+  handouts: 'المذكرات',
+  exams: 'الامتحانات',
+};
+
 function monthOptions(): { value: string; label: string }[] {
   const out: { value: string; label: string }[] = [];
   const now = new Date();
@@ -130,9 +139,111 @@ export function ReportsScreen() {
     setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
   };
 
-  const exportFile = (kind: 'excel' | 'pdf') => {
-    if (!canExport) return;
-    toast('info', kind === 'excel' ? 'سيتم تجهيز ملف Excel بعد ربط مصدّر التقارير' : 'سيتم تجهيز ملف PDF بعد ربط مصدّر التقارير');
+  const exportFile = async (kind: 'excel' | 'pdf') => {
+    if (!canExport || !data) return;
+    const fileName = `تقرير-${data.monthLabel}-${TAB_LABEL[tab] ?? tab}`;
+    const subtitle = `${data.monthLabel}${data.compareMonth ? ` — مقارنة مع ${data.compareMonth}` : ''}${gradeId ? ` — صف محدد` : ''}`;
+    let columns: { header: string; key: string; width?: number; money?: boolean }[] = [];
+    let rows: Record<string, unknown>[] = [];
+    let totals: { label: string; value: string }[] = [];
+
+    if (tab === 'financial') {
+      columns = [
+        { header: 'التاريخ', key: 'at', width: 22 },
+        { header: 'النوع', key: 'kindLabel', width: 14 },
+        { header: 'المبلغ', key: 'amountCents', width: 14, money: true },
+        { header: 'المستخدم', key: 'userName', width: 18 },
+        { header: 'ملاحظة', key: 'note', width: 30 },
+      ];
+      rows = data.financial.rows.map((row) => ({
+        at: formatDateTime(row.at),
+        kindLabel: row.kind,
+        amountCents: row.amountCents,
+        userName: row.userName ?? '—',
+        note: row.note ?? '',
+      }));
+      totals = [
+        { label: 'الإيرادات', value: formatMoney(data.financial.current.revenue) },
+        { label: 'المصاريف', value: formatMoney(data.financial.current.expenses) },
+        { label: 'صافي الربح', value: formatMoney(data.financial.current.profit) },
+      ];
+    } else if (tab === 'attendance') {
+      columns = [
+        { header: 'المجموعة', key: 'name', width: 24 },
+        { header: 'حاضر', key: 'present', width: 10 },
+        { header: 'غائب', key: 'absent', width: 10 },
+        { header: 'نسبة الحضور', key: 'rate', width: 14 },
+      ];
+      rows = data.attendance.byGroup.map((row) => ({
+        name: row.name,
+        present: row.present,
+        absent: row.absent,
+        rate: row.rate == null ? '—' : percent(row.rate, 1),
+      }));
+      totals = [
+        { label: 'الحضور', value: String(data.attendance.current.present) },
+        { label: 'الغياب', value: String(data.attendance.current.absent) },
+        { label: 'النسبة', value: percent(data.attendance.current.rate, 1) },
+      ];
+    } else if (tab === 'students') {
+      columns = [
+        { header: 'الصف', key: 'name', width: 24 },
+        { header: 'عدد الطلاب', key: 'count', width: 12 },
+      ];
+      rows = data.students.byGrade.map((row) => ({ name: row.name, count: row.count }));
+      totals = [
+        { label: 'إجمالي الطلاب', value: String(data.students.total) },
+        { label: 'جديد هذا الشهر', value: String(data.students.newCount) },
+      ];
+    } else if (tab === 'handouts') {
+      columns = [
+        { header: 'البيان', key: 'label', width: 24 },
+        { header: 'العدد', key: 'count', width: 12 },
+      ];
+      rows = [
+        { label: 'محجوزة', count: data.handouts.reserved },
+        { label: 'مدفوعة', count: data.handouts.paid },
+        { label: 'مسلّمة', count: data.handouts.delivered },
+        { label: 'إجمالي العمليات', count: data.handouts.operations },
+      ];
+    } else {
+      columns = [
+        { header: 'الامتحان', key: 'name', width: 28 },
+        { header: 'المتوسط', key: 'average', width: 12 },
+        { header: 'نسبة النجاح', key: 'passRate', width: 14 },
+      ];
+      rows = data.exams.byExam.map((row) => ({
+        name: row.name,
+        average: row.average == null ? '—' : row.average.toFixed(1),
+        passRate: percent(row.passRate, 1),
+      }));
+      totals = [
+        { label: 'عدد الامتحانات', value: String(data.exams.count) },
+        { label: 'متوسط الدرجات', value: data.exams.average == null ? '—' : data.exams.average.toFixed(1) },
+      ];
+    }
+
+    try {
+      if (kind === 'excel') {
+        const result = await exportTable({
+          fileName: `${fileName}.xlsx`,
+          sheetName: TAB_LABEL[tab] ?? 'تقرير',
+          title: `تقرير ${TAB_LABEL[tab] ?? ''}`,
+          subtitle,
+          columns,
+          rows,
+        });
+        if (!result.canceled) toast('success', 'تم تصدير التقرير');
+      } else {
+        const result = await exportPdf(
+          buildTableHtml({ title: `تقرير ${TAB_LABEL[tab] ?? ''}`, subtitle, columns, rows, totals }),
+          `${fileName}.pdf`,
+        );
+        if (!result.canceled) toast('success', 'تم حفظ ملف PDF');
+      }
+    } catch (error) {
+      toast('error', errorText(error));
+    }
   };
 
   const current = data?.financial.current;

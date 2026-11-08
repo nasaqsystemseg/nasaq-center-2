@@ -10,6 +10,7 @@ import { SidePanel } from '@/components/ui/side-panel';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
 import { Skeleton, ErrorState, EmptyState } from '@/components/ui/feedback';
 import { useQuery, invoke } from '@/services/api';
+import { exportTable } from '@/services/export';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateTime, formatMoney, monthLabel, today } from '@/lib/format';
 import type { Grade, PaymentOperation } from '@shared/types';
@@ -64,6 +65,7 @@ export function PaymentsLogScreen() {
   const canMoney = usePerm('money_view');
   const canCancel = usePerm('payments.cancel');
   const canUsers = usePerm('users.manage');
+  const canExport = usePerm('reports.export');
   const toast = useAppStore((s) => s.toast);
 
   const [from, setFrom] = useState(todayDate);
@@ -78,6 +80,7 @@ export function PaymentsLogScreen() {
   const [selected, setSelected] = useState<PaymentOperation | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const { data: grades } = useQuery<Grade[]>('grades.list');
   const { data: users } = useQuery<UserRow[]>('users.list', undefined, [], canUsers);
@@ -141,6 +144,56 @@ export function PaymentsLogScreen() {
     { key: 'at', header: 'الوقت', width: '140px', render: (row) => <span className="num text-[11px] text-ink-muted">{formatDateTime(row.at)}</span> },
   ];
 
+  const exportPayments = async () => {
+    if (!canExport) return;
+    setExporting(true);
+    try {
+      const all: PaymentOperation[] = [];
+      let pageNo = 1;
+      for (;;) {
+        const result = await invoke<{ items: PaymentOperation[]; total: number }>('payments.list', {
+          ...payload,
+          page: pageNo,
+          pageSize: 200,
+        });
+        all.push(...result.items);
+        if (all.length >= result.total || result.items.length === 0) break;
+        pageNo += 1;
+      }
+      const result = await exportTable({
+        fileName: `سجل-المدفوعات-${from || 'الكل'}-${to || 'الكل'}.xlsx`,
+        sheetName: 'المدفوعات',
+        title: 'سجل عمليات الدفع',
+        subtitle: `من ${from || 'البداية'} إلى ${to || 'النهاية'} — ${all.length} عملية`,
+        columns: [
+          { header: 'اسم الطالب', key: 'studentName', width: 26 },
+          { header: 'الكود', key: 'studentCode', width: 10 },
+          { header: 'الصف', key: 'gradeName', width: 20 },
+          { header: 'نوع العملية', key: 'operationLabel', width: 18 },
+          { header: 'الحالة', key: 'statusLabel', width: 10 },
+          ...(canMoney ? [{ header: 'المبلغ', key: 'amountCents', width: 14, money: true }] : []),
+          { header: 'المستخدم', key: 'userName', width: 18 },
+          { header: 'الوقت', key: 'at', width: 22 },
+        ],
+        rows: all.map((row) => ({
+          studentName: row.studentName,
+          studentCode: row.studentCode,
+          gradeName: row.gradeName ?? '—',
+          operationLabel: OP_LABEL[row.operationType] ?? row.operationType,
+          statusLabel: row.status === 'cancelled' ? 'ملغي' : 'تم',
+          amountCents: row.amountCents,
+          userName: row.userName ?? '—',
+          at: formatDateTime(row.at),
+        })),
+      });
+      if (!result.canceled) toast('success', 'تم تصدير سجل المدفوعات');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const cancelPayment = async (reason: string) => {
     if (!selected) return;
     setBusy(true);
@@ -166,7 +219,9 @@ export function PaymentsLogScreen() {
           <Button
             variant="secondary"
             icon={<Download size={16} />}
-            onClick={() => toast('info', 'سيتم تجهيز ملف Excel بعد إضافة البيانات')}
+            onClick={() => void exportPayments()}
+            loading={exporting}
+            disabled={!canExport}
           >
             تصدير
           </Button>

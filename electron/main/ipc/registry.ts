@@ -44,7 +44,7 @@ export interface ChannelDef<I, O> {
   write?: boolean;
   /** Allowed even in read-only license mode (backup/export/license). */
   readOnlyAllowed?: boolean;
-  handler: (ctx: HandlerCtx, input: I) => O;
+  handler: (ctx: HandlerCtx, input: I) => O | Promise<O>;
 }
 
 type AnyChannel = ChannelDef<unknown, unknown>;

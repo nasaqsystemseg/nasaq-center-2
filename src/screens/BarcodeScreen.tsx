@@ -9,6 +9,8 @@ import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import { Barcode, barcodeDataUrl } from '@/components/ui/barcode';
 import { Logo } from '@/components/ui/logo';
 import { useQuery } from '@/services/api';
+import { exportBarcodePdf } from '@/services/export';
+import { errorText, today } from '@/lib/format';
 import { useAppStore } from '@/store/app';
 import type { Grade, Group, StudentListItem } from '@shared/types';
 
@@ -64,11 +66,13 @@ export function BarcodeScreen() {
     setPage(1);
   }, [gradeId, groupId, search, sort]);
 
-  const printCards = () => {
+  const [pdfBusy, setPdfBusy] = useState(false);
+
+  const buildCardsHtml = (): string | null => {
     const items = rows;
     if (items.length === 0) {
       toast('warning', 'لا يوجد طلاب لطباعة كروت لهم');
-      return;
+      return null;
     }
     const centerName = String(settings['center.name'] ?? 'نسق سنتر');
     const cards = items
@@ -101,7 +105,12 @@ export function BarcodeScreen() {
         .under { font-size: 9pt; font-weight: 700; letter-spacing: 0.5px; }
         @media print { .card { break-inside: avoid; } }
       </style></head><body><div class="grid">${cards}</div></body></html>`;
+    return html;
+  };
 
+  const printCards = () => {
+    const html = buildCardsHtml();
+    if (!html) return;
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.right = '-10000px';
@@ -123,13 +132,27 @@ export function BarcodeScreen() {
     }, 250);
   };
 
+  const savePdf = async () => {
+    const html = buildCardsHtml();
+    if (!html) return;
+    setPdfBusy(true);
+    try {
+      const result = await exportBarcodePdf(html, `بطاقات-الطلاب-${today()}.pdf`);
+      if (!result.canceled) toast('success', 'تم حفظ ملف PDF');
+    } catch (error) {
+      toast('error', errorText(error));
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   return (
     <>
       <PageHeader
         subtitle="طباعة كروت الطلاب بالباركود أو QR"
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="secondary" icon={<FileText size={16} />} onClick={printCards}>
+            <Button variant="secondary" icon={<FileText size={16} />} onClick={() => void savePdf()} loading={pdfBusy}>
               تصدير PDF
             </Button>
             <Button icon={<Printer size={17} />} onClick={printCards}>
