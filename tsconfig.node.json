@@ -26,8 +26,9 @@
     "vitest.perf.config.ts",
     "vitest.disaster.config.ts",
     "electron.vite.config.ts",
+    "tools/keygen/**/*.ts",
     "playwright.config.ts",
     "e2e/**/*.ts"
   ],
-  "exclude": ["node_modules", "out", "dist", "tools"]
+  "exclude": ["node_modules", "out", "dist", "release-keygen"]
 }

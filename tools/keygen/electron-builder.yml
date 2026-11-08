@@ -1,0 +1,40 @@
+appId: com.nasaq.keygen
+productName: Nasaq Keygen
+copyright: Nasaq Center
+
+directories:
+  output: release-keygen
+  buildResources: resources
+
+files:
+  - tools/keygen/out/**/*
+  - package.json
+  - node_modules/better-sqlite3-multiple-ciphers/**/*
+  - node_modules/bindings/**/*
+  - node_modules/file-uri-to-path/**/*
+
+asarUnpack:
+  - node_modules/better-sqlite3-multiple-ciphers/**/*
+
+extraResources:
+  - from: tools/keygen/keys
+    to: keys
+
+extraMetadata:
+  name: nasaq-keygen
+  main: tools/keygen/out/main/main.js
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Nasaq-Keygen-${version}-Setup.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: أداة مفاتيح نسق

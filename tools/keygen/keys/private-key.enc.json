@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "algorithm": "ed25519",
+  "kdf": "scrypt",
+  "salt": "Gn3ZZuE+vf80ohc7/1kwDg==",
+  "iv": "WT0LYrzdQpdy3t+d",
+  "tag": "m3s702ApMetHwjA2J3hMNQ==",
+  "ciphertext": "DGPwViVGIARf0ui8MXw63Y6ebgioDYUIGsM0nrqq8CCuwTe9nm0Dqan3rto72ZbB",
+  "publicKey": "MCowBQYDK2VwAyEAYusre8HqT1a61bqXcH+Lc+/sIx6oE6WsJtrX8y/Ze+c=",
+  "hint": "dev passphrase is documented in docs/ENVIRONMENT.md; replace in production"
+}

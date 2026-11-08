@@ -22,6 +22,7 @@
     "seed:demo": "electron-vite build && electron . --seed-demo",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run test:int",
     "package": "electron-vite build && electron-builder --win nsis --x64",
+    "keygen:dev": "electron-vite dev -c tools/keygen/electron.vite.config.ts",
     "package:keygen": "electron-vite build -c tools/keygen/electron.vite.config.ts && electron-builder --win nsis --x64 -c tools/keygen/electron-builder.yml",
     "gen:tokens": "node scripts/gen-tokens.mjs"
   },

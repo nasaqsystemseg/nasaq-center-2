@@ -9,6 +9,9 @@ export default tseslint.config(
       'out/**',
       'dist/**',
       'release/**',
+      'release-keygen/**',
+      'tools/keygen/out/**',
+      'artifacts/**',
       'reference/**',
       'docs/**',
       'graphify-out/**',
@@ -46,6 +49,14 @@ export default tseslint.config(
   {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    files: ['tools/keygen/renderer/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: globals.browser,
+    },
   },
   {
     files: ['electron/**/*.ts', 'shared/**/*.ts', 'scripts/**/*.mts', '*.config.ts', '**/*.{js,mjs,cjs}'],

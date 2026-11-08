@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>أداة توليد مفاتيح التفعيل — نسق سنتر</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="titlebar">
+      <div class="brand">
+        <div class="brand-mark">نسق</div>
+        <div class="brand-text">
+          <div class="brand-title">أداة توليد مفاتيح التفعيل</div>
+          <div class="brand-sub">نسق سنتر</div>
+        </div>
+      </div>
+      <div class="window-controls">
+        <button type="button" data-window="minimize" aria-label="تصغير">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+        </button>
+        <button type="button" data-window="maximize" aria-label="تكبير">
+          <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1" /></svg>
+        </button>
+        <button type="button" data-window="close" class="close" aria-label="إغلاق">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="app">
+      <section id="lockView" class="lock-view hidden">
+        <div class="lock-card">
+          <div class="lock-icon">
+            <svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+          </div>
+          <h1>فتح أداة التوليد</h1>
+          <p id="lockHint">أدخل كلمة سر المفتاح الخاص للمتابعة. المفتاح لا يغادر هذا الجهاز.</p>
+          <form id="unlockForm" class="stack">
+            <label class="field">
+              <span>كلمة سر المفتاح الخاص</span>
+              <input id="unlockPassphrase" type="password" autocomplete="off" placeholder="••••••••••" autofocus />
+            </label>
+            <div id="unlockError" class="form-error hidden"></div>
+            <button class="btn primary" type="submit" id="unlockBtn">فتح الأداة</button>
+          </form>
+          <form id="createKeyForm" class="stack hidden">
+            <div class="notice warning">
+              لا يوجد ملف مفتاح خاص على هذا الجهاز. أنشئ مفتاحًا جديدًا بكلمة سر قوية، ثم أعد بناء برنامج السنتر بالمفتاح العام الجديد.
+            </div>
+            <label class="field">
+              <span>كلمة سر جديدة (8 أحرف على الأقل)</span>
+              <input id="createPassphrase" type="password" autocomplete="new-password" />
+            </label>
+            <label class="field">
+              <span>تأكيد كلمة السر</span>
+              <input id="createPassphrase2" type="password" autocomplete="new-password" />
+            </label>
+            <div id="createError" class="form-error hidden"></div>
+            <button class="btn primary" type="submit" id="createBtn">إنشاء المفتاح وفتح الأداة</button>
+          </form>
+          <div class="lock-footer">المفتاح الخاص مشفر بـ scrypt + AES-256-GCM ولا يظهر في أي واجهة.</div>
+        </div>
+      </section>
+
+      <section id="mainView" class="main-view hidden">
+        <div id="keyBanner" class="banner hidden"></div>
+
+        <section class="card create-card">
+          <div class="create-grid">
+            <form id="generateForm" class="form-col">
+              <div class="card-head">
+                <h2><svg viewBox="0 0 24 24"><path d="M14 7a4 4 0 1 1-3.2 6.4L5 19H3v-2l5.6-5.6A4 4 0 0 1 14 7Z" /><circle cx="15.5" cy="8.5" r="1.2" /></svg> إنشاء مفتاح جديد</h2>
+                <button type="button" class="icon-btn" id="backupKeyBtn" title="نسخة احتياطية من المفتاح الخاص">
+                  <svg viewBox="0 0 24 24"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v2h14v-2" /></svg>
+                </button>
+              </div>
+
+              <div class="field-row two">
+                <label class="field">
+                  <span>اسم المفتاح <b class="req">*</b></span>
+                  <div class="input-with-icon">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
+                    <input id="keyName" type="text" maxlength="120" placeholder="مثال: سنتر أحمد - الفرع الرئيسي" />
+                  </div>
+                </label>
+                <label class="field">
+                  <span>(كود الجهاز) Device ID <b class="req">*</b></span>
+                  <div class="input-with-icon ltr">
+                    <button type="button" class="inline-action" id="pasteDeviceBtn" title="لصق">
+                      <svg viewBox="0 0 24 24"><rect x="8" y="4" width="12" height="14" rx="2" /><path d="M16 18v2H6a2 2 0 0 1-2-2V8h2" /></svg>
+                    </button>
+                    <input id="deviceId" type="text" maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" dir="ltr" />
+                  </div>
+                </label>
+              </div>
+
+              <div class="field-row two duration-row">
+                <div class="field">
+                  <span>مدة التفعيل</span>
+                  <div class="duration-options" id="durationOptions">
+                    <label><input type="radio" name="duration" value="30" /> <span>30 يوم</span></label>
+                    <label><input type="radio" name="duration" value="90" /> <span>90 يوم</span></label>
+                    <label><input type="radio" name="duration" value="180" /> <span>180 يوم</span></label>
+                    <label><input type="radio" name="duration" value="365" checked /> <span>365 يوم</span></label>
+                  </div>
+                </div>
+                <label class="field">
+                  <span>تاريخ انتهاء يدوي (اختياري)</span>
+                  <div class="input-with-icon ltr">
+                    <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></svg>
+                    <input id="manualDate" type="date" />
+                  </div>
+                </label>
+              </div>
+
+              <div id="generateError" class="form-error hidden"></div>
+              <button class="btn primary wide" type="submit" id="generateBtn">
+                <svg viewBox="0 0 24 24"><path d="M14 7a4 4 0 1 1-3.2 6.4L5 19H3v-2l5.6-5.6A4 4 0 0 1 14 7Z" /><circle cx="15.5" cy="8.5" r="1.2" /></svg>
+                توليد مفتاح التفعيل
+              </button>
+            </form>
+
+            <aside class="result-col">
+              <div class="result-card">
+                <div class="card-head small">
+                  <h2><svg viewBox="0 0 24 24"><path d="M14 7a4 4 0 1 1-3.2 6.4L5 19H3v-2l5.6-5.6A4 4 0 0 1 14 7Z" /><circle cx="15.5" cy="8.5" r="1.2" /></svg> مفتاح التفعيل</h2>
+                </div>
+                <textarea id="resultKey" readonly rows="3" placeholder="سيظهر المفتاح هنا بعد التوليد" dir="ltr"></textarea>
+                <div class="result-actions">
+                  <button class="btn secondary wide" type="button" id="copyKeyBtn" disabled>
+                    <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg>
+                    نسخ المفتاح
+                  </button>
+                  <button class="btn ghost wide" type="button" id="saveNsqlicBtn" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
+                    حفظ ملف .nsqlic
+                  </button>
+                </div>
+                <div id="successBox" class="success-box hidden">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
+                  <div>
+                    <b>تم إنشاء المفتاح بنجاح</b>
+                    <span>يمكنك نسخه وإرساله للعميل</span>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="card list-card">
+          <div class="list-head">
+            <h2><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 13h8M8 17h5" /></svg> المفاتيح المولّدة</h2>
+            <div class="toolbar">
+              <button class="btn secondary" type="button" id="refreshBtn">
+                <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 5v6h-6" /></svg>
+                تحديث
+              </button>
+              <div class="search">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg>
+                <input id="searchInput" type="search" placeholder="بحث بالاسم أو Device ID..." />
+              </div>
+              <select id="statusFilter" aria-label="فلتر الحالة">
+                <option value="all">كل الحالات</option>
+                <option value="active">نشط</option>
+                <option value="expiring_soon">ينتهي قريبًا</option>
+                <option value="expiring">ينتهي خلال أيام</option>
+                <option value="expired">منتهي</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>اسم المفتاح</th>
+                  <th>Device ID</th>
+                  <th>تاريخ الإنشاء</th>
+                  <th>تاريخ الانتهاء</th>
+                  <th>المدة المتبقية</th>
+                  <th>الحالة</th>
+                  <th>الإجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="keysBody"></tbody>
+            </table>
+            <div id="emptyState" class="empty hidden">لا توجد مفاتيح مطابقة</div>
+          </div>
+
+          <div class="list-foot">
+            <span id="countLabel">عرض 0 من 0 مفتاح</span>
+            <button class="btn secondary" type="button" id="exportBtn">
+              <svg viewBox="0 0 24 24"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
+              تصدير السجل
+            </button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <div id="modalBackdrop" class="modal-backdrop hidden">
+      <div class="modal">
+        <div class="modal-head">
+          <h3 id="modalTitle">تجديد المفتاح</h3>
+          <button type="button" class="icon-btn" id="modalClose" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-foot">
+          <button class="btn primary" type="button" id="modalConfirm">تأكيد</button>
+          <button class="btn secondary" type="button" id="modalCancel">إلغاء</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

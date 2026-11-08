@@ -2,13 +2,13 @@ node_modules/
 dist/
 out/
 release/
+release-keygen/
 artifacts/
 *.log
 .DS_Store
 .env
 *.pem
 *.key
-tools/keygen/keys/
 coverage/
 playwright-report/
 test-results/
