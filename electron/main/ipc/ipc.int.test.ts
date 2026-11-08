@@ -1,0 +1,205 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { z } from 'zod';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createFixture, AT, type Fixture } from '../services/test-fixture';
+import { AuthService } from '../services/auth';
+import { LicenseService } from '../license/service';
+import { IpcRegistry, type AppPaths } from './registry';
+import { registerHandlers } from './handlers';
+import { writeLog } from '../services/logs';
+import { updateUser } from '../services/users';
+
+const DEVICE_ID = '0123456789abcdef01234567';
+const TEST_KEY = fs.readFileSync(path.resolve('docs/dev/test-license.txt'), 'utf8').trim();
+// The development license was issued in November 2026, so license checks use a
+// date after issuance instead of the fixture's January date.
+const LICENSE_NOW = new Date(2026, 10, 10, 10, 0, 0);
+
+let f: Fixture;
+let dir: string;
+let auth: AuthService;
+let license: LicenseService;
+let registry: IpcRegistry;
+
+function paths(root: string): AppPaths {
+  return {
+    userData: root,
+    dbFile: path.join(root, 'nasaq.db'),
+    backupsDir: path.join(root, 'backups'),
+    logsDir: path.join(root, 'logs'),
+    keyFile: path.join(root, 'nasaq.key'),
+    recoveryFile: path.join(root, 'nasaq.recovery'),
+    exportsDir: path.join(root, 'exports'),
+    tempDir: path.join(root, 'temp'),
+  };
+}
+
+function build(activate = true): IpcRegistry {
+  auth = new AuthService(f.db, f.settings, () => AT);
+  license = new LicenseService(f.db, () => LICENSE_NOW, DEVICE_ID);
+  if (activate) license.activate(TEST_KEY, 1);
+  const r = new IpcRegistry({
+    db: f.db,
+    auth,
+    settings: f.settings,
+    license,
+    paths: paths(dir),
+    dbKey: 'test',
+    now: () => AT,
+    broadcast: () => {},
+    version: '1.0.0',
+    recoveryKey: 'recovery',
+  });
+  registerHandlers(r);
+  return r;
+}
+
+beforeEach(() => {
+  f = createFixture();
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nasaq-ipc-'));
+  registry = build();
+  auth.current = f.admin;
+});
+
+afterEach(() => {
+  f.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+describe('ipc — channel registry', () => {
+  it('registers the full channel surface and refuses duplicates', () => {
+    const channels = registry.list();
+    expect(channels.length).toBeGreaterThan(100);
+    expect(channels).toContain('students.list');
+    expect(channels).toContain('attendance.register');
+    expect(channels).toContain('backup.restore');
+    expect(() =>
+      registry.add('students.list', { input: z.unknown(), output: z.unknown(), public: true, handler: () => null }),
+    ).toThrow('DUPLICATE_CHANNEL');
+    expect(() =>
+      registry.add('test.noPermission', { input: z.unknown(), output: z.unknown(), handler: () => null }),
+    ).toThrow('MISSING_PERMISSION');
+  });
+
+  it('returns INVALID_CHANNEL for unknown names and INVALID_INPUT for bad payloads', async () => {
+    expect(await registry.invoke('does.not.exist', {})).toMatchObject({ ok: false, error: { code: 'INVALID_CHANNEL' } });
+    expect(await registry.invoke('students.list', { page: 0 })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+  });
+
+  it('rejects unauthenticated calls, locked screens and missing permissions', async () => {
+    auth.current = null;
+    expect(await registry.invoke('students.list', {})).toMatchObject({ ok: false, error: { code: 'NOT_AUTHENTICATED' } });
+
+    auth.current = f.secretary;
+    expect(await registry.invoke('settings.get', {})).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    expect(await registry.invoke('users.list', {})).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    expect(await registry.invoke('system.info', {})).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    expect((await registry.invoke('students.list', {})).ok).toBe(true);
+
+    auth.locked = true;
+    expect(await registry.invoke('students.list', {})).toMatchObject({ ok: false, error: { code: 'LOCKED' } });
+  });
+
+  it('redacts phones and money at the IPC boundary, not in the UI', async () => {
+    const admin = await registry.invoke('students.list', {});
+    expect(admin.ok).toBe(true);
+    const adminItems = (admin as { data: { items: { phone: string | null; payment: { amountDueCents: number } }[] } }).data.items;
+    expect(adminItems[0]!.phone).toBeTruthy();
+    expect(adminItems[0]!.payment.amountDueCents).toBeGreaterThan(0);
+
+    auth.current = f.secretary;
+    const secretary = await registry.invoke('students.list', {});
+    expect(secretary.ok).toBe(true);
+    const secretaryItems = (secretary as { data: { items: { phone: string | null; payment: { amountDueCents: number; state: string } }[] } })
+      .data.items;
+    expect(secretaryItems[0]!.phone).toBeNull();
+    expect(secretaryItems[0]!.payment.amountDueCents).toBe(0);
+    expect(secretaryItems[0]!.payment.state).not.toBe('exempt');
+  });
+
+  it('wraps writes and their log row in one transaction', async () => {
+    registry.add('test.rollback', {
+      input: z.object({}),
+      output: z.unknown(),
+      permission: 'page.students',
+      write: true,
+      handler: (ctx) => {
+        ctx.db.prepare("INSERT INTO meta (key,value) VALUES ('tx.rollback','1')").run();
+        writeLog(ctx.db, {
+          action: 'test.rollback',
+          entity: 'test',
+          entityId: 1,
+          details: {},
+          userId: ctx.user!.id,
+          at: AT.toISOString(),
+        });
+        throw new Error('BOOM');
+      },
+    });
+    expect(await registry.invoke('test.rollback', {})).toMatchObject({ ok: false, error: { code: 'BOOM' } });
+    expect(f.db.prepare("SELECT 1 FROM meta WHERE key='tx.rollback'").get()).toBeUndefined();
+    expect(f.db.prepare("SELECT 1 FROM logs WHERE action='test.rollback'").get()).toBeUndefined();
+
+    registry.add('test.commit', {
+      input: z.object({}),
+      output: z.object({ ok: z.literal(true) }),
+      permission: 'page.students',
+      write: true,
+      handler: (ctx) => {
+        ctx.db.prepare("INSERT INTO meta (key,value) VALUES ('tx.commit','1')").run();
+        writeLog(ctx.db, {
+          action: 'test.commit',
+          entity: 'test',
+          entityId: 1,
+          details: {},
+          userId: ctx.user!.id,
+          at: AT.toISOString(),
+        });
+        return { ok: true as const };
+      },
+    });
+    expect(await registry.invoke('test.commit', {})).toEqual({ ok: true, data: { ok: true } });
+    expect(f.db.prepare("SELECT 1 FROM meta WHERE key='tx.commit'").get()).toBeTruthy();
+    expect(f.db.prepare("SELECT 1 FROM logs WHERE action='test.commit'").get()).toBeTruthy();
+  });
+
+  it('rejects a handler whose output does not match its schema', async () => {
+    registry.add('test.badOutput', {
+      input: z.object({}),
+      output: z.object({ value: z.number() }),
+      permission: 'page.students',
+      handler: () => ({ value: 'not-a-number' }) as unknown as { value: number },
+    });
+    expect(await registry.invoke('test.badOutput', {})).toMatchObject({ ok: false, error: { code: 'INTERNAL' } });
+  });
+});
+
+describe('ipc — license gates', () => {
+  it('blocks business channels before activation and allows auth/license channels', async () => {
+    f.db.prepare('DELETE FROM licenses').run();
+    const fresh = build(false);
+    auth.current = f.admin;
+    expect(await fresh.invoke('students.list', {})).toMatchObject({ ok: false, error: { code: 'NOT_ACTIVATED' } });
+    expect((await fresh.invoke('license.status', {})).ok).toBe(true);
+    expect((await fresh.invoke('auth.status', {})).ok).toBe(true);
+  });
+
+  it('switches to read-only when the license is expired', async () => {
+    const base = license.status();
+    (license as unknown as { status: () => unknown }).status = () => ({ ...base, status: 'expired', readOnly: true });
+    expect(await registry.invoke('settings.update', { values: { 'center.name': 'x' } })).toMatchObject({
+      ok: false,
+      error: { code: 'LICENSE_READ_ONLY' },
+    });
+    expect((await registry.invoke('students.list', {})).ok).toBe(true);
+  });
+
+  it('keeps admin-only operations denied even for a fully granted secretary', async () => {
+    updateUser(f.db, f.admin, 2, { permissions: ['page.students', 'money_view', 'phone_view', 'settings.manage'] }, AT);
+    auth.current = f.secretary;
+    expect(await registry.invoke('settings.update', { values: {} })).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    expect((await registry.invoke('students.list', {})).ok).toBe(true);
+  });
+});

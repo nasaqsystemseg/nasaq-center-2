@@ -11,7 +11,7 @@ export interface LicenseState extends LicenseCheck {
 }
 
 function formatDeviceId(deviceId: string): string {
-  return (deviceId.match(/.{1,4}/g) ?? []).join(' ');
+  return (deviceId.toUpperCase().match(/.{1,4}/g) ?? []).join(' ');
 }
 
 export class LicenseService {

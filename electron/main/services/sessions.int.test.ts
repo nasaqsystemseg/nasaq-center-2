@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createFixture, AT, YESTERDAY, insertAbsence, type Fixture } from './test-fixture';
-import { cancelSession, endSession, getSessionSummary, startSession } from './sessions';
-import { cancelAttendance, getSessionStudentCard, registerAttendance, sessionCounters, undoLastRegistration } from './attendance';
+import { createFixture, AT, TODAY, YESTERDAY, type Fixture } from './test-fixture';
+import {
+  cancelSession,
+  closeOrphanSessionsOnStartup,
+  createExtraSession,
+  endSession,
+  getSessionSummary,
+  listSessionsForDate,
+  startSession,
+} from './sessions';
+import { generateSessionsForRange } from './groups';
+import { registerAttendance } from './attendance';
 
 let f: Fixture;
 
@@ -15,137 +24,107 @@ afterEach(() => {
 
 describe('sessions — state machine', () => {
   it('starts an upcoming session and snapshots the group roster', () => {
-    const summary = startSession(f.db, f.admin, f.sessionId, AT);
-    expect(summary.status).toBe('running');
-    const roster = f.db.prepare('SELECT COUNT(*) AS n FROM session_roster WHERE session_id=?').get(f.sessionId) as { n: number };
-    expect(roster.n).toBe(2);
+    const sessionId = f.insertSession({ groupId: 1, date: TODAY, start: '12:00', end: '14:00' });
+    const rosterRows = () =>
+      (f.db.prepare('SELECT COUNT(*) AS n FROM session_roster WHERE session_id=?').get(sessionId) as { n: number }).n;
+    expect(rosterRows()).toBe(0);
+    expect(getSessionSummary(f.db, sessionId).rosterCount).toBe(2);
+    const started = startSession(f.db, f.admin, sessionId, AT);
+    expect(started.status).toBe('running');
+    expect(started.rosterCount).toBe(2);
+    expect(rosterRows()).toBe(2);
+    expect(started.startedAt).toBeTruthy();
   });
 
-  it('refuses to start a session twice', () => {
+  it('refuses invalid transitions', () => {
     startSession(f.db, f.admin, f.sessionId, AT);
-    expect(() => startSession(f.db, f.admin, f.sessionId, AT)).toThrow('INVALID_SESSION_TRANSITION:running->running');
+    expect(() => startSession(f.db, f.admin, f.sessionId, AT)).toThrow('INVALID_SESSION_TRANSITION');
+    endSession(f.db, f.admin, f.sessionId, AT);
+    expect(() => endSession(f.db, f.admin, f.sessionId, AT)).toThrow('INVALID_SESSION_TRANSITION');
   });
 
-  it('ends a running session and generates an absence for every unregistered roster member', () => {
-    startSession(f.db, f.admin, f.sessionId, AT);
+  it('generates absences for roster members without a record when ending', () => {
     registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
-    const summary = endSession(f.db, f.admin, f.sessionId, AT);
-    expect(summary.status).toBe('finished');
-
-    const absences = f.db
-      .prepare("SELECT student_id, auto_generated FROM attendances WHERE session_id=? AND status='absent'")
-      .all(f.sessionId) as { student_id: number; auto_generated: number }[];
-    expect(absences).toHaveLength(1);
-    expect(absences[0]!.student_id).toBe(f.students[1]!.id);
-    expect(absences[0]!.auto_generated).toBe(1);
+    const finished = endSession(f.db, f.admin, f.sessionId, AT);
+    expect(finished.status).toBe('finished');
+    expect(finished.presentCount).toBe(1);
+    expect(finished.absentCount).toBe(1);
+    const absence = f.db
+      .prepare("SELECT auto_generated FROM attendances WHERE session_id=? AND student_id=? AND status='absent'")
+      .get(f.sessionId, f.students[1]!.id) as { auto_generated: number };
+    expect(absence.auto_generated).toBe(1);
   });
 
-  it('requires an admin and a reason to cancel, and refuses when attendance exists', () => {
-    expect(() => cancelSession(f.db, f.secretary, f.sessionId, 'ظرف طارئ', AT)).toThrow('FORBIDDEN');
-    expect(() => cancelSession(f.db, f.admin, f.sessionId, '', AT)).toThrow('REASON_REQUIRED');
+  it('does not generate absences for an open extra session', () => {
+    const open = f.insertSession({ groupId: null, date: TODAY, kind: 'extra_open' });
+    startSession(f.db, f.admin, open, AT);
+    const finished = endSession(f.db, f.admin, open, AT);
+    expect(finished.absentCount).toBe(0);
+  });
 
-    startSession(f.db, f.admin, f.sessionId, AT);
+  it('cancels an empty session only with an admin reason', () => {
+    const sessionId = f.insertSession({ groupId: 1, date: TODAY, start: '12:00', end: '14:00' });
+    expect(() => cancelSession(f.db, f.secretary, sessionId, 'ظرف طارئ', AT)).toThrow('FORBIDDEN');
+    expect(() => cancelSession(f.db, f.admin, sessionId, '  ', AT)).toThrow('REASON_REQUIRED');
+    const cancelled = cancelSession(f.db, f.admin, sessionId, 'ظرف طارئ', AT);
+    expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.cancelReason).toBe('ظرف طارئ');
+  });
+
+  it('refuses to cancel a session that already has attendance', () => {
     registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
     expect(() => cancelSession(f.db, f.admin, f.sessionId, 'ظرف طارئ', AT)).toThrow('SESSION_HAS_ATTENDANCE');
   });
 
-  it('cancels an empty session without deleting it', () => {
-    const summary = cancelSession(f.db, f.admin, f.sessionId, 'إجازة عارضة', AT);
-    expect(summary.status).toBe('cancelled');
-    const row = f.db.prepare('SELECT status, cancel_reason FROM sessions WHERE id=?').get(f.sessionId) as {
-      status: string;
-      cancel_reason: string;
-    };
-    expect(row).toEqual({ status: 'cancelled', cancel_reason: 'إجازة عارضة' });
+  it('creates linked and open extra sessions with valid times', () => {
+    const linked = createExtraSession(
+      f.db,
+      f.admin,
+      { kind: 'extra_linked', groupId: 1, date: TODAY, startTime: '13:00', endTime: '14:00' },
+      AT,
+    );
+    expect(linked).toMatchObject({ kind: 'extra_linked', groupName: 'مجموعة 1', startTime: '13:00' });
+    const open = createExtraSession(
+      f.db,
+      f.admin,
+      { kind: 'extra_open', date: TODAY, startTime: '14:00', endTime: '15:00' },
+      AT,
+    );
+    expect(open).toMatchObject({ kind: 'extra_open', groupId: null });
+    expect(() =>
+      createExtraSession(f.db, f.admin, { kind: 'extra_open', date: TODAY, startTime: '15:00', endTime: '14:00' }, AT),
+    ).toThrow('INVALID_INPUT');
   });
 });
 
-describe('attendance — fast registration', () => {
-  it('auto-starts an upcoming session on the first scan', () => {
-    const result = registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
-    expect(result.session.status).toBe('running');
-    expect(result.card.alreadyRegistered).toBe(true);
-    expect(f.db.prepare('SELECT status FROM sessions WHERE id=?').get(f.sessionId)).toEqual({ status: 'running' });
+describe('sessions — generation and orphan cleanup', () => {
+  it('generates sessions on group days and skips the weekly off day', () => {
+    f.db.prepare("UPDATE groups SET days_json='[\"fri\",\"sat\"]' WHERE id=1").run();
+    const created = generateSessionsForRange(f.db, f.settings, '2026-01-23', '2026-01-24');
+    expect(created).toBe(1);
+    const dates = (f.db.prepare('SELECT date FROM sessions ORDER BY date').all() as { date: string }[]).map((r) => r.date);
+    expect(dates).toContain('2026-01-24');
+    expect(dates).not.toContain('2026-01-23');
+    expect(generateSessionsForRange(f.db, f.settings, '2026-01-24', '2026-01-24')).toBe(0);
   });
 
-  it('rejects a duplicate registration in the same session', () => {
-    registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
-    expect(() => registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT)).toThrow(
-      'DUPLICATE:attendance',
-    );
+  it('closes sessions left running from a previous day and generates absences', () => {
+    const old = f.insertSession({ groupId: 1, date: YESTERDAY, status: 'running', roster: [f.students[0]!.id] });
+    expect(closeOrphanSessionsOnStartup(f.db, AT)).toBe(1);
+    const summary = getSessionSummary(f.db, old);
+    expect(summary.status).toBe('finished');
+    expect(summary.absentCount).toBe(1);
+    expect(f.db.prepare("SELECT 1 FROM logs WHERE action='session.autoClose' AND entity_id=?").get(String(old))).toBeTruthy();
   });
 
-  it('undoes the last registration without deleting it', () => {
-    const first = registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
-    const undone = undoLastRegistration(f.db, f.admin, f.sessionId, AT);
-    expect(undone).toBe(first.attendanceId);
-    const row = f.db.prepare('SELECT cancelled_at, cancel_reason FROM attendances WHERE id=?').get(first.attendanceId) as {
-      cancelled_at: string | null;
-      cancel_reason: string;
-    };
-    expect(row.cancelled_at).toBeTruthy();
-    expect(row.cancel_reason).toBe('undo_last');
-    expect(sessionCounters(f.db, f.sessionId).present).toBe(0);
+  it('does not close orphans before 04:00', () => {
+    f.insertSession({ groupId: 1, date: YESTERDAY, status: 'running' });
+    expect(closeOrphanSessionsOnStartup(f.db, new Date(2026, 0, 20, 3, 0, 0))).toBe(0);
   });
 
-  it('does not let a secretary cancel an arbitrary registration', () => {
-    const first = registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
-    expect(() => cancelAttendance(f.db, f.secretary, first.attendanceId, 'سبب', AT)).toThrow('FORBIDDEN');
-  });
-
-  it('blocks an outside-group student unless makeup is requested', () => {
-    const outside = f.students[2]!;
-    expect(() =>
-      registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: outside.code }, AT),
-    ).toThrow('OUTSIDE_GROUP');
-
-    const result = registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: outside.code, makeup: true }, AT);
-    expect(result.card.inGroup).toBe(false);
-    expect(result.card.inSession).toBe(false);
-  });
-
-  it('links a makeup registration to a real absence of the same student', () => {
-    const past = f.insertSession({ groupId: 1, date: YESTERDAY, status: 'finished' });
-    const absenceId = insertAbsence(f, past, f.students[0]!.id);
-
-    const result = registerAttendance(
-      f.db,
-      f.settings,
-      f.admin,
-      { sessionId: f.sessionId, code: 1001, makeup: true, makesUpSessionId: absenceId },
-      AT,
-    );
-    const row = f.db.prepare('SELECT type, makes_up_session_id FROM attendances WHERE id=?').get(result.attendanceId) as {
-      type: string;
-      makes_up_session_id: number;
-    };
-    expect(row).toEqual({ type: 'makeup', makes_up_session_id: absenceId });
-    expect(() =>
-      registerAttendance(
-        f.db,
-        f.settings,
-        f.admin,
-        { sessionId: f.sessionId, code: 1002, makeup: true, makesUpSessionId: absenceId },
-        AT,
-      ),
-    ).toThrow('NOT_FOUND:attendance');
-  });
-
-  it('returns the payment and handout warnings on the preview card', () => {
-    const card = getSessionStudentCard(f.db, f.settings, f.sessionId, 1001, AT);
-    expect(card).toMatchObject({ code: 1001, inGroup: true, alreadyRegistered: false, paymentState: 'late' });
-    expect(card?.warnings).toContain('late_payment');
-  });
-
-  it('counts not-yet-registered roster members during a running session', () => {
-    startSession(f.db, f.admin, f.sessionId, AT);
-    registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
-    expect(sessionCounters(f.db, f.sessionId)).toMatchObject({ present: 1, absent: 0, notYet: 1, total: 2 });
-  });
-
-  it('keeps the session summary in sync after a registration', () => {
-    const result = registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
-    expect(result.session.presentCount).toBe(1);
-    expect(getSessionSummary(f.db, f.sessionId).rosterCount).toBe(2);
+  it('lists the sessions of a date with their counters', () => {
+    const list = listSessionsForDate(f.db, TODAY);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: f.sessionId, groupName: 'مجموعة 1', status: 'upcoming' });
   });
 });

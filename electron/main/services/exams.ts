@@ -233,11 +233,11 @@ export function examSummary(db: DB, examId: number): {
   const row = db
     .prepare(
       `SELECT COUNT(*) AS entered, AVG(degree) AS average,
-              AVG(CASE WHEN degree >= COALESCE(?, max_degree*0.5) THEN 100.0 ELSE 0 END) AS passRate,
+              AVG(CASE WHEN degree >= COALESCE(?, ?*0.5) THEN 100.0 ELSE 0 END) AS passRate,
               MAX(entered_at) AS lastAt
        FROM exam_scores WHERE exam_id=?`,
     )
-    .get(exam.passDegree, examId) as {
+    .get(exam.passDegree, exam.maxDegree, examId) as {
     entered: number;
     average: number | null;
     passRate: number | null;

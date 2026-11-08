@@ -72,7 +72,7 @@ function monthPaymentWhere(alias: string): string {
 }
 
 function financialFor(db: DB, month: string, filters: ReportFilters): FinancialPeriod {
-  const payParams: unknown[] = [month];
+  const payParams: unknown[] = [];
   let payStudentJoin = '';
   if (filters.gradeId || filters.groupId) {
     payStudentJoin = 'JOIN students s ON s.id=p.student_id';
@@ -85,6 +85,8 @@ function financialFor(db: DB, month: string, filters: ReportFilters): FinancialP
       payParams.push(filters.groupId);
     }
   }
+  // Placeholders follow SQL order: the join filters come before the month filter.
+  payParams.push(month);
   const revenue = db
     .prepare(
       `SELECT COALESCE(SUM(CASE WHEN p.kind='subscription' THEN p.amount_cents ELSE 0 END),0) AS subscription,
