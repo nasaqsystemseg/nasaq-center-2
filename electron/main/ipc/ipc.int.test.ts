@@ -83,6 +83,39 @@ describe('ipc — channel registry', () => {
     ).toThrow('MISSING_PERMISSION');
   });
 
+  it('gives every channel a zod input and output and keeps public channels to the allowlist', () => {
+    const defs = (
+      registry as unknown as {
+        channels: Map<string, { public?: boolean; permission?: string; input: { safeParse?: unknown }; output: { safeParse?: unknown } }>;
+      }
+    ).channels;
+    const publicChannels: string[] = [];
+    for (const [name, def] of defs) {
+      expect(typeof def.input.safeParse, `${name} input`).toBe('function');
+      expect(typeof def.output.safeParse, `${name} output`).toBe('function');
+      if (def.public) publicChannels.push(name);
+      else expect(def.permission, `${name} permission`).toBeTruthy();
+    }
+    // Anything public is part of the pre-login surface; adding to this list is
+    // a security decision, not an accident.
+    expect(publicChannels.sort()).toEqual(
+      [
+        'app.bootstrap',
+        'auth.lock',
+        'auth.loginAdmin',
+        'auth.loginPin',
+        'auth.logout',
+        'auth.setup',
+        'auth.status',
+        'auth.unlockAdmin',
+        'auth.unlockPin',
+        'license.activate',
+        'license.get',
+        'license.status',
+      ].sort(),
+    );
+  });
+
   it('returns INVALID_CHANNEL for unknown names and INVALID_INPUT for bad payloads', async () => {
     expect(await registry.invoke('does.not.exist', {})).toMatchObject({ ok: false, error: { code: 'INVALID_CHANNEL' } });
     expect(await registry.invoke('students.list', { page: 0 })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });

@@ -1,0 +1,55 @@
+appId: com.nasaq.center
+productName: Nasaq Center
+copyright: Nasaq Center
+publish: null
+# better-sqlite3-multiple-ciphers ships a prebuilt binary that matches the
+# pinned Electron ABI (verified by the e2e/visual runs); rebuilding would need
+# Visual Studio and a path without spaces.
+npmRebuild: false
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+  - node_modules/better-sqlite3-multiple-ciphers/**/*
+  - node_modules/bindings/**/*
+  - node_modules/file-uri-to-path/**/*
+  - node_modules/@node-rs/argon2/**/*
+  - node_modules/@node-rs/argon2-win32-x64-msvc/**/*
+
+asar: true
+asarUnpack:
+  - node_modules/better-sqlite3-multiple-ciphers/**/*
+  - node_modules/@node-rs/argon2/**/*
+  - node_modules/@node-rs/argon2-win32-x64-msvc/**/*
+
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: Nasaq-Center-${version}-Setup.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: نسق سنتر
+  installerLanguages:
+    - ar_SA
+  language: '1025'
+  deleteAppDataOnUninstall: false

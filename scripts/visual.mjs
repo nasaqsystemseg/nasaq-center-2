@@ -69,15 +69,22 @@ function parseArgs(argv) {
   const screens = [];
   let compare = true;
   let dark = false;
+  let scale = 1;
   for (const arg of argv) {
     if (arg === '--no-compare') compare = false;
     else if (arg === '--dark') dark = true;
-    else if (arg.startsWith('--')) {
+    else if (arg.startsWith('--scale=')) {
+      scale = Number(arg.slice('--scale='.length));
+      if (scale !== 1 && scale !== 1.25 && scale !== 1.5) {
+        console.error('--scale must be 1, 1.25 or 1.5');
+        process.exit(2);
+      }
+    } else if (arg.startsWith('--')) {
       console.error(`unknown option: ${arg}`);
       process.exit(2);
     } else screens.push(arg);
   }
-  return { screens: screens.length ? screens : Object.keys(SCREENS), compare, dark };
+  return { screens: screens.length ? screens : Object.keys(SCREENS), compare, dark, scale };
 }
 
 function electronExecutable() {
@@ -104,9 +111,9 @@ function ensureProfile() {
   if (result.status !== 0) throw new Error(`Demo seed exited with code ${result.status}`);
 }
 
-async function launch() {
+async function launch(scale) {
   const app = await electron.launch({
-    args: ['.', '--force-device-scale-factor=1'],
+    args: ['.', `--force-device-scale-factor=${scale}`],
     cwd: ROOT,
     env: { ...process.env, NASAQ_DATA_DIR: PROFILE, NASAQ_DEVICE_ID: DEVICE_ID },
     timeout: 60_000,
@@ -115,14 +122,17 @@ async function launch() {
   await page.waitForLoadState('domcontentloaded');
   await page.setViewportSize({ width: 1536, height: 1024 }).catch(async () => {
     // Some Electron versions refuse setViewportSize; resize the window instead.
-    await app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0]?.setContentSize(1536, 1024);
-    });
+    await app.evaluate(
+      ({ BrowserWindow }, size) => {
+        BrowserWindow.getAllWindows()[0]?.setContentSize(size.w, size.h);
+      },
+      { w: Math.round(1536 * scale), h: Math.round(1024 * scale) },
+    );
   });
   await page.waitForTimeout(150);
   const size = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
   if (size.w !== 1536 || size.h !== 1024) {
-    throw new Error(`Viewport is ${size.w}x${size.h}, expected 1536x1024 (device scale factor 1).`);
+    throw new Error(`Viewport is ${size.w}x${size.h}, expected 1536x1024 CSS pixels (device scale factor ${scale}).`);
   }
   return { app, page };
 }
@@ -153,13 +163,13 @@ async function setDarkMode(page) {
   await page.waitForTimeout(400);
 }
 
-async function capture(page, name, { dark, compare }) {
-  const suffix = dark ? '-dark' : '';
+async function capture(page, name, { dark, compare, scale }) {
+  const suffix = `${dark ? '-dark' : ''}${scale === 1 ? '' : `-${Math.round(scale * 100)}`}`;
   const file = path.join(OUT, `${name}${suffix}.png`);
   await page.screenshot({ path: file, animations: 'disabled' });
   console.log(`captured ${path.relative(ROOT, file)}`);
   const ref = SCREENS[name].ref;
-  if (!compare || !ref) return;
+  if (!compare || !ref || scale !== 1) return;
   const reference = path.join(REFS, `${ref}.png`);
   if (!fs.existsSync(reference)) return;
   const result = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'visual-compare.mjs'), file, reference, OUT], {
@@ -174,7 +184,7 @@ async function capture(page, name, { dark, compare }) {
 }
 
 async function main() {
-  const { screens, compare, dark } = parseArgs(process.argv.slice(2));
+  const { screens, compare, dark, scale } = parseArgs(process.argv.slice(2));
   for (const name of screens) {
     if (!SCREENS[name]) {
       console.error(`unknown screen "${name}". Known: ${Object.keys(SCREENS).join(', ')}`);
@@ -184,14 +194,14 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   ensureProfile();
 
-  const { app, page } = await launch();
+  const { app, page } = await launch(scale);
   try {
     if (dark) await setDarkMode(page);
 
     // Login is captured before authenticating; every other screen needs a session.
     if (screens.includes('login')) {
       await settle(page);
-      await capture(page, 'login', { dark, compare });
+      await capture(page, 'login', { dark, compare, scale });
     }
 
     await login(page);
@@ -208,7 +218,7 @@ async function main() {
       await settle(page);
       if (screen.prepare) await screen.prepare(page);
       await settle(page);
-      await capture(page, name, { dark, compare });
+      await capture(page, name, { dark, compare, scale });
     }
   } finally {
     await app.close();

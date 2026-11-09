@@ -242,8 +242,11 @@ if (!gotLock) {
     try {
       session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
         const headers = details.responseHeaders ?? {};
+        // Production is fully offline: only the app origin may be contacted.
+        // Vite's dev server (HMR over ws) exists solely in development.
+        const connect = isDev ? "'self' ws://localhost:* http://localhost:*" : "'self'";
         headers['Content-Security-Policy'] = [
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://localhost:* http://localhost:*",
+          `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}`,
         ];
         callback({ responseHeaders: headers });
       });

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <text x="256" y="296" text-anchor="middle" font-family="Segoe UI, Tahoma, sans-serif" font-size="186" font-weight="800" fill="#FFFFFF">نسق</text>
+  <path d="M112 332c72 44 214 48 288 2" fill="none" stroke="#BFDBFE" stroke-width="15" stroke-linecap="round"/>
+  <path d="M156 356c52 20 148 20 200-2" fill="none" stroke="#93C5FD" stroke-width="9" stroke-linecap="round" opacity="0.85"/>
+  <text x="256" y="424" text-anchor="middle" font-family="Segoe UI, Tahoma, sans-serif" font-size="42" font-weight="700" letter-spacing="15" fill="#DBEAFE">NASAQ</text>
+</svg>

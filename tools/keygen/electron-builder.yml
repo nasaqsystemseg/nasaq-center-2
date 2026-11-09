@@ -1,6 +1,8 @@
 appId: com.nasaq.keygen
 productName: Nasaq Keygen
 copyright: Nasaq Center
+# Same prebuilt SQLite binary as the main app; no Visual Studio on build hosts.
+npmRebuild: false
 
 directories:
   output: release-keygen
@@ -29,6 +31,7 @@ win:
     - target: nsis
       arch:
         - x64
+  icon: build/icon.ico
   artifactName: Nasaq-Keygen-${version}-Setup.${ext}
 
 nsis:

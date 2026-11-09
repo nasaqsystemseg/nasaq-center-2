@@ -78,13 +78,18 @@ export function registerCoreHandlers(registry: IpcRegistry): void {
       username: z.string().min(3).max(40),
       password: z.string().min(6).max(200),
       displayName: z.string().min(2).max(120),
+      centerName: z.string().min(2).max(120).optional(),
     }),
     output: z.unknown(),
     public: true,
     handler: async (ctx, input) => {
       if (!ctx.auth.needsSetup()) throw new Error('SETUP_ALREADY_DONE');
       const user = await ctx.auth.createFirstAdmin(input);
-      ctx.broadcast('auth:changed', { user });
+      if (input.centerName) {
+        ctx.settings.update({ 'center.name': input.centerName.trim() }, user.id);
+      }
+      // Deliberately no auth:changed broadcast: it would unmount the setup
+      // screen before it can show the one-time recovery key.
       return { ...buildBootstrap({ ...ctx, user }), recoveryKey: ctx.recoveryKey };
     },
   });

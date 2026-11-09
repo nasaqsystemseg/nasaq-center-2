@@ -37,12 +37,8 @@ export function SetupScreen({ onBootstrap }: { onBootstrap: (b: Bootstrap) => vo
         username: username.trim(),
         password,
         displayName: displayName.trim(),
+        centerName: centerName.trim(),
       })) as SetupResult;
-      try {
-        await invoke('settings.update', { values: { 'center.name': centerName.trim() } });
-      } catch {
-        // non-fatal: the default center name stays
-      }
       const refreshed = (await invoke<Bootstrap>('app.bootstrap')) as Bootstrap;
       if (result.recoveryKey) {
         setRecoveryKey(result.recoveryKey);
