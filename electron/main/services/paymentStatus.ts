@@ -42,8 +42,13 @@ export interface PaymentContext {
   attendanceCounts: Map<number, number>;
 }
 
-/** Loads everything needed for many students in four queries (never one query per row). */
-export function loadPaymentContext(db: DB, settings: SettingsService): PaymentContext {
+/** Loads everything needed for many students in a few queries (never one query per row). */
+export function loadPaymentContext(db: DB, settings: SettingsService, studentIds?: number[]): PaymentContext {
+  const mode = settings.getString('collection.mode') === 'per_session' ? 'per_session' : 'monthly';
+  const scoped = studentIds != null && studentIds.length > 0;
+  const filter = scoped ? ` AND student_id IN (${studentIds.map(() => '?').join(',')})` : '';
+  const scopeArgs = scoped ? studentIds : [];
+
   const grades = db.prepare('SELECT id, subscription_price_cents, session_price_cents FROM grades').all() as {
     id: number;
     subscription_price_cents: number;
@@ -52,8 +57,11 @@ export function loadPaymentContext(db: DB, settings: SettingsService): PaymentCo
   const prices = new Map(grades.map((g) => [g.id, { subscription: g.subscription_price_cents, session: g.session_price_cents }]));
 
   const paymentRows = db
-    .prepare("SELECT student_id, kind, period_month, sessions_count, amount_cents, status FROM payments WHERE kind='subscription'")
-    .all() as PaymentDbRow[];
+    .prepare(
+      `SELECT student_id, kind, period_month, sessions_count, amount_cents, status
+       FROM payments WHERE kind='subscription'${filter}`,
+    )
+    .all(...scopeArgs) as PaymentDbRow[];
   const payments = new Map<number, PaymentRow[]>();
   for (const row of paymentRows) {
     const list = payments.get(row.student_id) ?? [];
@@ -68,8 +76,8 @@ export function loadPaymentContext(db: DB, settings: SettingsService): PaymentCo
   }
 
   const exemptionRows = db
-    .prepare('SELECT student_id, type, percent, from_month, to_month, status FROM exemptions')
-    .all() as ExemptionDbRow[];
+    .prepare(`SELECT student_id, type, percent, from_month, to_month, status FROM exemptions WHERE 1=1${filter}`)
+    .all(...scopeArgs) as ExemptionDbRow[];
   const exemptions = new Map<number, ExemptionRow[]>();
   for (const row of exemptionRows) {
     const list = exemptions.get(row.student_id) ?? [];
@@ -83,17 +91,20 @@ export function loadPaymentContext(db: DB, settings: SettingsService): PaymentCo
     exemptions.set(row.student_id, list);
   }
 
-  const attendanceRows = db
-    .prepare(
-      `SELECT student_id, COUNT(*) AS n FROM attendances
-       WHERE cancelled_at IS NULL AND status IN ('present','late')
-       GROUP BY student_id`,
-    )
-    .all() as { student_id: number; n: number }[];
+  const attendanceRows =
+    mode === 'per_session'
+      ? (db
+          .prepare(
+            `SELECT student_id, COUNT(*) AS n FROM attendances
+             WHERE cancelled_at IS NULL AND status IN ('present','late')${filter}
+             GROUP BY student_id`,
+          )
+          .all(...scopeArgs) as { student_id: number; n: number }[])
+      : [];
   const attendanceCounts = new Map(attendanceRows.map((r) => [r.student_id, r.n]));
 
   return {
-    mode: settings.getString('collection.mode') === 'per_session' ? 'per_session' : 'monthly',
+    mode,
     graceDays: settings.getNumber('collection.graceDays'),
     debtSessions: settings.getNumber('collection.debtSessions'),
     startAfterDay: settings.getNumber('collection.startAfterDay'),

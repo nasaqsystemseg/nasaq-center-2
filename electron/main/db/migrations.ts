@@ -319,4 +319,11 @@ CREATE TABLE meta (
 );
     `,
   },
+  {
+    version: 2,
+    name: 'attendance-recorded-index',
+    sql: `
+CREATE INDEX IF NOT EXISTS ix_attendances_recorded ON attendances(recorded_at);
+    `,
+  },
 ];

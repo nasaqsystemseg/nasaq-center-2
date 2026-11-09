@@ -15,17 +15,27 @@ export interface OpenOptions {
 export function openDatabase({ file, key, readonly = false }: OpenOptions): DB {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new Database(file, { readonly });
-  if (key) {
-    // key is always generated hex, never user text, so interpolation is safe.
-    db.pragma(`key='${key}'`);
+  try {
+    if (key) {
+      // key is always generated hex, never user text, so interpolation is safe.
+      db.pragma(`key='${key}'`);
+    }
+    if (!readonly) {
+      db.pragma('journal_mode = WAL');
+      db.pragma('synchronous = NORMAL');
+      db.pragma('busy_timeout = 5000');
+    }
+    db.pragma('foreign_keys = ON');
+    return db;
+  } catch (error) {
+    // A corrupt or wrongly keyed file must not leak an open handle.
+    try {
+      db.close();
+    } catch {
+      // ignore close failure on an already broken connection
+    }
+    throw error;
   }
-  if (!readonly) {
-    db.pragma('journal_mode = WAL');
-    db.pragma('synchronous = NORMAL');
-    db.pragma('busy_timeout = 5000');
-  }
-  db.pragma('foreign_keys = ON');
-  return db;
 }
 
 export function currentVersion(db: DB): number {

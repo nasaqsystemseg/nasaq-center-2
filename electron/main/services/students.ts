@@ -55,15 +55,17 @@ interface StatusMaps {
   highAbsence: Set<number>;
 }
 
-function loadAbsenceMaps(db: DB, settings: SettingsService, now: Date): StatusMaps {
+function loadAbsenceMaps(db: DB, settings: SettingsService, now: Date, studentIds?: number[]): StatusMaps {
   const since = addDays(todayDateOnly(now), -30);
+  const scoped = studentIds != null && studentIds.length > 0;
+  const filter = scoped ? ` AND student_id IN (${studentIds.map(() => '?').join(',')})` : '';
   const rows = db
     .prepare(
       `SELECT student_id, COUNT(*) AS n FROM attendances
-       WHERE cancelled_at IS NULL AND status='absent' AND substr(COALESCE(recorded_at, ''),1,10) >= ?
+       WHERE cancelled_at IS NULL AND status='absent' AND recorded_at >= ?${filter}
        GROUP BY student_id`,
     )
-    .all(since) as { student_id: number; n: number }[];
+    .all(since, ...(scoped ? studentIds : [])) as { student_id: number; n: number }[];
   const threshold = Math.max(1, settings.getNumber('attendance.absenceThreshold'));
   const absence30 = new Map(rows.map((r) => [r.student_id, r.n]));
   const highAbsence = new Set(rows.filter((r) => r.n >= threshold).map((r) => r.student_id));
@@ -108,8 +110,11 @@ export function listStudents(
     .prepare(`${BASE_SELECT} ${status === 'all' ? '' : 'WHERE s.status=?'} ORDER BY s.code ASC`)
     .all(...(status === 'all' ? [] : [status])) as StudentRow[];
 
-  const paymentCtx = loadPaymentContext(db, settings);
-  const absences = loadAbsenceMaps(db, settings, now);
+  const filterByPayment = query.payment != null && query.payment !== 'all';
+  // Only load the expensive aggregates when a filter needs every student;
+  // otherwise they are scoped to the visible page after pagination.
+  const paymentCtx = filterByPayment ? loadPaymentContext(db, settings) : null;
+  const absences = query.highAbsenceOnly ? loadAbsenceMaps(db, settings, now) : null;
 
   const rawQuery = (query.q ?? '').trim();
   const shortcut = parseSearchShortcut(rawQuery, grades.map((g) => g.shortName));
@@ -132,9 +137,9 @@ export function listStudents(
       }
       if (!matches) return false;
     }
-    if (query.highAbsenceOnly && !absences.highAbsence.has(row.id)) return false;
-    if (query.payment && query.payment !== 'all') {
-      const p = statusForStudent(paymentCtx, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
+    if (query.highAbsenceOnly && !absences!.highAbsence.has(row.id)) return false;
+    if (filterByPayment) {
+      const p = statusForStudent(paymentCtx!, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
       if (p.state !== query.payment) return false;
     }
     return true;
@@ -152,11 +157,14 @@ export function listStudents(
   const page = Math.max(query.page ?? 1, 1);
   const total = filtered.length;
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const pageIds = paged.map((row) => row.id);
+  const pagePayments = paymentCtx ?? loadPaymentContext(db, settings, pageIds);
+  const pageAbsences = absences ?? loadAbsenceMaps(db, settings, now, pageIds);
 
   return {
     items: paged.map((row) => {
-      const p = statusForStudent(paymentCtx, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
-      return summary(row, p, absences.absence30.get(row.id) ?? 0, absences.highAbsence.has(row.id));
+      const p = statusForStudent(pagePayments, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
+      return summary(row, p, pageAbsences.absence30.get(row.id) ?? 0, pageAbsences.highAbsence.has(row.id));
     }),
     total,
     page,
@@ -175,9 +183,9 @@ export function findStudentByCode(db: DB, code: number): StudentRow | undefined 
 export function getStudentDetail(db: DB, settings: SettingsService, id: number, now: Date): StudentDetail {
   const row = getStudentRow(db, id);
   if (!row) throw new Error('NOT_FOUND:student');
-  const paymentCtx = loadPaymentContext(db, settings);
+  const paymentCtx = loadPaymentContext(db, settings, [id]);
   const payment = statusForStudent(paymentCtx, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
-  const absences = loadAbsenceMaps(db, settings, now);
+  const absences = loadAbsenceMaps(db, settings, now, [id]);
 
   const attendance = db
     .prepare(
@@ -491,7 +499,7 @@ export function paymentStateOf(db: DB, settings: SettingsService, studentId: num
     | { id: number; registered_at: string; grade_id: number | null }
     | undefined;
   if (!row) throw new Error('NOT_FOUND:student');
-  const ctx = loadPaymentContext(db, settings);
+  const ctx = loadPaymentContext(db, settings, [studentId]);
   return statusForStudent(ctx, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now).state;
 }
 

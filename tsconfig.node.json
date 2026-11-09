@@ -27,6 +27,7 @@
     "vitest.disaster.config.ts",
     "electron.vite.config.ts",
     "tools/keygen/**/*.ts",
+    "perf/**/*.ts",
     "playwright.config.ts",
     "e2e/**/*.ts"
   ],
