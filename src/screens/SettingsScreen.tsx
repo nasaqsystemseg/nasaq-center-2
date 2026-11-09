@@ -79,7 +79,9 @@ interface BackupPreview {
   integrityOk: boolean;
   schemaVersion: number | null;
   counts: { students: number; sessions: number; payments: number; expenses: number; attendances: number };
-  error?: string;
+  recoveryAvailable: boolean;
+  usedRecoveryKey: boolean;
+  error?: 'INVALID_BACKUP' | 'WRONG_KEY' | 'NO_RECOVERY_FILE';
 }
 
 type Draft = Record<string, unknown>;
@@ -145,6 +147,7 @@ export function SettingsScreen() {
   const [resetBusy, setResetBusy] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<BackupPreview | null>(null);
   const [restorePassword, setRestorePassword] = useState('');
+  const [restoreRecoveryKey, setRestoreRecoveryKey] = useState('');
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [userPanel, setUserPanel] = useState<'create' | 'edit' | null>(null);
   const [editingUser, setEditingUser] = useState<UserRow | null>(null);
@@ -345,6 +348,7 @@ export function SettingsScreen() {
 
   const openRestore = async (backup: BackupEntry) => {
     setRestorePassword('');
+    setRestoreRecoveryKey('');
     try {
       const preview = await invoke<BackupPreview>('backup.preview', { path: backup.path });
       setRestoreTarget(preview);
@@ -357,7 +361,11 @@ export function SettingsScreen() {
     if (!restoreTarget) return;
     setRestoreBusy(true);
     try {
-      await invoke('backup.restore', { path: restoreTarget.path, password: restorePassword });
+      await invoke('backup.restore', {
+        path: restoreTarget.path,
+        password: restorePassword,
+        ...(restoreRecoveryKey.trim() ? { recoveryKey: restoreRecoveryKey.trim() } : {}),
+      });
       toast('success', 'تم تجهيز الاستعادة — سيعاد تشغيل البرنامج');
       setRestoreTarget(null);
       await invoke('system.restart');
@@ -1007,7 +1015,7 @@ export function SettingsScreen() {
         danger
         onConfirm={() => void confirmRestore()}
         loading={restoreBusy}
-        confirmDisabled={restorePassword.length === 0}
+        confirmDisabled={restorePassword.length === 0 || (restoreTarget != null && !restoreTarget.valid && restoreRecoveryKey.trim().length === 0)}
         width={560}
       >
         <div className="flex flex-col gap-3">
@@ -1018,21 +1026,39 @@ export function SettingsScreen() {
             <div className="rounded-[9px] border border-line bg-neutral-bg/40 px-3 py-2 text-[11px] leading-6 text-ink-body">
               <div className="font-bold text-ink-strong">{restoreTarget.fileName}</div>
               <div className="num">{formatDateTime(restoreTarget.at)} · {(restoreTarget.size / 1024 / 1024).toFixed(1)} MB</div>
-              <div>
-                الطلاب: <b className="num">{restoreTarget.counts.students}</b> · الحصص: <b className="num">{restoreTarget.counts.sessions}</b> · المدفوعات:{' '}
-                <b className="num">{restoreTarget.counts.payments}</b> · المصروفات: <b className="num">{restoreTarget.counts.expenses}</b>
-              </div>
+              {restoreTarget.valid ? (
+                <div>
+                  الطلاب: <b className="num">{restoreTarget.counts.students}</b> · الحصص: <b className="num">{restoreTarget.counts.sessions}</b> · المدفوعات:{' '}
+                  <b className="num">{restoreTarget.counts.payments}</b> · المصروفات: <b className="num">{restoreTarget.counts.expenses}</b>
+                </div>
+              ) : (
+                <div className="font-semibold text-danger">
+                  {restoreTarget.error === 'NO_RECOVERY_FILE'
+                    ? 'هذه النسخة لا تحتوي ملف مفتاح الاستعادة — لا يمكن فتحها على جهاز آخر.'
+                    : 'هذه النسخة من تثبيت آخر. أدخل مفتاح الاستعادة الذي ظهر عند أول تشغيل لذلك الجهاز.'}
+                </div>
+              )}
               <div className="text-[10px] text-ink-muted">
                 الفحص: {restoreTarget.integrityOk ? 'سليمة' : 'غير سليمة'} · إصدار المخطط: <span className="num">{restoreTarget.schemaVersion ?? '—'}</span>
               </div>
             </div>
+          )}
+          {restoreTarget && !restoreTarget.valid && restoreTarget.recoveryAvailable && (
+            <Input
+              label="مفتاح الاستعادة *"
+              value={restoreRecoveryKey}
+              onChange={(e) => setRestoreRecoveryKey(e.target.value)}
+              placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XX"
+              className="font-mono"
+              autoFocus
+            />
           )}
           <Input
             label="كلمة مرور الأدمن *"
             type="password"
             value={restorePassword}
             onChange={(e) => setRestorePassword(e.target.value)}
-            autoFocus
+            autoFocus={restoreTarget?.valid ?? true}
           />
         </div>
       </Popup>

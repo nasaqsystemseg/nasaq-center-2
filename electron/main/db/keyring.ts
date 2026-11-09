@@ -28,13 +28,16 @@ export function formatRecoveryKey(bytes: Buffer): string {
 }
 
 export function decodeRecoveryKey(key: string): Buffer {
-  const clean = key.toUpperCase().replace(/[^A-Z2-7]/g, '');
+  // The alphabet contains digits 2-9; only separators and whitespace may be
+  // stripped. Any other character means the key was mistyped, so reject it
+  // instead of silently shifting the bit stream (B-015).
+  const clean = key.toUpperCase().replace(/[\s-]/g, '');
   const bytes: number[] = [];
   let bits = 0;
   let value = 0;
   for (const ch of clean) {
     const idx = ALPHABET.indexOf(ch);
-    if (idx < 0) continue;
+    if (idx < 0) throw new Error('INVALID_RECOVERY_KEY');
     value = (value << 5) | idx;
     bits += 5;
     if (bits >= 8) {
@@ -88,6 +91,17 @@ export function loadOrCreateDatabaseKey(keyFile: string, recoveryFile: string): 
     }),
   );
   return { key, recoveryKey };
+}
+
+/** Persists a database key (used after a cross-device restore adopts the backup's key). */
+export function saveDatabaseKey(keyFile: string, key: string): void {
+  fs.mkdirSync(path.dirname(keyFile), { recursive: true });
+  if (safeStorage.isEncryptionAvailable()) {
+    const encrypted = safeStorage.encryptString(key);
+    fs.writeFileSync(keyFile, JSON.stringify({ mode: 'safeStorage', data: encrypted.toString('base64') } satisfies StoredKey));
+  } else {
+    fs.writeFileSync(keyFile, JSON.stringify({ mode: 'plain', data: Buffer.from(key).toString('base64') } satisfies StoredKey));
+  }
 }
 
 /** Unwraps the database key from a recovery file using the one-time recovery key. */

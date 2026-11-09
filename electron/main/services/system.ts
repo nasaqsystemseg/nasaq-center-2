@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openDatabase, type DB } from '../db/connection';
+import { saveDatabaseKey, unwrapDatabaseKey } from '../db/keyring';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
 import type { AppPaths } from '../ipc/registry';
@@ -123,6 +124,12 @@ export async function createBackup(
     await db.backup(dest);
   }
   const size = fs.statSync(dest).size;
+  // The recovery file wraps this installation's database key. Copying it next
+  // to the snapshot is what makes a restore on a new device possible with the
+  // one-time recovery key (SPEC 9.2).
+  if (fs.existsSync(paths.recoveryFile)) {
+    fs.copyFileSync(paths.recoveryFile, `${dest}.recovery`);
+  }
   // Verify the snapshot itself, not just the live database.
   const preview = previewBackup(dest, options.key);
   const ok = preview.valid && preview.integrityOk;
@@ -187,15 +194,64 @@ export interface BackupPreview {
   integrityOk: boolean;
   schemaVersion: number | null;
   counts: { students: number; sessions: number; payments: number; expenses: number; attendances: number };
-  error?: 'INVALID_BACKUP' | 'WRONG_KEY';
+  /** True when a `.recovery` sidecar exists, i.e. the backup can be opened on another device. */
+  recoveryAvailable: boolean;
+  /** True when the preview used the supplied recovery key instead of this installation's key. */
+  usedRecoveryKey: boolean;
+  error?: 'INVALID_BACKUP' | 'WRONG_KEY' | 'NO_RECOVERY_FILE';
 }
 
-export function previewBackup(backupPath: string, dbKey?: string): BackupPreview {
-  assertSqliteFile(backupPath, !!dbKey);
+/**
+ * Recovers the backup's database key from its `.recovery` sidecar using the
+ * one-time recovery key printed at setup. Throws WRONG_KEY for a bad key and
+ * NO_RECOVERY_FILE when the snapshot predates sidecar creation.
+ */
+export function recoverBackupKey(backupPath: string, recoveryKey: string): string {
+  const sidecar = `${backupPath}.recovery`;
+  if (!fs.existsSync(sidecar)) throw new Error('NO_RECOVERY_FILE');
+  let key: string;
+  try {
+    key = unwrapDatabaseKey(sidecar, recoveryKey);
+  } catch {
+    throw new Error('WRONG_KEY');
+  }
+  const check = previewBackup(backupPath, key);
+  if (!check.valid || !check.integrityOk) throw new Error(check.error ?? 'INVALID_BACKUP');
+  return key;
+}
+
+export function previewBackup(backupPath: string, dbKey?: string, recoveryKey?: string): BackupPreview {
+  const recoveryAvailable = fs.existsSync(`${backupPath}.recovery`);
+  assertSqliteFile(backupPath, !!dbKey || !!recoveryKey);
   const empty = { students: 0, sessions: 0, payments: 0, expenses: 0, attendances: 0 };
+  const failure = (error: BackupPreview['error']): BackupPreview => ({
+    valid: false,
+    path: backupPath,
+    fileName: path.basename(backupPath),
+    size: fs.statSync(backupPath).size,
+    at: fs.statSync(backupPath).mtime.toISOString(),
+    integrityOk: false,
+    schemaVersion: null,
+    counts: empty,
+    recoveryAvailable,
+    usedRecoveryKey: false,
+    error,
+  });
+
+  let key = dbKey;
+  let usedRecoveryKey = false;
+  if (recoveryKey) {
+    try {
+      key = recoverBackupKey(backupPath, recoveryKey);
+      usedRecoveryKey = true;
+    } catch (error) {
+      return failure(error instanceof Error && error.message === 'NO_RECOVERY_FILE' ? 'NO_RECOVERY_FILE' : 'WRONG_KEY');
+    }
+  }
+
   let probe: DB | null = null;
   try {
-    probe = openDatabase({ file: backupPath, ...(dbKey ? { key: dbKey } : {}), readonly: true });
+    probe = openDatabase({ file: backupPath, ...(key ? { key } : {}), readonly: true });
     const integrity = probe.pragma('integrity_check', { simple: true });
     const count = (table: string) =>
       (probe!.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number } | undefined)?.n ?? 0;
@@ -214,19 +270,11 @@ export function previewBackup(backupPath: string, dbKey?: string): BackupPreview
         expenses: count('expenses'),
         attendances: count('attendances'),
       },
+      recoveryAvailable,
+      usedRecoveryKey,
     };
   } catch {
-    return {
-      valid: false,
-      path: backupPath,
-      fileName: path.basename(backupPath),
-      size: fs.statSync(backupPath).size,
-      at: fs.statSync(backupPath).mtime.toISOString(),
-      integrityOk: false,
-      schemaVersion: null,
-      counts: empty,
-      error: 'WRONG_KEY',
-    };
+    return failure('WRONG_KEY');
   } finally {
     probe?.close();
   }
@@ -239,11 +287,17 @@ export async function restoreBackup(
   actor: SessionUser,
   backupPath: string,
   now: Date,
-  options: { dbKey?: string; dir?: string } = {},
-): Promise<{ restartRequired: true; safetyBackup: BackupEntry }> {
-  assertSqliteFile(backupPath, !!options.dbKey);
-  const preview = previewBackup(backupPath, options.dbKey);
-  if (!preview.valid || !preview.integrityOk) throw new Error(preview.error ?? 'INVALID_BACKUP');
+  options: { dbKey?: string; dir?: string; recoveryKey?: string } = {},
+): Promise<{ restartRequired: true; safetyBackup: BackupEntry; crossDevice: boolean }> {
+  assertSqliteFile(backupPath, !!options.dbKey || !!options.recoveryKey);
+  let preview = previewBackup(backupPath, options.dbKey);
+  let adoptedKey: string | null = null;
+  if (!preview.valid || !preview.integrityOk) {
+    if (!options.recoveryKey) throw new Error(preview.error ?? 'INVALID_BACKUP');
+    adoptedKey = recoverBackupKey(backupPath, options.recoveryKey);
+    preview = previewBackup(backupPath, adoptedKey);
+    if (!preview.valid || !preview.integrityOk) throw new Error(preview.error ?? 'INVALID_BACKUP');
+  }
 
   const safetyBackup = await createBackup(db, paths, actor, now, {
     dir: options.dir,
@@ -251,16 +305,26 @@ export async function restoreBackup(
     prefix: 'pre-restore',
     key: options.dbKey,
   });
+
+  // Restoring another installation's snapshot: adopt its database key and
+  // recovery file so the swapped database opens after the restart and the
+  // original recovery key remains valid.
+  if (adoptedKey) {
+    saveDatabaseKey(paths.keyFile, adoptedKey);
+    const sidecar = `${backupPath}.recovery`;
+    if (fs.existsSync(sidecar)) fs.copyFileSync(sidecar, paths.recoveryFile);
+  }
+
   fs.copyFileSync(backupPath, `${paths.dbFile}.restore`);
   writeLog(db, {
     action: 'backup.restore.requested',
     entity: 'backups',
     entityId: null,
-    details: { source: backupPath, safetyBackup: safetyBackup.path },
+    details: { source: backupPath, safetyBackup: safetyBackup.path, crossDevice: adoptedKey != null },
     userId: actor.id,
     at: now.toISOString(),
   });
-  return { restartRequired: true, safetyBackup };
+  return { restartRequired: true, safetyBackup, crossDevice: adoptedKey != null };
 }
 
 export function deleteBackupFile(db: DB, actor: SessionUser, backupPath: string, now: Date): void {

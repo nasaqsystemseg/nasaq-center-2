@@ -1,9 +1,11 @@
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppPaths } from '../ipc/registry';
 import { migrate, openDatabase } from '../db/connection';
+import { decodeRecoveryKey, formatRecoveryKey, loadOrCreateDatabaseKey } from '../db/keyring';
 import { AT, createFixture, type Fixture } from './test-fixture';
 import {
   RESET_TABLES,
@@ -17,6 +19,16 @@ import {
   restoreBackup,
   runDailyBackupIfDue,
 } from './system';
+
+// The keyring uses Electron's safeStorage; tests run in plain Node, where the
+// documented fallback is a base64 key file.
+vi.mock('electron', () => ({
+  safeStorage: {
+    isEncryptionAvailable: () => false,
+    encryptString: (value: string) => Buffer.from(value, 'utf8'),
+    decryptString: (value: Buffer) => value.toString('utf8'),
+  },
+}));
 
 let f: Fixture;
 let root: string;
@@ -132,6 +144,13 @@ describe('backup snapshots', () => {
 });
 
 describe('backup restore', () => {
+  it('decodes every character of the recovery alphabet, including 8 and 9', () => {
+    for (let i = 0; i < 64; i += 1) {
+      const raw = crypto.randomBytes(32);
+      expect(decodeRecoveryKey(formatRecoveryKey(raw))).toEqual(raw);
+    }
+    expect(() => decodeRecoveryKey('IIIII-IIIII')).toThrow('INVALID_RECOVERY_KEY');
+  });
   it('rejects a corrupt snapshot before touching the current database', async () => {
     const corrupt = path.join(root, 'corrupt.db');
     fs.writeFileSync(corrupt, Buffer.concat([Buffer.from('SQLite format 3\u0000', 'latin1'), Buffer.alloc(4096, 7)]));
@@ -157,6 +176,83 @@ describe('backup restore', () => {
     expect(fs.existsSync(`${paths.dbFile}.pre-restore`)).toBe(true);
     expect(fs.readFileSync(paths.dbFile)).toEqual(current);
     expect(fs.existsSync(`${paths.dbFile}.restore`)).toBe(false);
+  });
+
+  it('restores another installation snapshot with its recovery key and adopts its key', async () => {
+    // Source installation: own key, own recovery file, one student.
+    const sourceDir = path.join(root, 'source-install');
+    fs.mkdirSync(sourceDir, { recursive: true });
+    const sourcePaths = makePaths(sourceDir);
+    fs.mkdirSync(sourcePaths.backupsDir, { recursive: true });
+    const source = loadOrCreateDatabaseKey(sourcePaths.keyFile, sourcePaths.recoveryFile);
+    expect(source.recoveryKey).toBeTruthy();
+    const sourceDb = openDatabase({ file: sourcePaths.dbFile, key: source.key });
+    let entry;
+    try {
+      migrate(sourceDb);
+      sourceDb
+        .prepare(
+          `INSERT INTO students (code, name, name_normalized, grade_id, status, registered_at)
+           VALUES (8001, 'طالب من جهاز آخر', 'طالب من جهاز اخر', NULL, 'active', '2026-01-05')`,
+        )
+        .run();
+      entry = await createBackup(sourceDb, sourcePaths, null, AT, { key: source.key });
+    } finally {
+      sourceDb.close();
+    }
+    expect(fs.existsSync(`${entry.path}.recovery`)).toBe(true);
+
+    // Target installation: a different key on a real file-backed database, so
+    // the safety snapshot before the restore is an encrypted file copy.
+    const targetPaths = makePaths(path.join(root, 'target-install'));
+    fs.mkdirSync(targetPaths.backupsDir, { recursive: true });
+    const target = loadOrCreateDatabaseKey(targetPaths.keyFile, targetPaths.recoveryFile);
+    const targetDb = openDatabase({ file: targetPaths.dbFile, key: target.key });
+    migrate(targetDb);
+    targetDb
+      .prepare(
+        `INSERT INTO users (id, username, display_name, role, password_hash, pin_hash, pin_length, status, created_at, updated_at)
+         VALUES (1, 'admin', 'مدير النظام', 'admin', 'hash', NULL, NULL, 'active', ?, ?)`,
+      )
+      .run(AT.toISOString(), AT.toISOString());
+    const targetAdmin = { id: 1, username: 'admin', displayName: 'مدير النظام', role: 'admin' as const };
+
+    // The snapshot must not open with the target key.
+    const foreign = previewBackup(entry.path, target.key);
+    expect(foreign.valid).toBe(false);
+    expect(foreign.error).toBe('WRONG_KEY');
+    expect(foreign.recoveryAvailable).toBe(true);
+
+    // Wrong recovery key is rejected without touching anything.
+    await expect(
+      restoreBackup(targetDb, targetPaths, targetAdmin, entry.path, AT, {
+        dbKey: target.key,
+        recoveryKey: 'AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AA',
+      }),
+    ).rejects.toThrow('WRONG_KEY');
+
+    const result = await restoreBackup(targetDb, targetPaths, targetAdmin, entry.path, AT, {
+      dbKey: target.key,
+      recoveryKey: source.recoveryKey!,
+    });
+    expect(result.crossDevice).toBe(true);
+    expect(result.safetyBackup.status).toBe('pre_restore');
+    targetDb.close();
+
+    fs.writeFileSync(targetPaths.dbFile, 'current-database');
+    expect(applyPendingRestore(targetPaths)).toBe(true);
+
+    // The installation now uses the restored key, and the source recovery file
+    // replaced the target one so the original recovery key still works.
+    const adopted = loadOrCreateDatabaseKey(targetPaths.keyFile, targetPaths.recoveryFile);
+    expect(adopted.key).toBe(source.key);
+    const reopened = openDatabase({ file: targetPaths.dbFile, key: adopted.key });
+    try {
+      const count = reopened.prepare('SELECT COUNT(*) AS n FROM students').get() as { n: number };
+      expect(count.n).toBe(1);
+    } finally {
+      reopened.close();
+    }
   });
 });
 

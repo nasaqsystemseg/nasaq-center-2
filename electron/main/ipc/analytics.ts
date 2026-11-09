@@ -173,15 +173,19 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
   });
 
   registry.add('backup.preview', {
-    input: z.object({ path: z.string().min(1).max(1000) }),
+    input: z.object({ path: z.string().min(1).max(1000), recoveryKey: z.string().max(200).optional() }),
     output: unknownOutput,
     permission: 'backup.manage',
     readOnlyAllowed: true,
-    handler: (ctx, input) => previewBackup(input.path, ctx.dbKey),
+    handler: (ctx, input) => previewBackup(input.path, ctx.dbKey, input.recoveryKey),
   });
 
   registry.add('backup.restore', {
-    input: z.object({ path: z.string().min(1).max(1000), password: z.string().min(1).max(200) }),
+    input: z.object({
+      path: z.string().min(1).max(1000),
+      password: z.string().min(1).max(200),
+      recoveryKey: z.string().max(200).optional(),
+    }),
     output: unknownOutput,
     permission: 'backup.manage',
     write: true,
@@ -192,6 +196,7 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
       return restoreBackup(ctx.db, ctx.paths, ctx.user!, input.path, ctx.now(), {
         dbKey: ctx.dbKey,
         dir: location.dir,
+        recoveryKey: input.recoveryKey,
       });
     },
   });

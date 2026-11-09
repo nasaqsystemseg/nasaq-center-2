@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createRef } from 'react';
+import { act, createRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import { BigCodeInput } from './big-code-input';
@@ -62,5 +62,41 @@ describe('BigCodeInput', () => {
     const input = screen.getByRole('textbox');
     expect(ref.current).toBe(input);
     expect(input.className).toContain('border-danger');
+  });
+
+  it('registers 50 consecutive wedge scans at 5 ms/key without loss or double submission', async () => {
+    const submitted: string[] = [];
+    function Harness() {
+      const [value, setValue] = useState('');
+      return (
+        <BigCodeInput
+          value={value}
+          onChange={setValue}
+          onSubmit={() => {
+            submitted.push(value);
+            setValue('');
+          }}
+        />
+      );
+    }
+    render(<Harness />);
+    const input = screen.getByRole('textbox');
+    input.focus();
+    for (let i = 0; i < 50; i += 1) {
+      const code = String(1001 + i);
+      let typed = '';
+      for (const char of code) {
+        typed += char;
+        fireEvent.change(input, { target: { value: typed } });
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      fireEvent.keyDown(input, { key: 'Enter' });
+      // Focus must stay in the field after every registration.
+      expect(document.activeElement).toBe(input);
+    }
+    expect(submitted).toHaveLength(50);
+    expect(new Set(submitted).size).toBe(50);
+    expect(submitted[0]).toBe('1001');
+    expect(submitted[49]).toBe('1050');
   });
 });
