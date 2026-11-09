@@ -161,7 +161,7 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
     handler: async (ctx) => {
       const settings = ctx.settings.getAll();
       const location = backupLocation(String(settings['backup.location'] ?? ''), ctx.paths);
-      const entry = await createBackup(ctx.db, ctx.paths, ctx.user, ctx.now(), { dir: location.dir });
+      const entry = await createBackup(ctx.db, ctx.paths, ctx.user, ctx.now(), { dir: location.dir, key: ctx.dbKey });
       const pruned = pruneBackups(ctx.db, Number(settings['backup.retention'] ?? 14));
       ctx.settings.update(
         { 'backup.lastRunAt': entry.at, 'backup.lastStatus': entry.integrityOk ? 'success' : 'integrity_failed' },
@@ -220,7 +220,7 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
       if (input.confirmation.trim() !== 'تصفير البيانات') throw new Error('INVALID_CONFIRMATION');
       if (!(await ctx.auth.verifyAdminPassword(ctx.user!.id, input.password))) throw new Error('INVALID_PASSWORD');
       const location = backupLocation(ctx.settings.getString('backup.location'), ctx.paths);
-      const result = await resetOperationalData(ctx.db, ctx.paths, ctx.user!, ctx.now(), { dir: location.dir });
+      const result = await resetOperationalData(ctx.db, ctx.paths, ctx.user!, ctx.now(), { dir: location.dir, dbKey: ctx.dbKey });
       ctx.broadcast('data:reset', { backup: result.backup });
       return result;
     },

@@ -3,7 +3,12 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['electron/main/**/*.test.ts', 'shared/**/*.test.ts', 'tools/**/*.test.ts'],
+    include: [
+      'electron/main/**/*.test.ts',
+      'shared/**/*.test.ts',
+      'src/**/*.test.{ts,tsx}',
+      'tools/**/*.test.ts',
+    ],
     exclude: ['**/*.int.test.ts', '**/*.perf.test.ts', '**/*.disaster.test.ts', 'node_modules/**'],
     environment: 'node',
     globals: false,

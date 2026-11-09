@@ -89,6 +89,21 @@ export interface CreateBackupOptions {
   dir?: string;
   status?: 'success' | 'pre_restore' | 'pre_reset';
   prefix?: string;
+  /** SQLCipher key of the live database; required for an encrypted source. */
+  key?: string;
+}
+
+/**
+ * better-sqlite3's `db.backup()` rejects encrypted sources (the target it
+ * creates is plain), so an encrypted database is copied after a WAL
+ * checkpoint, which leaves the main file complete and consistent.
+ */
+function copyEncryptedDatabase(db: DB, dest: string): void {
+  const source = db.name;
+  if (!source || source === ':memory:' || !fs.existsSync(source)) throw new Error('BACKUP_SOURCE_UNSUPPORTED');
+  if (fs.existsSync(dest)) fs.unlinkSync(dest);
+  db.pragma('wal_checkpoint(TRUNCATE)');
+  fs.copyFileSync(source, dest);
 }
 
 export async function createBackup(
@@ -102,10 +117,15 @@ export async function createBackup(
   fs.mkdirSync(dir, { recursive: true });
   const prefix = options.prefix ?? 'nasaq';
   const dest = path.join(dir, `${prefix}-${stamp(now)}.db`);
-  await db.backup(dest);
+  if (options.key) {
+    copyEncryptedDatabase(db, dest);
+  } else {
+    await db.backup(dest);
+  }
   const size = fs.statSync(dest).size;
-  const integrity = db.prepare('PRAGMA integrity_check').get() as { integrity_check: string } | undefined;
-  const ok = integrity?.integrity_check === 'ok';
+  // Verify the snapshot itself, not just the live database.
+  const preview = previewBackup(dest, options.key);
+  const ok = preview.valid && preview.integrityOk;
   const at = now.toISOString();
   const status = options.status ?? 'success';
   const result = db
@@ -142,9 +162,12 @@ export function pruneBackups(db: DB, retention: number, protectPath?: string): n
   return removed;
 }
 
-function assertSqliteFile(backupPath: string): void {
+function assertSqliteFile(backupPath: string, encrypted = false): void {
   if (!fs.existsSync(backupPath)) throw new Error('NOT_FOUND:backup');
   if (fs.statSync(backupPath).size < 1024) throw new Error('INVALID_BACKUP');
+  // SQLCipher encrypts the header, so a keyed snapshot cannot be identified by
+  // its magic bytes; opening it with the key is the real check.
+  if (encrypted) return;
   const header = Buffer.alloc(16);
   const fd = fs.openSync(backupPath, 'r');
   try {
@@ -168,7 +191,7 @@ export interface BackupPreview {
 }
 
 export function previewBackup(backupPath: string, dbKey?: string): BackupPreview {
-  assertSqliteFile(backupPath);
+  assertSqliteFile(backupPath, !!dbKey);
   const empty = { students: 0, sessions: 0, payments: 0, expenses: 0, attendances: 0 };
   let probe: DB | null = null;
   try {
@@ -218,7 +241,7 @@ export async function restoreBackup(
   now: Date,
   options: { dbKey?: string; dir?: string } = {},
 ): Promise<{ restartRequired: true; safetyBackup: BackupEntry }> {
-  assertSqliteFile(backupPath);
+  assertSqliteFile(backupPath, !!options.dbKey);
   const preview = previewBackup(backupPath, options.dbKey);
   if (!preview.valid || !preview.integrityOk) throw new Error(preview.error ?? 'INVALID_BACKUP');
 
@@ -226,6 +249,7 @@ export async function restoreBackup(
     dir: options.dir,
     status: 'pre_restore',
     prefix: 'pre-restore',
+    key: options.dbKey,
   });
   fs.copyFileSync(backupPath, `${paths.dbFile}.restore`);
   writeLog(db, {
@@ -298,12 +322,13 @@ export async function resetOperationalData(
   paths: AppPaths,
   actor: SessionUser,
   now: Date,
-  options: { dir?: string } = {},
+  options: { dir?: string; dbKey?: string } = {},
 ): Promise<ResetResult> {
   const backup = await createBackup(db, paths, actor, now, {
     dir: options.dir,
     status: 'pre_reset',
     prefix: 'pre-reset',
+    key: options.dbKey,
   });
   const deleted = db.transaction(() => {
     const counts: Record<string, number> = {};
@@ -336,6 +361,7 @@ export async function runDailyBackupIfDue(deps: {
   settings: SettingsService;
   paths: AppPaths;
   now: () => Date;
+  dbKey?: string;
 }): Promise<DailyBackupResult> {
   const settings = deps.settings;
   if (!settings.getBool('backup.dailyEnabled')) return { ran: false };
@@ -345,7 +371,7 @@ export async function runDailyBackupIfDue(deps: {
   const [hours, minutes] = settings.getString('backup.dailyTime').split(':').map(Number);
   if (now.getHours() * 60 + now.getMinutes() < (hours || 0) * 60 + (minutes || 0)) return { ran: false };
   const location = backupLocation(settings.getString('backup.location'), deps.paths);
-  const entry = await createBackup(deps.db, deps.paths, null, now, { dir: location.dir });
+  const entry = await createBackup(deps.db, deps.paths, null, now, { dir: location.dir, key: deps.dbKey });
   const pruned = pruneBackups(deps.db, settings.getNumber('backup.retention'));
   settings.update(
     { 'backup.lastRunAt': entry.at, 'backup.lastStatus': entry.integrityOk ? 'success' : 'integrity_failed' },

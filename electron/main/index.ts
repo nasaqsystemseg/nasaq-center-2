@@ -9,7 +9,7 @@ import { applyPendingRestore, runDailyBackupIfDue } from './services/system';
 import { SettingsService } from './services/settings';
 import { AuthService } from './services/auth';
 import { LicenseService } from './license/service';
-import { IpcRegistry, type AppPaths } from './ipc/registry';
+import { IpcRegistry, type AppDeps, type AppPaths } from './ipc/registry';
 import { registerHandlers } from './ipc/handlers';
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url));
@@ -126,7 +126,8 @@ async function bootstrap(): Promise<void> {
   auth = new AuthService(db, settings);
   const license = new LicenseService(db);
 
-  registry = new IpcRegistry({
+  // Mutable so the soak run can simulate an app restart by swapping db/services.
+  const deps: AppDeps = {
     db,
     auth,
     settings,
@@ -137,7 +138,8 @@ async function bootstrap(): Promise<void> {
     broadcast,
     version: app.getVersion(),
     recoveryKey: key.recoveryKey,
-  });
+  };
+  registry = new IpcRegistry(deps);
   registerHandlers(registry);
 
   ipcMain.handle('app:invoke', async (_event, channel: string, payload: unknown) => {
@@ -147,6 +149,39 @@ async function bootstrap(): Promise<void> {
 
   registerWindowIpc();
 
+  const seedFlag = process.argv.includes('--seed-demo');
+  if (seedFlag) {
+    const { seedDemo } = await import('./seed/demo');
+    await seedDemo({ db, settings, license, paths, version: app.getVersion() });
+    app.quit();
+    return;
+  }
+
+  // Headless four-week simulation used by `npm run soak` (T-076).
+  const soakFlag = process.argv.includes('--soak');
+  if (soakFlag) {
+    const { runSoak } = await import('./soak');
+    try {
+      if (license.status().status === 'not_activated') {
+        const licenseFile = path.resolve(projectRoot, 'docs', 'dev', 'test-license.txt');
+        license.activate(fs.readFileSync(licenseFile, 'utf8').trim(), null);
+      }
+      const result = await runSoak(deps, registry);
+      deps.db.close();
+      process.stdout.write(`SOAK_RESULT:${JSON.stringify(result)}\n`);
+      app.exit(result.ok ? 0 : 1);
+    } catch (error) {
+      try {
+        deps.db.close();
+      } catch {
+        // already closed
+      }
+      process.stdout.write(`SOAK_RESULT:${JSON.stringify({ ok: false, errors: [String(error)] })}\n`);
+      app.exit(1);
+    }
+    return;
+  }
+
   // Auto-lock on idle (default 15 minutes).
   autoLockTimer = setInterval(() => {
     if (auth?.shouldAutoLock()) {
@@ -155,14 +190,6 @@ async function bootstrap(): Promise<void> {
     }
   }, 10_000);
   autoLockTimer.unref?.();
-
-  const seedFlag = process.argv.includes('--seed-demo');
-  if (seedFlag) {
-    const { seedDemo } = await import('./seed/demo');
-    await seedDemo({ db, settings, license, paths, version: app.getVersion() });
-    app.quit();
-    return;
-  }
 
   // Close sessions left running on a previous day (after 04:00 local time).
   try {
@@ -177,7 +204,7 @@ async function bootstrap(): Promise<void> {
     if (backupRunning || !db) return;
     backupRunning = true;
     try {
-      const result = await runDailyBackupIfDue({ db, settings, paths, now: () => new Date() });
+      const result = await runDailyBackupIfDue({ db, settings, paths, now: () => new Date(), dbKey: key.key });
       if (result.ran && result.entry) broadcast('backup:created', result.entry);
     } catch (error) {
       console.error('daily backup failed', error);

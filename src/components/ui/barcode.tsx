@@ -25,11 +25,11 @@ export function Barcode({ value, bcid = 'code128', height = 10, scale = 2, class
         bcid,
         text: String(value),
         scale,
-        height: bcid === 'qrcode' ? undefined : height,
         includetext: false,
         backgroundcolor: 'FFFFFF',
         paddingwidth: 2,
         paddingheight: 2,
+        ...(bcid === 'qrcode' ? {} : { height }),
       });
     } catch {
       const ctx = canvas.getContext('2d');
@@ -51,11 +51,11 @@ export function barcodeDataUrl(value: string | number, bcid: 'code128' | 'qrcode
       bcid,
       text: String(value),
       scale,
-      height: bcid === 'qrcode' ? undefined : height,
       includetext: false,
       backgroundcolor: 'FFFFFF',
       paddingwidth: 2,
       paddingheight: 2,
+      ...(bcid === 'qrcode' ? {} : { height }),
     });
     return canvas.toDataURL('image/png');
   } catch {

@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AppPaths } from '../ipc/registry';
+import { migrate, openDatabase } from '../db/connection';
 import { AT, createFixture, type Fixture } from './test-fixture';
 import {
   RESET_TABLES,
@@ -70,6 +71,38 @@ describe('backup snapshots', () => {
     expect(path.dirname(entry.path)).toBe(custom);
     expect(entry.fileName.startsWith('pre-reset-')).toBe(true);
     expect(entry.status).toBe('pre_reset');
+  });
+
+  it('exports an encrypted SQLCipher snapshot that opens with the database key', async () => {
+    const key = 'a'.repeat(64);
+    const encrypted = openDatabase({ file: path.join(root, 'encrypted.db'), key });
+    let entry;
+    try {
+      migrate(encrypted);
+      encrypted
+        .prepare(
+          `INSERT INTO students (code, name, name_normalized, grade_id, status, registered_at)
+           VALUES (7001, 'طالب مشفر', 'طالب مشفر', NULL, 'active', '2026-01-05')`,
+        )
+        .run();
+      entry = await createBackup(encrypted, paths, null, AT, { key });
+    } finally {
+      encrypted.close();
+    }
+
+    expect(entry.integrityOk).toBe(true);
+    const preview = previewBackup(entry.path, key);
+    expect(preview.valid).toBe(true);
+    expect(preview.counts.students).toBe(1);
+
+    const wrong = previewBackup(entry.path, 'b'.repeat(64));
+    expect(wrong.valid).toBe(false);
+    expect(wrong.error).toBe('WRONG_KEY');
+    expect(() => previewBackup(entry.path)).toThrow('INVALID_BACKUP');
+
+    const reopened = openDatabase({ file: entry.path, key, readonly: true });
+    expect((reopened.prepare('SELECT COUNT(*) AS n FROM students').get() as { n: number }).n).toBe(1);
+    reopened.close();
   });
 
   it('prunes beyond retention but never below seven and keeps safety copies', async () => {
