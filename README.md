@@ -1,21 +1,59 @@
-# Nasaq Center — Agent Build Kit (نسق سنتر)
+# Nasaq Center (نسق سنتر)
 
-Everything an autonomous coding agent needs to build the full product without human input.
+Offline Windows desktop application for running an educational center: students, groups and sessions, barcode attendance, subscriptions and collections, expenses, handouts, exams, archive, analytics, reports, encrypted backups, and device-bound licensing.
 
-| Path | Purpose |
+- **Stack:** Electron 45 + React 19 + TypeScript 5.9 (strict) + Tailwind 3.4 + Zustand + SQLCipher (`better-sqlite3-multiple-ciphers`).
+- **Offline by design:** no runtime network calls, no telemetry, no remote content.
+- **Arabic RTL UI** at a 1536×1024 reference, light and dark themes, Latin digits, Arabic ص/م times.
+- **Permissions and redaction in the main process**, never only in the UI.
+- **No hard deletes** of business records; cancellations require an admin and a reason.
+- **Money in integer piasters**, formatted only at the UI edge.
+
+## Build and run
+
+```bash
+npm ci
+npm run dev          # development
+npm run verify       # lint + typecheck + 53 unit + 160 integration tests
+npm run test:e2e     # Playwright Electron against a seeded profile
+npm run visual       # captures all 16 screens at 1536×1024
+npm run package      # NSIS installer in release/
+```
+
+Native module note: packaging uses `npmRebuild: false` because the shipped prebuilt SQLite binary matches Electron 45 (see `docs/ENVIRONMENT.md` and D-020). Rebuilding requires Visual Studio Build Tools and a path without spaces.
+
+## Release artifacts
+
+- `release/Nasaq-Center-1.0.0-Setup.exe` — unsigned NSIS installer (see `docs/review/DEVIATIONS.md` D-010).
+- `release/win-unpacked/Nasaq Center.exe` — portable unpacked build.
+- `release-keygen/Nasaq-Keygen-1.0.0-Setup.exe` — license key generator for the owner.
+
+## Documentation
+
+| Document | Audience |
 | --- | --- |
-| `AGENTS.md` / `CLAUDE.md` | Operating manual (read first) |
-| `docs/spec/SPEC.md` | Final specification v3 (Arabic) |
-| `docs/spec/IMAGE_INDEX.md`, `reference/images/` | Visual reference for every screen |
-| `docs/DECISIONS.md` | Amendments and pre-answered questions |
-| `docs/plan/TASKS.md` | 55 tasks / 281 points with acceptance criteria, stages and gates |
-| `docs/plan/MASTER_PLAN.md`, `PROGRESS.md`, `RISKS.md`, `SPIKES.md`, `BACKLOG.md` | Plan, progress, risks, experiments |
-| `docs/design/` | Design system, tokens.json, visual QA procedure |
-| `docs/review/` | Checklists, deviations, bugs, trace |
-| `docs/TESTING.md`, `docs/ENVIRONMENT.md` | Test strategy and environment contract |
-| `scripts/` | `progress.mjs`, `gate.mjs`, `visual-compare.mjs`, `verify.sh` |
-| `.claude/` | Subagents (reviewer, design-checker, debugger), slash commands, settings |
-| `NEXT.md` | Session handoff (agent rewrites it) |
-| `docs/LAUNCH_PROMPT.md` | The single prompt that starts the build |
+| `docs/user-guide/USER_GUIDE_AR.md` | Center staff (Arabic) |
+| `docs/user-guide/ADMIN_GUIDE_AR.md` | Admin / owner (Arabic) |
+| `docs/user-guide/INSTALL_GUIDE_AR.md` | Installation (Arabic) |
+| `docs/RELEASE_NOTES.md` | Release scope, fixes, known limitations |
+| `docs/ENVIRONMENT.md` | Toolchain and build commands |
+| `docs/TESTING.md` | Test strategy |
+| `docs/spec/SPEC.md`, `docs/DECISIONS.md` | Behaviour and amendments |
+| `docs/review/TRACE.md` | Spec rule → test/screenshot evidence |
+| `docs/review/BUGS.md`, `DEVIATIONS.md` | Defects and accepted differences |
+| `docs/plan/TASKS.md`, `PROGRESS.md` | Task board and generated progress |
 
-Start: open this folder in Claude Code (or any agent that reads AGENTS.md), paste the prompt from `docs/LAUNCH_PROMPT.md`.
+## Repository layout
+
+```
+electron/main      services, db (SQLCipher), ipc (zod-validated), license, seed
+electron/preload   typed bridge only
+shared/            domain rules + shared types
+src/               React screens, gallery components, layout, hooks
+tools/keygen       separate Electron app for Ed25519 license keys
+e2e/ perf/ scripts/ docs/ reference/ build/
+```
+
+## License and secrets
+
+The committed keygen private key is a **development** key (passphrase-protected, documented in `tools/keygen/README.md`). A commercial release must generate a new Ed25519 keypair, keep the private key offline, and rebuild the app with the new public key. See `docs/user-guide/ADMIN_GUIDE_AR.md` §6.

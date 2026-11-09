@@ -28,6 +28,7 @@ export function parseTasks(md) {
 }
 
 export function taskFraction(t) {
+  if (t.status === 'DROPPED') return 1;
   if (!t.stages) return 0;
   let tot = 0, got = 0;
   for (const k of Object.keys(W)) {
@@ -52,9 +53,10 @@ export function summarize(tasks) {
   const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
   const ready = tasks.filter(t => !isDone(t) && t.status !== 'BLOCKED' && t.deps.every(d => byId[d] && isDone(byId[d])));
   const blocked = tasks.filter(t => t.status === 'BLOCKED');
-  const bad = tasks.filter(t => t.stages && Object.values(t.stages).every(v => v === '1' || v === '-') && t.status !== 'DONE' && isDone(t));
+  const dropped = tasks.filter(t => t.status === 'DROPPED');
+  const bad = tasks.filter(t => t.stages && Object.values(t.stages).every(v => v === '1' || v === '-') && t.status !== 'DONE' && t.status !== 'DROPPED' && isDone(t));
   const missingStages = tasks.filter(t => !t.stages);
-  return { total, done, pct: total ? (100 * done / total) : 0, gates, ready, blocked, bad, missingStages };
+  return { total, done, pct: total ? (100 * done / total) : 0, gates, ready, blocked, dropped, bad, missingStages };
 }
 
 function render(s, tasks) {
@@ -71,6 +73,7 @@ function render(s, tasks) {
   }
   out.push('');
   out.push(`**Next ready tasks:** ${s.ready.slice(0, 5).map(t => `${t.id} (${t.pts}p, ${t.gate})`).join(', ') || 'none'}`);
+  if (s.dropped.length) out.push(`**Dropped (counted as done):** ${s.dropped.map(t => t.id).join(', ')}`);
   if (s.blocked.length) out.push(`**Blocked:** ${s.blocked.map(t => t.id).join(', ')}`);
   if (s.bad.length) out.push(`**Status mismatch (stages complete but status not DONE):** ${s.bad.map(t => t.id).join(', ')}`);
   if (s.missingStages.length) out.push(`**Malformed tasks (no Stages line):** ${s.missingStages.map(t => t.id).join(', ')}`);
