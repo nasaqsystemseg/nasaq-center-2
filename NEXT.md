@@ -1,33 +1,7 @@
 # NEXT — session handoff
 
-**State:** PROJECT COMPLETE — Nasaq Center 1.0.0 released.
-**Board:** 55/55 tasks (54 DONE, T-066 DROPPED per D-016), 281/281 points, gate G5 satisfied.
-**Tag:** `v1.0.0`.
-**Artifacts:** `release/Nasaq-Center-1.0.0-Setup.exe`, `release/win-unpacked/`, `release-keygen/Nasaq-Keygen-1.0.0-Setup.exe`.
-
-## Verification (all green)
-
-- `npm run verify` — 53 unit + 160 integration tests.
-- `npm run test:e2e` — 6 Playwright Electron tests (16 screens, redaction, exports, first run).
-- `npm run test:perf` — 6 budget tests (5,000 students / 100,000 attendances).
-- `npm run test:disaster` — 3 tests (crash rollback, WAL recovery, corrupt DB, revenue invariants).
-- `npm run soak` — 28 days, 1,920 attendances, 4 backups, 1 restart, integrity `ok`, zero invariant violations.
-- `npm run visual` — all 16 screens pass pixel comparison at 1536×1024; dark and 125%/150% reviewed.
-- `node scripts/smoke-packaged.mjs` — `PACKAGED_SMOKE_OK` (setup → recovery key → activation → dashboard → system → encrypted DB).
-- `node scripts/keygen-smoke.mjs` — 172-char `NSQ1-` key, 366 days, public key matches.
-- `node scripts/gate.mjs G5` — **satisfied**.
-
-## Remaining human release steps
-
-1. Code-sign `Nasaq-Center-1.0.0-Setup.exe` and the keygen installer when a certificate is available (D-010).
-2. For commercial licensing, regenerate the Ed25519 keypair, keep the private key offline, replace `electron/main/license/publicKey.ts`, rebuild both installers (D-011, admin guide §6).
-3. Physical printer/barcode-scanner validation on the target hardware (D-012).
-4. Install on a clean Windows profile and confirm SmartScreen wording for the unsigned build.
-
-## Docs
-
-`docs/RELEASE_NOTES.md` · `docs/user-guide/*` (Arabic) · `docs/review/TRACE.md` · `docs/review/DEVIATIONS.md` · `docs/review/BUGS.md` · `docs/ENVIRONMENT.md`.
-
-## Resume commands
-
-`node scripts/progress.mjs` · `node scripts/gate.mjs G5` · `npm run verify` · `npm run test:e2e`.
+**State:** v1.0.0 was released but an independent review found that key capabilities cannot be operated from the UI (groups, grades/prices, exemptions, archive editing, several admin lists) plus settings with no effect. Phase 7 (repair) is open; Gate G5 is red again.
+**Read first:** docs/review/REPAIR_REPORT.md, docs/review/FVM.md, docs/review/SETTINGS_MATRIX.md, AGENTS.md section 15.
+**Current task:** T-100 (fresh-install journey + reachability contract, written red-first). Mandatory order: T-100, T-101, T-102, T-103, T-104, T-105, T-106, T-107, T-108, T-109, T-110, T-111, T-066, T-113, T-114, T-115, T-116, T-117, T-118, T-119, T-120.
+**Rules:** a capability is implemented only if operable from the UI on an empty profile; no UI-only settings; fresh evidence only (docs/review/EVIDENCE/); never create or store a production license private key.
+**Resume commands:** node scripts/progress.mjs · node scripts/gate.mjs G5 · npm run verify

@@ -15,6 +15,7 @@
     "test": "vitest run --config vitest.unit.config.ts",
     "test:int": "vitest run --config vitest.int.config.ts",
     "test:e2e": "electron-vite build && playwright test",
+    "test:e2e:fresh": "electron-vite build && playwright test -c playwright.fresh.config.ts",
     "test:perf": "vitest run --config vitest.perf.config.ts",
     "test:disaster": "vitest run --config vitest.disaster.config.ts",
     "soak": "node scripts/run-soak.mjs",

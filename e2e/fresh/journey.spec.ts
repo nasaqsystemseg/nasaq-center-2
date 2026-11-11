@@ -1,0 +1,101 @@
+import { expect, test } from '@playwright/test';
+import { completeFirstRun, goTo, launchFresh } from './profile';
+
+/**
+ * T-100 — the empty-profile journey.
+ *
+ * This is the safety net for Phase 7: everything a real center does on its
+ * first day must be reachable through the UI. It starts from a brand-new
+ * profile (no demo data) and is expected to fail until the missing screens of
+ * T-101..T-105 exist. It must never import the seeded demo helpers.
+ */
+test('a new center can operate a full day from an empty profile', async () => {
+  const { app, page } = await launchFresh();
+
+  try {
+    await completeFirstRun(page);
+
+    // 1. Grades and prices (Settings → Collection).
+    await goTo(page, 'settings');
+    await page.getByTestId('settings-tab-collection').click();
+    await page.getByTestId('grade-add').click();
+    await page.getByTestId('grade-name').fill('الأول الثانوي');
+    await page.getByTestId('grade-short').fill('أ ث');
+    await page.getByTestId('grade-subscription-price').fill('250');
+    await page.getByTestId('grade-session-price').fill('40');
+    await page.getByTestId('grade-save').click();
+    await expect(page.getByTestId('grade-row').filter({ hasText: 'الأول الثانوي' })).toBeVisible();
+
+    // 2. Create a group that meets every day so today has a session.
+    await goTo(page, 'groups');
+    await page.getByTestId('group-new').click();
+    await page.getByTestId('group-name').fill('مجموعة الاختبار');
+    await page.getByTestId('group-grade').selectOption({ label: 'الأول الثانوي' });
+    for (const day of ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']) {
+      await page.getByTestId(`group-day-${day}`).click();
+    }
+    await page.getByTestId('group-start').fill('14:00');
+    await page.getByTestId('group-end').fill('16:00');
+    await page.getByTestId('group-capacity').fill('20');
+    await page.getByTestId('group-save').click();
+    await expect(page.getByTestId('group-row').filter({ hasText: 'مجموعة الاختبار' })).toBeVisible();
+
+    // 3. Create the secretary account.
+    await goTo(page, 'settings');
+    await page.getByTestId('settings-tab-accounts').click();
+    await page.getByRole('button', { name: 'إضافة مستخدم' }).click();
+    await page.getByLabel('اسم المستخدم *').fill('secretary1');
+    await page.getByLabel('الاسم المعروض *').fill('سكرتير الاختبار');
+    await page.getByLabel('رمز الدخول (4-6 أرقام) *').fill('4321');
+    await page.getByRole('button', { name: 'إنشاء المستخدم' }).click();
+    await expect(page.getByRole('cell', { name: /سكرتير الاختبار/ })).toBeVisible();
+
+    // 4. Register a student in the group.
+    await goTo(page, 'students');
+    await page.getByRole('button', { name: 'طالب جديد' }).click();
+    await page.getByLabel('اسم الطالب').fill('طالب الاختبار');
+    await page.getByLabel('الصف الدراسي').selectOption({ label: 'الأول الثانوي' });
+    await page.getByLabel('المجموعة').selectOption({ label: /مجموعة الاختبار/ });
+    await page.getByRole('button', { name: 'إضافة طالب' }).click();
+    await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
+    await expect(page.getByText('1001').first()).toBeVisible();
+
+    // 5. Start today's session from the Groups screen.
+    await goTo(page, 'groups');
+    await page.getByTestId('session-card').filter({ hasText: 'مجموعة الاختبار' }).first().click();
+    await page.getByRole('button', { name: 'بدء الحصة' }).click();
+    await expect(page.getByText('جارية').first()).toBeVisible();
+
+    // 6. Register attendance.
+    await goTo(page, 'attendance');
+    const attendanceCode = page.locator('input[inputmode="numeric"]').first();
+    await attendanceCode.fill('1001');
+    await attendanceCode.press('Enter');
+    await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
+    await page.getByRole('button', { name: 'تسجيل حضور' }).click();
+    await expect(page.getByText('آخر تسجيل')).toBeVisible();
+
+    // 7. Collect the subscription.
+    await goTo(page, 'collection');
+    await page.getByLabel('الصف').selectOption({ label: 'الأول الثانوي' });
+    const paymentCode = page.locator('input[inputmode="numeric"]').first();
+    await paymentCode.fill('1001');
+    await paymentCode.press('Enter');
+    await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
+    await page.getByRole('button', { name: 'تسجيل دفع' }).click();
+    await expect(page.getByText(/آخر إيصال/)).toBeVisible();
+
+    // 8. End the session.
+    await goTo(page, 'groups');
+    await page.getByTestId('session-card').filter({ hasText: 'مجموعة الاختبار' }).first().click();
+    await page.getByRole('button', { name: 'إنهاء الحصة' }).click();
+    await page.getByRole('button', { name: 'إنهاء الحصة', exact: true }).last().click();
+    await expect(page.getByText('منتهية').first()).toBeVisible();
+
+    // 9. The finished session is visible in the archive.
+    await goTo(page, 'archive');
+    await expect(page.getByText('مجموعة الاختبار').first()).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});

@@ -123,3 +123,12 @@ After each task run `node scripts/progress.mjs`. It prints done points, % comple
 3. Close or formally accept every deviation with reasons.
 4. Build the installer, install on a clean profile if possible, run the soak simulation (T-076).
 5. Write the final `docs/RELEASE_NOTES.md` and set `NEXT.md` to "PROJECT COMPLETE".
+
+## 15. Reachability rule (added after review of v1.0.0)
+
+A capability counts as implemented only if a user can perform it **from the UI, starting from an empty profile**. Service code, IPC channels and tests are not enough.
+- Every IPC channel must have a UI caller or be listed in `INTERNAL_CHANNELS` with a reason (`reachability.contract.test.ts`).
+- Every setting must change behavior or be locked with a reason (`settings.contract.test.ts`).
+- Functional e2e runs on an empty profile (`e2e/fresh/`); `seed:demo` is for visuals and demos only.
+- "Done" for a task also requires its row(s) in `docs/review/FVM.md` to be PASS with evidence you produced yourself.
+- Never claim a result you did not run on the final commit; store raw transcripts in `docs/review/EVIDENCE/`.

@@ -373,13 +373,6 @@ Gates: G0 foundation+design system · G1 core session flow · G2 daily operation
 - Separate Electron app/package in `tools/keygen`; passphrase-protected Ed25519 private key file created on first run with backup prompt; Device ID format validation; durations 30/90/180/365 or manual date; Base32 key + `.nsqlic` output; generated-keys table with search/filter/status colors per spec thresholds, renew, copy, export log, record delete.
 - Test: key produced by the tool is accepted by T-021 for the right device and rejected for another.
 
-### T-066 — Excel import of students
-- Pts: 3 | Gate: G4 | Deps: T-025 | Spec: 8.3, DECISIONS D-003 | Image: s03
-- Status: DROPPED
-- Stages: L=0 D=0 T=0 R=0
-- Upload xlsx/csv, column mapping, preview with row errors, duplicate name+phone detection, atomic import; template download.
-- Droppable per MASTER_PLAN §6 (item 1) if the schedule is RED.
-
 ## PHASE 6 — Hardening and release (Gates G4/G5)
 
 ### T-070 — Demo data and full visual pass
@@ -433,3 +426,150 @@ Gates: G0 foundation+design system · G1 core session flow · G2 daily operation
 - Stages: L=1 D=- T=1 R=1
 - `docs/review/TRACE.md` maps every numbered rule in SPEC §5, §6, §8 to a test or screenshot; all gaps closed or accepted as deviations.
 - DEVIATIONS has no OPEN rows; BUGS has no open P0–P2; `node scripts/gate.mjs G5` exits 0; tag `v1.0.0`.
+
+## PHASE 7 — Repair (reopens Gate G5)
+
+Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). Defects F-01..F-20 are listed in `docs/review/REPAIR_REPORT.md` with evidence. Root cause of the worst ones: capabilities exist in the main process but have no way to be operated from the UI, and every e2e/visual run used the seeded demo profile, which hid it. Rule for this phase (also appended to AGENTS.md): **a capability counts as implemented only if a user can perform it from the UI starting from an empty profile.** Order below is mandatory. Stages are 1 only when verified by tests you ran yourself.
+
+### T-100 — Safety net: fresh-install journey and reachability contract
+- Pts: 5 | Gate: G5 | Deps: T-077 | Spec: 8.x, docs/TESTING.md | Image: all
+- Status: DONE
+- Stages: L=1 D=- T=1 R=1
+- Delivered 2026-11-11: `e2e/fresh/{profile.ts,journey.spec.ts}` + `playwright.fresh.config.ts` + `npm run test:e2e:fresh`, `electron/main/ipc/reachability.contract.test.ts`, `shared/fresh-isolation.test.ts`. Red state captured before any fix: journey failed at the missing Settings → Collection grades UI; contract listed 22 unreachable channels. These turn green in T-101..T-105 by design.
+- Defect F-20. Add an e2e project `e2e/fresh/` that launches the packaged-like build against an EMPTY profile (no seed:demo) and runs the full setup journey: first-run admin → set grades/prices → create a group → create secretary → add students to the group → start the day's session → attendance → payment → end session → archive. It must be written first and is expected to FAIL on the current code (red-first), then go green as T-101..T-105 land.
+- Add `reachability.contract.test.ts`: every registered IPC channel is either called by UI code, or listed in `INTERNAL_CHANNELS` with a reason (tests/dev, internal). Currently 29 production channels fail this test (groups.*, grades.create/update, exemptions.*, attendance.add/update/cancel, expenses.createCategory/setCategoryActive, handouts.setCategoryActive, students.setStatus, backup.delete...). The list is the work queue; the test goes green only when each is wired or justified.
+- `seed:demo` may be used only for visual runs and demos; add a lint/CI guard so functional e2e under `e2e/fresh/` cannot import seed code.
+
+### T-101 — Groups management (create, edit, archive, regenerate sessions)
+- Pts: 8 | Gate: G5 | Deps: T-100 | Spec: 8.4, 5.6, 8.13 | Image: s04
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defects F-01, F-02. Build the missing UI (admin only, permission `settings.manage`): on the Groups screen header add «مجموعة جديدة» and «إدارة المجموعات»; the manager is a side panel/dialog listing groups (name, grade chip, days, time in ص/م, capacity, students count) with edit and archive actions. Form fields: name, grade, 7 weekday chips (Saturday–Friday labels in Arabic), start/end time (12h ص/م pickers), capacity; Arabic error messages for GROUP_TIME_CONFLICT (name the conflicting group), invalid time range, capacity below current students.
+- Wire the Session panel «الإعدادات» tab: admin can edit the group template from it (opens the same form), others see read-only data. Wire `groups.get` where needed. Settings → Groups tab links to the manager and adds «إضافة يوم خاص» (extra session) and «إلغاء يوم» (cancel all sessions of a date with reason) as the spec lists.
+- Backend fixes in `groups.ts`: (a) on update of days/start/end, reconcile FUTURE `upcoming` sessions of that group that have no attendance: cancel or remove those that no longer match and generate the new ones, inside the same transaction with a log row; sessions with attendance or already started are never touched; never create a second session for the same group and date because the unique key includes start_time. (b) archiving a group hides its upcoming sessions from every list (and cancels empty upcoming ones), keeps history, and keeps students assigned until transferred; prevent assigning new students to an archived group. (c) `ensureSessionsForDate` must not generate sessions for dates before the group's creation date or before today (past dates only show what really happened). (d) a daily/startup generator keeps 28 days ahead filled (not only on create/update).
+- Student assignment: StudentForm and a bulk «نقل طلاب إلى مجموعة» action in the Students screen (select rows → choose group) with capacity warning (admin override) and history preserved.
+- Tests: integration for each backend rule above (time change, day removal, archive, past dates, off-days, conflict detection with overlap and edge touching times); component tests for the form; e2e in `e2e/fresh/` creating, editing and archiving groups and seeing the Groups screen update; visual check against s04 for the new controls.
+
+### T-102 — Grades and prices management
+- Pts: 5 | Gate: G5 | Deps: T-100 | Spec: 5.4, 7, 8.13 | Image: s13
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-03. Admin UI (Settings → التحصيل والإعفاء, section «الصفوف والأسعار»; amounts only for money_view): list, add, rename, short name, subscription price, per-session price, sort order, activate/deactivate. Prices apply to future payments only (existing payments keep their snapshot) with a clear notice.
+- Rules: cannot deactivate a grade that still has active students or groups (message lists counts); price validation (integer EGP/piasters, >0 for the active billing mode); every change logged with before/after; changing the billing system explains the effect.
+- Tests: service and component tests; e2e on the empty profile: add a grade, set prices, create student, pay and see the new amount.
+
+### T-103 — Attendance edit mode and archive actions
+- Pts: 8 | Gate: G5 | Deps: T-101 | Spec: 5.5, 5.6, 8.5, 8.6 | Image: s05, s06
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-04. Today the Archive buttons «تعديل الحضور» and «إضافة تسجيل» only show a toast telling the user to use the Attendance screen, while the Attendance screen disables finished sessions: there is no way to edit a finished session, add a missing registration, change a status, or cancel a registration (`attendance.update/add/cancel` have no caller).
+- Implement per spec: finished sessions open in Edit Mode (banner «وضع التعديل — جميع التعديلات مسجلة») from both the Archive session table and the Attendance screen. Actions: add registration (present or makeup, with student search by code/name), change status present↔absent (↔late when enabled), **cancel registration** (admin only, mandatory reason; row shown struck-through with who/when/why) replacing any «حذف» wording, per-row ⋮ menu, bulk none. Permission `attendance.editAfterEnd` for secretaries (default on, revocable) and cancel for admin only; every edit logged with before/after and shown in «سجل التعديلات» and the orange day dot.
+- Counters and summaries recompute after each edit; absences auto-generated at end are editable; cancelled registrations return the student to «لم يسجل».
+- Tests: services for each edit, permission denial for secretary cancel, reason required, counters; e2e on a finished session from the empty-profile journey; visual check s06.
+
+### T-104 — Exemptions (admin)
+- Pts: 5 | Gate: G5 | Deps: T-102 | Spec: 5.3, 8.3, 8.13 | Image: s03, s07
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-05. Build the UI for `exemptions.create/list/cancel`: in the student panel (Payments tab, admin only) «إعفاء» with type full/percent, from month, optional to month, mandatory reason; list of exemptions with end/cancel action (reason). Respect settings `collection.exemptionEnabled` and `exemptionType` (T-107).
+- Secretary: never sees exemptions anywhere; an exempt student shows as «مدفوع». Admin sees «معفي» chip in the students table, collection card (purple) and filters; percent exemptions reduce the amount shown in the pay dialog.
+- Tests: payment-status function with exemptions (already unit-tested) plus service/IPC redaction test, component test, e2e as admin and as secretary.
+
+### T-105 — Remaining admin lists and actions
+- Pts: 3 | Gate: G5 | Deps: T-100 | Spec: 8.8, 8.9, 8.3, 8.13 | Image: s08, s09, s03
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-06. Wire: expense categories management (add, rename, activate/deactivate, sort) in the Expenses screen for admin; handout categories activation toggle with cascade to their handouts (`handouts.setCategoryActive`); student pause/resume (`students.setStatus`) in the student panel and the ⋮ menu with reason; backup delete (admin, confirmation, never the last valid backup).
+- Each has permission checks, logs and a test. After this task `reachability.contract.test.ts` must list only justified internal channels.
+
+### T-106 — Handout reservation modes
+- Pts: 5 | Gate: G5 | Deps: T-105 | Spec: 5.4, 8.9 | Image: s09
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-07 (previous G-01). Implement `collection.reservationMode` none | deposit | full in the handouts service and dialogs: none = reserve with no money; deposit = deposit amount required (setting: percentage or fixed; 0 < deposit < price) recorded as a handout payment and counted as revenue only when collected, remaining balance payable later; full = reservation only with full-price payment. Delivery rule respects partial payments. Cancelling a reserved handout with a deposit cancels its payment with a mandatory reason. Secretary never sees amounts.
+- Tests for 3 modes × reserve/pay/deliver/cancel, revenue reconciliation, redaction.
+
+### T-107 — Settings enforcement A: behavior switches
+- Pts: 8 | Gate: G5 | Deps: T-104, T-106 | Spec: 5.2, 5.6, 8.5, 8.13 | Image: s13, s05
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-08. Implement every behavior setting listed in `docs/review/SETTINGS_MATRIX.md` section A with the exact behavior described, enforced in main where it is a rule (not only hidden in the UI), and one ON/OFF test per setting. Sounds: a single `playTone(kind)` gated by system.sounds and attendance.soundsEnabled; remove direct beep calls.
+
+### T-108 — Settings enforcement B and locked settings
+- Pts: 8 | Gate: G5 | Deps: T-107 | Spec: 5.9, 8.13, 8.15, 8.12 | Image: s13, s15, s12
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-08, F-13. Implement section B of the matrix (timezone, date/time formats, code digits display, green score threshold, school year in headers, real logo upload used on printed cards and report headers) and lock/remove section C items. Add `settings.contract.test.ts`: every registry key is read by non-settings code or listed in `LOCKED_SETTINGS` with a reason. Fake-clock tests for timezone and month rollover.
+
+### T-109 — Integrity protection
+- Pts: 5 | Gate: G5 | Deps: T-077 | Spec: 4.2, 4.3 | Image: —
+- Status: TODO
+- Stages: L=0 D=- T=0 R=0
+- Defect F-09. Enable embedded ASAR integrity validation (fuse + builder digest), keep only-load-app-from-asar; add a build-time SHA-256 manifest of critical files (main bundle, preload, license verifier, public key) verified at startup with a clear Arabic failure screen; tamper tests against `release/win-unpacked` (modified app.asar, public key, preload). Record in CHECKLISTS §4.
+
+### T-110 — License key rotation and secret hygiene
+- Pts: 3 | Gate: G5 | Deps: T-109 | Spec: 9.3 | Image: keygen
+- Status: TODO
+- Stages: L=0 D=- T=0 R=0
+- Defect F-10 (release blocker). Provide `scripts/rotate-license-key.mjs` and `docs/RELEASE_KEY_ROTATION.md`: generate the production Ed25519 pair offline OUTSIDE the repo, write only the new public key into `electron/main/license/publicKey.ts`, rebuild both installers, fail release builds that embed the development public key fingerprint. Remove the development private key file and every occurrence of its passphrase from the tree (docs, scripts, tests generate a throw-away key at test time), add `scripts/scan-secrets.mjs` to `verify`, document that already-distributed builds require rotation. The agent never creates or stores the production private key.
+
+### T-111 — Analytics background refresh
+- Pts: 3 | Gate: G5 | Deps: T-103 | Spec: 5.8, 9.1 | Image: s11
+- Status: TODO
+- Stages: L=0 D=- T=0 R=0
+- Defect F-11. Debounced incremental refresh of analytics tables a few seconds after attendance/payment/exam/session-end/edit changes (including T-103 edits), full recompute still available; consistency test against the live domain functions after random write sequences; budgets incremental < 300 ms, full < 20 s.
+
+### T-066 — Excel import of students (REOPENED)
+- Pts: 3 | Gate: G5 | Deps: T-025 | Spec: 8.3, DECISIONS D-003 | Image: s03
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-12. xlsx/csv upload, column mapping, preview with per-row errors, duplicate name+phone detection, group/grade matching by name, atomic import with one log row, template download, row limit 5,000, phone redaction respected. Enable the menu item; close deviation D-006.
+
+### T-113 — Student photo (file and camera)
+- Pts: 3 | Gate: G5 | Deps: T-101 | Spec: 8.3 | Image: s03, s05
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-14. Upload from file and camera capture in the student form; validate type/size (≤2 MB), downscale to 512 px, store in the profile folder (not the DB), show in cards/panels/attendance card with initials fallback, include in backups or document exclusion; path-safety tests; clear Arabic camera-permission messages.
+
+### T-114 — Settings import/export and change-log card
+- Pts: 3 | Gate: G5 | Deps: T-108 | Spec: 8.13 | Image: s13
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-15. «تصدير الإعدادات»/«استيراد الإعدادات» (JSON, schema-validated, preview diff, admin password, secrets excluded, logged) and the «تطبيق التغييرات» card with last change and «عرض سجل التغييرات».
+
+### T-115 — Attendance and archive UI details
+- Pts: 3 | Gate: G5 | Deps: T-103 | Spec: 5.6, 8.5, 8.6 | Image: s05, s06
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defects F-16..F-18. (a) Makeup registration offers an optional «ربط بحصة غياب» chooser (service already supports makesUpSessionId). (b) Attendance student panel shows the «حالة الطالب في هذه الحصة» chip. (c) Archive day dots: green with sessions, faded grey none, orange edits after end, document icon notes — verify each and fix.
+
+### T-116 — Feature verification matrix on an empty profile
+- Pts: 8 | Gate: G5 | Deps: T-101, T-102, T-103, T-104, T-105, T-106, T-107, T-108, T-111, T-066, T-113, T-114, T-115 | Spec: all | Image: all
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Execute every row of `docs/review/FVM.md` against the built app starting from an EMPTY profile (automate with Playwright wherever possible, drive by hand through the UI otherwise) and fill the Result column with PASS/FAIL, evidence path and date. Every FAIL becomes a BUGS.md row, is fixed with a regression test, and the row is re-run. The task ends only when the matrix is 100% PASS or each remaining row is an accepted deviation with the owner-hardware reason.
+- This task exists because earlier verification used seeded data and service-level tests only.
+
+### T-117 — Independent review, coverage, per-axis visual scores
+- Pts: 5 | Gate: G5 | Deps: T-116 | Spec: docs/review/CHECKLISTS.md | Image: all
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Defect F-19. Fresh independent reviewer/design-checker pass over the full code and all screens (new Groups manager, grades, exemptions, edit mode included): findings in `docs/review/REVIEW_2.md`, per-axis visual table in VISUAL_LOG.md, coverage reports with the matching coverage provider (≥85% on domain and services), `test:coverage` in CI. Fix all HIGH/MEDIUM findings; close D-014 with this evidence.
+
+### T-118 — Visual guard tightening
+- Pts: 3 | Gate: G5 | Deps: T-117 | Spec: docs/design/VISUAL_QA.md | Image: all
+- Status: TODO
+- Stages: L=0 D=0 T=0 R=0
+- Lower the pixel-mismatch guard from 12% to 8% (per-screen documented exceptions only; investigate barcode at 11.03%); automated overflow/clipping detection at 125% and 150% scaling; approved screenshots baseline.
+
+### T-119 — Hygiene and documentation corrections
+- Pts: 2 | Gate: G5 | Deps: T-077 | Spec: DECISIONS | Image: —
+- Status: TODO
+- Stages: L=0 D=- T=0 R=0
+- Move `@zxing/library` to devDependencies; document the real license key length (172 characters) and payload layout in SPEC §9.3/DECISIONS; separate id prefixes (`DV-xxx` for deviations vs `D-xxx` for decisions) with all cross-references updated; refresh DEPENDENCIES.md.
+
+### T-120 — Fresh re-verification and handoff v2
+- Pts: 3 | Gate: G5 | Deps: T-116, T-117, T-118, T-119, T-109, T-110 | Spec: all | Image: all
+- Status: TODO
+- Stages: L=0 D=- T=0 R=0
+- Re-run everything on the final commit and keep raw transcripts in `docs/review/EVIDENCE/` (verify, coverage, e2e incl. fresh journey, FVM, perf, disaster, soak, visual, packaged smoke, keygen smoke). Rebuild both installers (release build must pass the dev-key check), refresh hashes, regenerate TRACE rows for Phase 7, close D-006, D-007, D-014, D-017 with evidence, run `node scripts/gate.mjs G5`, tag `v1.1.0`, produce handoff v2 stating exactly what was re-run and when.
