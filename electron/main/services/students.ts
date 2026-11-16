@@ -476,6 +476,62 @@ export function setStudentStatus(db: DB, actor: SessionUser, id: number, status:
   })();
 }
 
+/**
+ * Moves many students to a group in one transaction, keeping the previous
+ * assignment as history (`to_date`). Refuses archived groups and a capacity
+ * overflow unless the admin overrides it.
+ */
+export function moveStudentsToGroup(
+  db: DB,
+  actor: SessionUser,
+  studentIds: number[],
+  groupId: number,
+  now: Date,
+  overrideCapacity = false,
+): { moved: number; capacityWarning: boolean } {
+  const ids = [...new Set(studentIds)];
+  if (ids.length === 0) throw new Error('INVALID_INPUT');
+  const group = db.prepare('SELECT grade_id, capacity, status FROM groups WHERE id=?').get(groupId) as
+    | { grade_id: number; capacity: number; status: string }
+    | undefined;
+  if (!group || group.status !== 'active') throw new Error('NOT_FOUND:group');
+  const rows = db
+    .prepare(`SELECT id, grade_id, status FROM students WHERE id IN (${ids.map(() => '?').join(',')})`)
+    .all(...ids) as { id: number; grade_id: number; status: string }[];
+  if (rows.length !== ids.length) throw new Error('NOT_FOUND:student');
+  if (rows.some((row) => row.status === 'archived')) throw new Error('NOT_FOUND:student');
+  if (rows.some((row) => row.grade_id !== group.grade_id)) throw new Error('WRONG_GRADE');
+
+  const currentMembers = new Set(groupMemberIds(db, groupId));
+  const incoming = ids.filter((id) => !currentMembers.has(id)).length;
+  let capacityWarning = false;
+  if (currentMembers.size + incoming > group.capacity) {
+    if (!overrideCapacity) throw new Error('CAPACITY_FULL');
+    capacityWarning = true;
+  }
+
+  const today = todayDateOnly(now);
+  const at = now.toISOString();
+  db.transaction(() => {
+    const close = db.prepare('UPDATE student_group_assignments SET to_date=? WHERE student_id=? AND to_date IS NULL');
+    const insert = db.prepare('INSERT INTO student_group_assignments (student_id, group_id, from_date) VALUES (?,?,?)');
+    for (const id of ids) {
+      if (currentMembers.has(id)) continue;
+      close.run(today, id);
+      insert.run(id, groupId, today);
+    }
+    writeLog(db, {
+      action: 'students.moveGroup',
+      entity: 'groups',
+      entityId: groupId,
+      details: { students: ids, moved: incoming, overrideCapacity },
+      userId: actor.id,
+      at,
+    });
+  })();
+  return { moved: incoming, capacityWarning };
+}
+
 /** Group members used for rosters and group filters. */
 export function groupMemberIds(db: DB, groupId: number): number[] {
   return (

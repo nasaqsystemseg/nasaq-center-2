@@ -132,3 +132,4 @@ A capability counts as implemented only if a user can perform it **from the UI, 
 - Functional e2e runs on an empty profile (`e2e/fresh/`); `seed:demo` is for visuals and demos only.
 - "Done" for a task also requires its row(s) in `docs/review/FVM.md` to be PASS with evidence you produced yourself.
 - Never claim a result you did not run on the final commit; store raw transcripts in `docs/review/EVIDENCE/`.
+- While Phase 7 is open, the task order is the "Mandatory order" in `NEXT.md`; it overrides step 4 of section 4 (lowest id) and the `/next` command follows it.

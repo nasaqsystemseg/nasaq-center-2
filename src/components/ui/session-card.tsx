@@ -33,57 +33,64 @@ export function SessionCard({ session, selected, onClick }: { session: SessionCa
   return (
     <button
       type="button"
+      data-testid="session-card"
       onClick={onClick}
-      className={`relative flex min-h-[132px] w-full flex-col justify-between rounded-card border p-4 text-right transition-all hover:shadow-panel ${STATUS_STYLES[session.status]} ${
-        selected ? 'ring-2 ring-success ring-offset-1' : ''
+      className={`relative flex min-h-[148px] w-full flex-col justify-between rounded-card border p-4 text-right transition-all hover:shadow-panel ${STATUS_STYLES[session.status]} ${
+        selected ? 'ring-1 ring-primary-600' : ''
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="truncate text-[15px] font-bold text-ink-strong">{session.groupName}</div>
-          <div className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
-            <Users size={13} />
-            {session.gradeName}
-            <Chip size="sm" color={session.status === 'running' ? 'success' : 'primary'}>
-              {session.gradeShort}
-            </Chip>
-          </div>
+        <div className="flex items-center gap-1 whitespace-nowrap text-[13px] font-semibold text-ink-muted">
+          <Clock3 size={13} />
+          {formatTime12(session.startTime)} - {formatTime12(session.endTime)}
         </div>
-        <div className="text-left">
-          <div className="flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-ink-muted">
-            <Clock3 size={12} />
-            {formatTime12(session.startTime)} - {formatTime12(session.endTime)}
-          </div>
+        <div className="flex flex-col items-end gap-1">
           {session.status === 'running' && (
-            <div className="mt-1 flex items-center justify-end gap-1 text-[10px] font-bold text-success">
+            <div className="flex items-center gap-1 text-[10px] font-bold text-success">
               <span className="h-1.5 w-1.5 rounded-full bg-success" />
               شغالة دلوقت
             </div>
           )}
           {session.status === 'cancelled' && (
-            <div className="mt-1">
-              <Chip size="sm" color="danger">
-                ملغية
-              </Chip>
-            </div>
+            <Chip size="sm" color="danger">
+              ملغية
+            </Chip>
           )}
           {session.kind !== 'regular' && (
-            <div className="mt-1">
-              <Chip size="sm" color="purple">
-                {session.kind === 'extra_open' ? 'عشوائية' : 'إضافية'}
-              </Chip>
-            </div>
+            <Chip size="sm" color="purple">
+              {session.kind === 'extra_open' ? 'عشوائية' : 'إضافية'}
+            </Chip>
           )}
         </div>
       </div>
-      <div className="mt-2 flex items-end justify-between">
-        <div className="flex items-center gap-2 text-xs text-ink-muted">
-          <span>
-            حضور <b className="num text-ink-strong">{session.present + session.makeup}</b> / <span className="num">{session.total}</span>
-          </span>
-          {session.makeup > 0 && <Chip size="sm" color="purple">{session.makeup} تعويض</Chip>}
+      <div className="text-center">
+        <div className="truncate text-[15px] font-bold text-ink-strong">{session.groupName}</div>
+        <div className="mt-0.5 text-[13px] text-ink-muted">
+          {session.gradeName} · {session.gradeShort}
         </div>
-        <ProgressRing percent={percent} size={38} stroke={3.5} color={ringColor} />
+      </div>
+      <div className="mt-2 flex items-end justify-between">
+        <div className="flex flex-col gap-1 text-xs text-ink-muted">
+          <span className="flex items-center gap-1">
+            <Users size={13} />
+            <b className="num text-[13px] text-ink-body">{session.total}</b> طالب
+          </span>
+          {session.makeup > 0 && (
+            <Chip size="sm" color="purple">
+              {session.makeup} تعويض
+            </Chip>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="leading-tight">
+            <div className="text-[16px] font-bold text-ink-strong">
+              <span className="num">{session.present + session.makeup}</span> /{' '}
+              <span className="num text-ink-muted">{session.total}</span>
+            </div>
+            <div className="text-[10px] text-ink-muted">حضور / إجمالي</div>
+          </div>
+          <ProgressRing percent={percent} size={50} stroke={6} color={ringColor} />
+        </div>
       </div>
     </button>
   );

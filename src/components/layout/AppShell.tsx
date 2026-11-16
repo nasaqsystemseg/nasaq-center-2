@@ -110,7 +110,7 @@ export function AppShell() {
         className="h-full overflow-y-auto transition-[margin] duration-200"
         style={{ marginInlineStart: 'max(var(--sidebar-w, 200px), var(--panel-w, 0px))' }}
       >
-        <div className="mx-auto w-full max-w-[1420px] px-5 py-4">
+        <div className="mx-auto w-full max-w-[1420px] px-6 py-5">
           {license && (license.status === 'grace' || license.readOnly) && (
             <div className="mb-3 flex items-center justify-between rounded-[10px] border border-warning-border bg-warning-bg px-4 py-2.5 text-xs font-semibold text-warning">
               <span>

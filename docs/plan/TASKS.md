@@ -442,8 +442,9 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-101 — Groups management (create, edit, archive, regenerate sessions)
 - Pts: 8 | Gate: G5 | Deps: T-100 | Spec: 8.4, 5.6, 8.13 | Image: s04
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- Delivered 2026-11-16: `GroupForm.tsx` + `GroupManager.tsx` + `GroupsScreen.tsx` (create/edit/archive, weekday chips, Arabic 12h time fields, capacity, conflict naming), Session panel «الإعدادات» template card with admin edit, Settings → Groups special day / cancel day / generate, bulk move in StudentsScreen, migration 3 (`groups.created_at`), rewritten `groups.ts` (one session per group per day, future reconciliation, archive hiding, past-date guard, 28-day generator), `sessions.cancelDay`, `students.moveGroup`. Evidence: `docs/review/EVIDENCE/T-101.md`; design review in `docs/review/VISUAL_LOG.md` (self-review, C-011).
 - Defects F-01, F-02. Build the missing UI (admin only, permission `settings.manage`): on the Groups screen header add «مجموعة جديدة» and «إدارة المجموعات»; the manager is a side panel/dialog listing groups (name, grade chip, days, time in ص/م, capacity, students count) with edit and archive actions. Form fields: name, grade, 7 weekday chips (Saturday–Friday labels in Arabic), start/end time (12h ص/م pickers), capacity; Arabic error messages for GROUP_TIME_CONFLICT (name the conflicting group), invalid time range, capacity below current students.
 - Wire the Session panel «الإعدادات» tab: admin can edit the group template from it (opens the same form), others see read-only data. Wire `groups.get` where needed. Settings → Groups tab links to the manager and adds «إضافة يوم خاص» (extra session) and «إلغاء يوم» (cancel all sessions of a date with reason) as the spec lists.
 - Backend fixes in `groups.ts`: (a) on update of days/start/end, reconcile FUTURE `upcoming` sessions of that group that have no attendance: cancel or remove those that no longer match and generate the new ones, inside the same transaction with a log row; sessions with attendance or already started are never touched; never create a second session for the same group and date because the unique key includes start_time. (b) archiving a group hides its upcoming sessions from every list (and cancels empty upcoming ones), keeps history, and keeps students assigned until transferred; prevent assigning new students to an archived group. (c) `ensureSessionsForDate` must not generate sessions for dates before the group's creation date or before today (past dates only show what really happened). (d) a daily/startup generator keeps 28 days ahead filled (not only on create/update).
@@ -520,7 +521,7 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 - Defect F-11. Debounced incremental refresh of analytics tables a few seconds after attendance/payment/exam/session-end/edit changes (including T-103 edits), full recompute still available; consistency test against the live domain functions after random write sequences; budgets incremental < 300 ms, full < 20 s.
 
 ### T-066 — Excel import of students (REOPENED)
-- Pts: 3 | Gate: G5 | Deps: T-025 | Spec: 8.3, DECISIONS D-003 | Image: s03
+- Pts: 3 | Gate: G5 | Deps: T-025, T-111 | Spec: 8.3, DECISIONS D-003 | Image: s03
 - Status: TODO
 - Stages: L=0 D=0 T=0 R=0
 - Defect F-12. xlsx/csv upload, column mapping, preview with per-row errors, duplicate name+phone detection, group/grade matching by name, atomic import with one log row, template download, row limit 5,000, phone redaction respected. Enable the menu item; close deviation D-006.

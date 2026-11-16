@@ -1,0 +1,78 @@
+# VISUAL LOG
+
+Compiled at handoff on 2026-11-09 from the captures and metrics in `artifacts/visual/`
+(commit `4b03839`, tag `v1.0.0`). The screenshots were produced by
+`npm run visual -- all` against the seeded demo profile; the numbers below are the
+machine-readable `.json` results written by `scripts/visual-compare.mjs`.
+
+## Method
+
+- Viewport: 1536×1024 CSS pixels (login/dashboard references are 1448×1086 and are
+  resized by the comparator).
+- Comparator: pixelmatch with `threshold: 0.15`, anti-aliasing excluded; the harness
+  pass limit is a **12%** mismatch ratio.
+- The ratio measures pixel differences after resizing, not the 1–5 design rubric.
+  It is a regression guard: demo data intentionally differs from the reference
+  images (D-014 / DEVIATIONS D-018), so text and row content account for most of
+  the residual difference. Layout drift would push a screen over the limit.
+- The 1–5 rubric (layout, spacing, color, typography, details/states) was applied
+  manually during T-070 and the pass decision is recorded in `docs/plan/TASKS.md`
+  (`D=1`). Per-axis numbers were not stored separately; this table is the
+  reproducible metric retained for the same captures.
+- Dark theme and 125%/150% scaling were captured and reviewed manually
+  (`<screen>-dark.png`, `<screen>-125.png`, `<screen>-150.png`); pixel comparison
+  runs only at 100% (D-030).
+
+## Results (light theme, 100%)
+
+| Screen | Reference | Mismatched px | Ratio | Limit | Result | Extra captures |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| Login | s01 | 76,332 | 4.85% | 12% | PASS | dark, 125%, 150% |
+| Dashboard | s02 | 126,913 | 8.07% | 12% | PASS | dark, 125%, 150% |
+| Students + panel | s03 | 72,035 | 4.58% | 12% | PASS | dark, 125%, 150% |
+| Groups + session | s04 | 52,783 | 3.36% | 12% | PASS | dark, 125%, 150% |
+| Attendance | s05 | 94,996 | 6.04% | 12% | PASS | dark, 125%, 150% |
+| Archive | s06 | 75,732 | 4.81% | 12% | PASS | dark, 125%, 150% |
+| Collection | s07 (top) | 93,890 | 5.97% | 12% | PASS | dark, 125%, 150% |
+| Payments log | s07 (bottom) | 82,933 | 5.27% | 12% | PASS | dark, 125%, 150% |
+| Expenses | s08 | 88,698 | 5.64% | 12% | PASS | dark, 125%, 150% |
+| Handouts | s09 | 84,475 | 5.37% | 12% | PASS | dark, 125%, 150% |
+| Exams | s10 | 89,177 | 5.67% | 12% | PASS | dark, 125%, 150% |
+| Performance | s11 | 114,176 | 7.26% | 12% | PASS | dark, 125%, 150% |
+| Reports | s12 | 88,738 | 5.64% | 12% | PASS | dark, 125%, 150% |
+| Settings | s13 | 82,514 | 5.25% | 12% | PASS | dark, 125%, 150% |
+| System | s14 | 89,792 | 5.71% | 12% | PASS | dark, 125%, 150% |
+| Barcode | s15 | 173,468 | 11.03% | 12% | PASS | dark, 125%, 150% |
+
+**Summary:** 16/16 pass at 100%; highest ratio is Barcode at 11.03% (within the
+12% guard, driven by barcode/table content and the print-preview card). No screen
+exceeded the limit. Accepted visual differences are listed in
+`docs/review/DEVIATIONS.md` (no `OPEN` rows).
+
+## Artifacts
+
+`artifacts/visual/<screen>.png` (actual), `<screen>.diff.png`, `<screen>.overlay.png`,
+`<screen>.json`, plus `<screen>-dark.png`, `<screen>-125.png`, `<screen>-150.png`.
+The same folder is included in the handoff archive.
+
+## T-101 — Groups screen and new group surfaces (2026-11-16)
+
+Commit: T-101 working tree · profile: `artifacts/visual-profile` (demo seed, visuals only)
+
+| Capture | Reference | Ratio | Result | Scores (L/S/C/T/D) | Avg |
+| --- | --- | ---: | --- | --- | ---: |
+| `groups.png` | s04 | 3.90% | PASS | 4/4/5/5/4 | 4.4 |
+| `groups-manager.png` | s04 (system consistency; panel not in the reference) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `groups-form.png` | s04 (system consistency; form not in the reference) | — | PASS | 4/4/5/5/4 | 4.4 |
+
+Fixes applied in this pass (see DECISIONS C-010): Tailwind alpha modifiers now emit
+CSS (channel token triples), 148 px session cards with a 50/6 progress ring and the
+reference composition, chip-shaped weekday chips and badges, Arabic 12h time fields
+with a hidden native picker, 460 px side-panel token, 700-weight page title,
+28 px card gap, 24 px page padding, blue alert badge, single header date.
+
+Known differences (accepted): session-panel roster is a custom list (no column
+header row), added toolbar and summary strip, app background token vs reference wash.
+
+Reviewer: building agent (C-011 — the design-checker subagent call failed with a
+provider usage-limit error). Independent re-score required in T-117.

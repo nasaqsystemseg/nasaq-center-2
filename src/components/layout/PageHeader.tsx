@@ -53,7 +53,7 @@ export function AlertsBell() {
       >
         <Bell size={19} />
         {total > 0 && (
-          <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold text-white">
+          <span className="absolute -end-1 -top-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-bold leading-none text-white">
             {total > 99 ? '99+' : total}
           </span>
         )}
@@ -118,11 +118,13 @@ export function PageHeader({
   subtitle,
   actions,
   children,
+  hideDate,
 }: {
   title?: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
+  hideDate?: boolean;
 }) {
   const route = useAppStore((s) => s.route);
   const meta = ROUTE_TITLES[route];
@@ -131,16 +133,18 @@ export function PageHeader({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div>
-            <h1 className="text-page font-extrabold leading-tight text-ink-strong">{title ?? meta?.title ?? ''}</h1>
+            <h1 className="text-page font-bold leading-tight text-ink-strong">{title ?? meta?.title ?? ''}</h1>
             <p className="mt-0.5 text-xs text-ink-muted">{subtitle ?? meta?.subtitle ?? ''}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {actions}
-          <div className="flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-xs font-semibold text-ink-body">
-            <CalendarDays size={16} className="text-ink-muted" />
-            {formatDateLong(today())}
-          </div>
+          {!hideDate && (
+            <div className="flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-xs font-semibold text-ink-body">
+              <CalendarDays size={16} className="text-ink-muted" />
+              {formatDateLong(today())}
+            </div>
+          )}
           <AlertsBell />
         </div>
       </div>

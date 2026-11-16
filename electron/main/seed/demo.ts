@@ -222,7 +222,7 @@ export async function seedDemo(deps: SeedDemoDeps): Promise<void> {
   // ---- Sessions and attendance ------------------------------------------
   const firstDay = addDays(today, -56);
   const lastDay = addDays(today, 14);
-  generateSessionsForRange(db, settings, firstDay, lastDay);
+  generateSessionsForRange(db, settings, firstDay, lastDay, { allowPast: true });
 
   const sessionRows = db
     .prepare('SELECT id, group_id, date, start_time, end_time FROM sessions ORDER BY date, start_time, id')

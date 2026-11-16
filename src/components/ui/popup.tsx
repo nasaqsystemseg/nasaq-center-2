@@ -14,6 +14,7 @@ export function Popup({
   loading,
   width = 480,
   confirmDisabled,
+  confirmTestId,
 }: {
   open: boolean;
   onClose: () => void;
@@ -26,6 +27,7 @@ export function Popup({
   loading?: boolean;
   width?: number;
   confirmDisabled?: boolean;
+  confirmTestId?: string;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -56,7 +58,7 @@ export function Popup({
         {(onConfirm || cancelLabel) && (
           <div className="flex justify-start gap-2 border-t border-line px-5 py-3.5">
             {onConfirm && (
-              <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={loading} disabled={confirmDisabled}>
+              <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={loading} disabled={confirmDisabled} data-testid={confirmTestId}>
                 {confirmLabel}
               </Button>
             )}

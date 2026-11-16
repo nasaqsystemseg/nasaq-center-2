@@ -123,7 +123,7 @@ export async function runSoak(deps: AppDeps, registry: IpcRegistry, options: Soa
     groups.push({ id: group.id, gradeId, students });
   }
 
-  await call(registry, 'groups.generateSessions', { from: start, to: today });
+  await call(registry, 'groups.generateSessions', { from: start, to: today, allowPast: true });
   const categories = await call<{ id: number }[]>(registry, 'expenses.categories');
   const categoryId = categories[0]?.id ?? 1;
 

@@ -40,6 +40,13 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByTestId('group-save').click();
     await expect(page.getByTestId('group-row').filter({ hasText: 'مجموعة الاختبار' })).toBeVisible();
 
+    // 2b. Edit the group template from the manager and keep the row in sync.
+    await page.getByTestId('group-row').filter({ hasText: 'مجموعة الاختبار' }).getByRole('button', { name: 'تعديل' }).click();
+    await page.getByTestId('group-end').fill('17:00');
+    await page.getByTestId('group-save').click();
+    await expect(page.getByTestId('group-row').filter({ hasText: 'مجموعة الاختبار' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
     // 3. Create the secretary account.
     await goTo(page, 'settings');
     await page.getByTestId('settings-tab-accounts').click();
@@ -55,7 +62,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByRole('button', { name: 'طالب جديد' }).click();
     await page.getByLabel('اسم الطالب').fill('طالب الاختبار');
     await page.getByLabel('الصف الدراسي').selectOption({ label: 'الأول الثانوي' });
-    await page.getByLabel('المجموعة').selectOption({ label: /مجموعة الاختبار/ });
+    await page.getByLabel('المجموعة').selectOption({ label: 'مجموعة الاختبار' });
     await page.getByRole('button', { name: 'إضافة طالب' }).click();
     await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
     await expect(page.getByText('1001').first()).toBeVisible();

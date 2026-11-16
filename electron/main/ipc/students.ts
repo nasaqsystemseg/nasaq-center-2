@@ -9,6 +9,7 @@ import {
   updateStudent,
   archiveStudent,
   setStudentStatus,
+  moveStudentsToGroup,
   findStudentByCode,
 } from '../services/students';
 import { listGroups, getGroup, createGroup, updateGroup, archiveGroup, generateSessionsForRange, ensureSessionsForDate } from '../services/groups';
@@ -19,6 +20,7 @@ import {
   startSession,
   endSession,
   cancelSession,
+  cancelSessionsForDate,
   createExtraSession,
   listSessionEdits,
 } from '../services/sessions';
@@ -205,6 +207,19 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
     },
   });
 
+  registry.add('students.moveGroup', {
+    input: z.object({
+      ids: z.array(z.number().int().positive()).min(1).max(500),
+      groupId: z.number().int().positive(),
+      overrideCapacity: z.boolean().optional(),
+    }),
+    output: unknownOutput,
+    permission: 'students.edit',
+    write: true,
+    handler: (ctx, input) =>
+      moveStudentsToGroup(ctx.db, ctx.user!, input.ids, input.groupId, ctx.now(), input.overrideCapacity ?? false),
+  });
+
   registry.add('groups.list', {
     input: z.object({ includeArchived: z.boolean().optional() }).optional(),
     output: unknownOutput,
@@ -269,11 +284,16 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
   });
 
   registry.add('groups.generateSessions', {
-    input: z.object({ from: dateOnly, to: dateOnly }),
+    input: z.object({ from: dateOnly, to: dateOnly, allowPast: z.boolean().optional() }),
     output: unknownOutput,
     permission: 'settings.manage',
     write: true,
-    handler: (ctx, input) => ({ created: generateSessionsForRange(ctx.db, ctx.settings, input.from, input.to) }),
+    handler: (ctx, input) => ({
+      created: generateSessionsForRange(ctx.db, ctx.settings, input.from, input.to, {
+        now: ctx.now(),
+        allowPast: input.allowPast ?? false,
+      }),
+    }),
   });
 
   registry.add('sessions.list', {
@@ -282,7 +302,7 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
     permission: 'page.groups',
     handler: (ctx, input) => {
       // Keep today's sessions generated even if the app stays open past midnight.
-      ensureSessionsForDate(ctx.db, ctx.settings, input.date);
+      ensureSessionsForDate(ctx.db, ctx.settings, input.date, ctx.now());
       return listSessionsForDate(ctx.db, input.date);
     },
   });
@@ -326,6 +346,14 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
     permission: 'settings.manage',
     write: true,
     handler: (ctx, input) => cancelSession(ctx.db, ctx.user!, input.id, input.reason, ctx.now()),
+  });
+
+  registry.add('sessions.cancelDay', {
+    input: z.object({ date: dateOnly, reason: z.string().min(3).max(500) }),
+    output: unknownOutput,
+    permission: 'settings.manage',
+    write: true,
+    handler: (ctx, input) => cancelSessionsForDate(ctx.db, ctx.user!, input.date, input.reason, ctx.now()),
   });
 
   registry.add('sessions.extra', {

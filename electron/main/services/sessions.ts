@@ -86,7 +86,7 @@ function baseDate(db: DB, date: string): SessionRow[] {
           (SELECT COUNT(*) FROM student_group_assignments ag JOIN students st ON st.id=ag.student_id
            WHERE ag.group_id=ss.group_id AND ag.to_date IS NULL AND st.status='active') END AS group_members
        FROM sessions ss LEFT JOIN groups gr ON gr.id=ss.group_id LEFT JOIN grades g ON g.id=gr.grade_id
-       WHERE ss.date=? ORDER BY ss.start_time, ss.id`,
+       WHERE ss.date=? AND NOT (ss.status='upcoming' AND gr.status='archived') ORDER BY ss.start_time, ss.id`,
     )
     .all(date) as SessionRow[];
 }
@@ -236,6 +236,52 @@ export function cancelSession(db: DB, actor: SessionUser, sessionId: number, rea
     writeLog(db, { action: 'session.cancel', entity: 'sessions', entityId: sessionId, details: { reason }, userId: actor.id, at });
   })();
   return getSessionSummary(db, sessionId);
+}
+
+/**
+ * Cancels every session of a day that has not started yet (e.g. a public
+ * holiday). Started/finished sessions and sessions with attendance are never
+ * touched; the reason is mandatory and logged per session.
+ */
+export function cancelSessionsForDate(
+  db: DB,
+  actor: SessionUser,
+  date: string,
+  reason: string,
+  now: Date,
+): { cancelled: number; skipped: number } {
+  if (actor.role !== 'admin') throw new Error('FORBIDDEN');
+  if (reason.trim().length < 3) throw new Error('REASON_REQUIRED');
+  const rows = db
+    .prepare(
+      `SELECT id FROM sessions
+        WHERE date=? AND status='upcoming'
+          AND NOT EXISTS (SELECT 1 FROM attendances a WHERE a.session_id=sessions.id AND a.cancelled_at IS NULL)`,
+    )
+    .all(date) as { id: number }[];
+  const skipped = (
+    db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE date=? AND status NOT IN ('upcoming','cancelled')").get(date) as { n: number }
+  ).n;
+  const at = now.toISOString();
+  db.transaction(() => {
+    for (const row of rows) {
+      db.prepare("UPDATE sessions SET status='cancelled', cancelled_at=?, cancelled_by=?, cancel_reason=? WHERE id=?").run(
+        at,
+        actor.id,
+        reason.trim(),
+        row.id,
+      );
+      writeLog(db, {
+        action: 'session.cancel',
+        entity: 'sessions',
+        entityId: row.id,
+        details: { reason, scope: 'day', date },
+        userId: actor.id,
+        at,
+      });
+    }
+  })();
+  return { cancelled: rows.length, skipped };
 }
 
 export interface ExtraSessionInput {

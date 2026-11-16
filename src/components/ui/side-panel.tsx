@@ -13,7 +13,7 @@ export interface SidePanelProps {
 }
 
 /** Slides from the right without dimming the rest of the screen (input stays usable). */
-export function SidePanel({ open, onClose, title, subtitle, children, footer, width = 400, headerExtra }: SidePanelProps) {
+export function SidePanel({ open, onClose, title, subtitle, children, footer, width = 460, headerExtra }: SidePanelProps) {
   useEffect(() => {
     if (!open) return;
     const root = document.documentElement;

@@ -100,12 +100,12 @@ describe('sessions — state machine', () => {
 describe('sessions — generation and orphan cleanup', () => {
   it('generates sessions on group days and skips the weekly off day', () => {
     f.db.prepare("UPDATE groups SET days_json='[\"fri\",\"sat\"]' WHERE id=1").run();
-    const created = generateSessionsForRange(f.db, f.settings, '2026-01-23', '2026-01-24');
+    const created = generateSessionsForRange(f.db, f.settings, '2026-01-23', '2026-01-24', { now: AT });
     expect(created).toBe(1);
     const dates = (f.db.prepare('SELECT date FROM sessions ORDER BY date').all() as { date: string }[]).map((r) => r.date);
     expect(dates).toContain('2026-01-24');
     expect(dates).not.toContain('2026-01-23');
-    expect(generateSessionsForRange(f.db, f.settings, '2026-01-24', '2026-01-24')).toBe(0);
+    expect(generateSessionsForRange(f.db, f.settings, '2026-01-24', '2026-01-24', { now: AT })).toBe(0);
   });
 
   it('closes sessions left running from a previous day and generates absences', () => {

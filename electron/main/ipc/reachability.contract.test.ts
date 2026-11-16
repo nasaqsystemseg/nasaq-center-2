@@ -52,7 +52,7 @@ function registeredChannels(): string[] {
   const names = new Set<string>();
   for (const file of files) {
     const source = fs.readFileSync(file, 'utf8');
-    for (const match of source.matchAll(/\.add\(\s*'([^']+)'/g)) names.add(match[1]);
+    for (const match of source.matchAll(/\.add\(\s*'([^']+)'/g)) names.add(match[1]!);
   }
   return [...names].sort();
 }

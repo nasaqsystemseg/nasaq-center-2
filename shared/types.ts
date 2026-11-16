@@ -24,6 +24,7 @@ export interface Group {
   capacity: number;
   status: 'active' | 'archived';
   studentsCount: number;
+  createdAt: string;
 }
 
 export interface StudentListItem {

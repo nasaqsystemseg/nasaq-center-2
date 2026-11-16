@@ -199,6 +199,15 @@ async function bootstrap(): Promise<void> {
     console.error('orphan session check failed', error);
   }
 
+  // Keep the next 28 days of regular sessions filled, even when nobody edits a group.
+  try {
+    const { ensureSessionsAhead } = await import('./services/groups');
+    const created = ensureSessionsAhead(db, settings, new Date(), 28);
+    if (created > 0) console.log(`[sessions] generated ${created} upcoming sessions`);
+  } catch (error) {
+    console.error('session generator failed', error);
+  }
+
   // Daily backup scheduler: checks every minute, runs at most once per day.
   const checkBackup = async () => {
     if (backupRunning || !db) return;

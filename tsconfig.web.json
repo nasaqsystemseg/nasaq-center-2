@@ -19,5 +19,5 @@
     "noEmit": true
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "shared/**/*.ts"],
-  "exclude": ["node_modules", "out", "dist"]
+  "exclude": ["node_modules", "out", "dist", "shared/**/*.test.ts"]
 }

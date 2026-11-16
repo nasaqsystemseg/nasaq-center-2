@@ -326,4 +326,14 @@ CREATE TABLE meta (
 CREATE INDEX IF NOT EXISTS ix_attendances_recorded ON attendances(recorded_at);
     `,
   },
+  {
+    version: 3,
+    name: 'groups-created-at',
+    sql: `
+ALTER TABLE groups ADD COLUMN created_at TEXT NOT NULL DEFAULT '2000-01-01';
+UPDATE groups
+   SET created_at = COALESCE((SELECT MIN(ss.date) FROM sessions ss WHERE ss.group_id = groups.id), '2000-01-01')
+ WHERE created_at = '2000-01-01';
+    `,
+  },
 ];

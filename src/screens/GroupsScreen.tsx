@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Users2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Settings2, Users2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,8 @@ import { Popup } from '@/components/ui/popup';
 import { SessionCard } from '@/components/ui/session-card';
 import { Skeleton, ErrorState, EmptyState } from '@/components/ui/feedback';
 import { SessionPanel } from '@/components/groups/SessionPanel';
+import { GroupForm } from '@/components/groups/GroupForm';
+import { GroupManager } from '@/components/groups/GroupManager';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { addDays, errorText, formatDateLong, today } from '@/lib/format';
@@ -29,13 +31,15 @@ function SessionSection({ title, dot, sessions, selectedId, onSelect, faded, emp
     <section className="mb-5">
       <div className="mb-2.5 flex items-center gap-2">
         <span className={`h-2 w-2 rounded-full ${dot}`} />
-        <h2 className="text-[13px] font-bold text-ink-strong">{title}</h2>
+        <h2 className="text-[15px] font-bold text-ink-strong">{title}</h2>
         {sessions.length > 0 && <span className="num rounded-full bg-neutral-bg px-1.5 text-[10px] font-bold text-ink-muted">{sessions.length}</span>}
       </div>
       {sessions.length === 0 ? (
-        <div className="rounded-card border border-dashed border-line px-4 py-4 text-center text-[11px] text-ink-muted">{emptyText}</div>
+        <div className="flex min-h-[148px] items-center justify-center rounded-card border border-line bg-surface/60 px-4 text-xs text-ink-muted">
+          {emptyText}
+        </div>
       ) : (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-7">
           {sessions.map((session) => (
             <SessionCard
               key={session.id}
@@ -75,11 +79,15 @@ export function GroupsScreen() {
   const [startTime, setStartTime] = useState('14:00');
   const [endTime, setEndTime] = useState('16:00');
   const [busy, setBusy] = useState(false);
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<Group | null>(null);
   const toast = useAppStore((s) => s.toast);
   const canAdd = usePerm('attendance.register');
+  const canManage = usePerm('settings.manage');
 
   const { data, loading, error, reload } = useQuery<SessionListItem[]>('sessions.list', { date }, [date]);
-  const { data: groups } = useQuery<Group[]>('groups.list');
+  const { data: groups, loading: groupsLoading, reload: reloadGroups } = useQuery<Group[]>('groups.list', { includeArchived: true });
 
   const sections = useMemo(() => {
     const list = data ?? [];
@@ -118,6 +126,7 @@ export function GroupsScreen() {
     <>
       <PageHeader
         subtitle="إدارة حصص اليوم"
+        hideDate
         actions={
           <div className="flex items-center gap-1.5">
             <button
@@ -154,6 +163,24 @@ export function GroupsScreen() {
         }
       />
 
+      {canManage && (
+        <div className="mb-3 flex flex-wrap justify-end gap-2">
+          <Button
+            data-testid="group-new"
+            icon={<Plus size={16} />}
+            onClick={() => {
+              setEditingGroup(null);
+              setFormOpen(true);
+            }}
+          >
+            مجموعة جديدة
+          </Button>
+          <Button data-testid="group-manage" variant="secondary" icon={<Settings2 size={16} />} onClick={() => setManagerOpen(true)}>
+            إدارة المجموعات
+          </Button>
+        </div>
+      )}
+
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-3">
         <div className="flex items-center gap-2 text-xs text-ink-muted">
           <Users2 size={16} className="text-primary-700" />
@@ -165,9 +192,9 @@ export function GroupsScreen() {
       </div>
 
       {loading && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-7">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-[132px]" />
+            <Skeleton key={i} className="h-[148px]" />
           ))}
         </div>
       )}
@@ -189,8 +216,8 @@ export function GroupsScreen() {
         <>
           <SessionSection title="الحصص الشغالة الآن" dot="bg-success" sessions={sections.running} selectedId={selectedId} onSelect={setSelectedId} emptyText="لا توجد حصص شغالة الآن" />
           <SessionSection title="الحصص القادمة" dot="bg-primary-600" sessions={sections.upcoming} selectedId={selectedId} onSelect={setSelectedId} emptyText="لا توجد حصص قادمة" />
-          <SessionSection title="الحصص المنتهية" dot="bg-ink-faint" sessions={sections.finished} selectedId={selectedId} onSelect={setSelectedId} />
-          <SessionSection title="الحصص الملغية" dot="bg-danger" sessions={sections.cancelled} selectedId={selectedId} onSelect={setSelectedId} faded />
+          <SessionSection title="الحصص المنتهية" dot="bg-ink-faint" sessions={sections.finished} selectedId={selectedId} onSelect={setSelectedId} emptyText="لا توجد حصص منتهية" />
+          <SessionSection title="الحصص الملغية" dot="bg-danger" sessions={sections.cancelled} selectedId={selectedId} onSelect={setSelectedId} emptyText="لا توجد حصص ملغية" faded />
         </>
       )}
 
@@ -202,7 +229,51 @@ export function GroupsScreen() {
         </div>
       )}
 
-      <SessionPanel sessionId={selectedId} open={selectedId != null} onClose={() => setSelectedId(null)} onChanged={reload} />
+      <SessionPanel
+        sessionId={selectedId}
+        open={selectedId != null}
+        onClose={() => setSelectedId(null)}
+        onChanged={() => {
+          reload();
+          reloadGroups();
+        }}
+        canEditGroup={canManage}
+        onEditGroup={(groupId) => {
+          const group = (groups ?? []).find((g) => g.id === groupId);
+          if (group) {
+            setEditingGroup(group);
+            setFormOpen(true);
+          }
+        }}
+      />
+
+      <GroupForm
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        group={editingGroup}
+        onSaved={() => {
+          setFormOpen(false);
+          setEditingGroup(null);
+          setManagerOpen(true);
+          reload();
+          reloadGroups();
+        }}
+      />
+
+      <GroupManager
+        open={managerOpen}
+        onClose={() => setManagerOpen(false)}
+        groups={groups ?? []}
+        loading={groupsLoading}
+        onEdit={(group) => {
+          setEditingGroup(group);
+          setFormOpen(true);
+        }}
+        onChanged={() => {
+          reload();
+          reloadGroups();
+        }}
+      />
 
       <Popup
         open={addOpen}

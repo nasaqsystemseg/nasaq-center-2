@@ -100,6 +100,8 @@ export function errorText(error: unknown): string {
       WEAK_PASSWORD: 'كلمة المرور يجب ألا تقل عن 6 أحرف',
       INVALID_DISPLAY_NAME: 'الاسم المعروض غير صحيح',
       CAPACITY_FULL: 'المجموعة ممتلئة',
+      CAPACITY_BELOW_STUDENTS: 'السعة أقل من عدد الطلاب الحاليين في المجموعة',
+      GROUP_TIME_CONFLICT: 'يوجد تعارض مع مجموعة أخرى في نفس اليوم والوقت',
       INVALID_STATUS: 'الحالة غير صحيحة',
       INVALID_TRANSITION: 'لا يمكن تنفيذ هذا الإجراء في الحالة الحالية',
       NO_ROSTER: 'لا يوجد طلاب في هذه الحصة',

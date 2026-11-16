@@ -17,6 +17,7 @@ export default tseslint.config(
       'graphify-out/**',
       'playwright-report/**',
       'test-results/**',
+      'nasaq-repair-pack/**',
     ],
   },
   js.configs.recommended,

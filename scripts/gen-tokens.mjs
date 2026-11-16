@@ -10,13 +10,25 @@ const kebab = (s) =>
     .replace(/([a-zA-Z])(\d)/g, '$1-$2')
     .toLowerCase();
 
+/** `#RGB` / `#RRGGBB` -> "R G B" so Tailwind can apply alpha modifiers. */
+function rgbChannels(value) {
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value).trim());
+  if (!match) throw new Error(`Token colour is not a hex value: ${value}`);
+  const hex = match[1].length === 3 ? match[1].split('').map((ch) => ch + ch).join('') : match[1];
+  const n = parseInt(hex, 16);
+  return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+}
+
 const lines = ['/* AUTO-GENERATED from docs/design/tokens.json - do not edit by hand. */', '/* Run: node scripts/gen-tokens.mjs */', ''];
 
 for (const theme of ['light', 'dark']) {
   const colors = tokens.color[theme];
   lines.push(theme === 'light' ? ':root {' : '.dark {');
   for (const [key, value] of Object.entries(colors)) {
+    // Hex stays for direct `var(--color-*)` consumers; the channel triple lets
+    // Tailwind emit `rgb(var(--color-*-rgb) / <alpha-value>)` for `bg-x/60`.
     lines.push(`  --color-${kebab(key)}: ${value};`);
+    lines.push(`  --color-${kebab(key)}-rgb: ${rgbChannels(value)};`);
   }
   lines.push(`  --app-bg: var(--color-app-bg);`);
   lines.push('}');

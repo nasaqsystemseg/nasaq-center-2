@@ -11,7 +11,7 @@ import { ReasonPopup } from '@/components/common/ReasonPopup';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateLong, formatDateTime, formatTime12, GROUP_DAY_LABELS } from '@/lib/format';
-import type { SessionDetail } from '@shared/types';
+import type { Group, SessionDetail } from '@shared/types';
 
 const TABS = [
   { key: 'data', label: 'البيانات', icon: <Info size={16} /> },
@@ -28,7 +28,21 @@ interface EditRow {
   userName: string | null;
 }
 
-export function SessionPanel({ sessionId, open, onClose, onChanged }: { sessionId: number | null; open: boolean; onClose: () => void; onChanged: () => void }) {
+export function SessionPanel({
+  sessionId,
+  open,
+  onClose,
+  onChanged,
+  canEditGroup,
+  onEditGroup,
+}: {
+  sessionId: number | null;
+  open: boolean;
+  onClose: () => void;
+  onChanged: () => void;
+  canEditGroup?: boolean;
+  onEditGroup?: (groupId: number) => void;
+}) {
   const [tab, setTab] = useState('data');
   const [search, setSearch] = useState('');
   const [endOpen, setEndOpen] = useState(false);
@@ -40,6 +54,12 @@ export function SessionPanel({ sessionId, open, onClose, onChanged }: { sessionI
 
   const { data, loading, error, reload } = useQuery<SessionDetail>('sessions.detail', { id: sessionId ?? 0 }, [sessionId, open]);
   const { data: edits } = useQuery<EditRow[]>('sessions.edits', { id: sessionId ?? 0 }, [sessionId, open, tab]);
+  const { data: groupInfo } = useQuery<Group>(
+    'groups.get',
+    { id: data?.groupId ?? 0 },
+    [data?.groupId, tab],
+    tab === 'settings' && data?.groupId != null,
+  );
 
   useEffect(() => {
     if (open) {
@@ -254,6 +274,24 @@ export function SessionPanel({ sessionId, open, onClose, onChanged }: { sessionI
 
           {tab === 'settings' && (
             <div className="flex flex-col gap-3">
+              <Card>
+                <CardHeader title="قالب المجموعة" icon={<CalendarDays size={15} />} />
+                <div className="grid grid-cols-2 gap-3 p-4 text-xs">
+                  <InfoLine label="المجموعة" value={groupInfo?.name ?? data.groupName} />
+                  <InfoLine label="أيام المجموعة" value={(groupInfo?.days ?? data.groupDays).map((d) => GROUP_DAY_LABELS[d] ?? d).join(' · ') || '—'} />
+                  <InfoLine label="وقت المجموعة" value={`${formatTime12(groupInfo?.startTime ?? data.startTime)} - ${formatTime12(groupInfo?.endTime ?? data.endTime)}`} />
+                  <InfoLine label="السعة" value={groupInfo ? `${groupInfo.studentsCount} / ${groupInfo.capacity}` : '—'} />
+                </div>
+                {canEditGroup && data.groupId != null && onEditGroup ? (
+                  <div className="px-4 pb-4">
+                    <Button data-testid="session-edit-group" variant="secondary" fullWidth onClick={() => onEditGroup(data.groupId!)}>
+                      تعديل قالب المجموعة
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="px-4 pb-4 text-[11px] leading-5 text-ink-muted">تعديل أيام وأوقات المجموعة متاح للمدير فقط.</div>
+                )}
+              </Card>
               <Card>
                 <CardHeader title="بيانات الحصة" icon={<CalendarDays size={15} />} />
                 <div className="grid grid-cols-2 gap-3 p-4 text-xs">

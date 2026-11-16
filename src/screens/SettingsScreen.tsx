@@ -29,8 +29,9 @@ import { SidePanel } from '@/components/ui/side-panel';
 import { Banner, EmptyState, Skeleton } from '@/components/ui/feedback';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatDateTime } from '@/lib/format';
+import { errorText, formatDateTime, today, addDays } from '@/lib/format';
 import { ADMIN_ONLY_KEYS, PERMISSION_LABELS, SECRETARY_DEFAULTS, type PermissionKey } from '@shared/permissions';
+import type { Group } from '@shared/types';
 
 interface UserRow {
   id: number;
@@ -158,11 +159,21 @@ export function SettingsScreen() {
   const [pinValue, setPinValue] = useState('');
   const [passwordTarget, setPasswordTarget] = useState<UserRow | null>(null);
   const [passwordValue, setPasswordValue] = useState('');
+  const [specialOpen, setSpecialOpen] = useState(false);
+  const [specialGroupId, setSpecialGroupId] = useState('');
+  const [specialDate, setSpecialDate] = useState(today());
+  const [specialStart, setSpecialStart] = useState('');
+  const [specialEnd, setSpecialEnd] = useState('');
+  const [cancelDayOpen, setCancelDayOpen] = useState(false);
+  const [cancelDate, setCancelDate] = useState(today());
+  const [cancelReason, setCancelReason] = useState('');
+  const [groupsBusy, setGroupsBusy] = useState(false);
 
   const { data: settings, loading } = useQuery<Draft>('settings.get');
   const { data: users, reload: reloadUsers } = useQuery<UserRow[]>('users.list', undefined, [], canUsers);
   const { data: backups, reload: reloadBackups } = useQuery<BackupEntry[]>('backup.list', undefined, [], canBackup);
   const { data: backupInfo, reload: reloadBackupInfo } = useQuery<BackupInfo>('backup.info', undefined, [], canBackup);
+  const { data: groups } = useQuery<Group[]>('groups.list', undefined, [], tab === 'groups');
 
   useEffect(() => {
     if (settings && Object.keys(baseline).length === 0) {
@@ -201,6 +212,59 @@ export function SettingsScreen() {
   const cancel = () => {
     setDraft(baseline);
     toast('info', 'تم إلغاء التغييرات غير المحفوظة');
+  };
+
+  const addSpecialSession = async () => {
+    if (!specialGroupId) return toast('error', 'اختر المجموعة');
+    setGroupsBusy(true);
+    try {
+      await invoke('sessions.extra', {
+        kind: 'extra_linked',
+        groupId: Number(specialGroupId),
+        date: specialDate,
+        startTime: specialStart || undefined,
+        endTime: specialEnd || undefined,
+      });
+      toast('success', 'تمت إضافة الحصة الخاصة');
+      setSpecialOpen(false);
+      setSpecialStart('');
+      setSpecialEnd('');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setGroupsBusy(false);
+    }
+  };
+
+  const cancelDay = async () => {
+    if (cancelReason.trim().length < 3) return toast('error', 'اكتب سبب إلغاء اليوم');
+    setGroupsBusy(true);
+    try {
+      const result = await invoke<{ cancelled: number; skipped: number }>('sessions.cancelDay', {
+        date: cancelDate,
+        reason: cancelReason.trim(),
+      });
+      toast('success', `تم إلغاء ${result.cancelled} حصة في هذا اليوم`);
+      setCancelDayOpen(false);
+      setCancelReason('');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setGroupsBusy(false);
+    }
+  };
+
+  const generateSessions = async () => {
+    setGroupsBusy(true);
+    try {
+      const from = today();
+      const result = await invoke<{ created: number }>('groups.generateSessions', { from, to: addDays(from, 28) });
+      toast('success', result.created > 0 ? `تم توليد ${result.created} حصة` : 'الجدول مكتمل بالفعل');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setGroupsBusy(false);
+    }
   };
 
   const resetSettings = async () => {
@@ -734,11 +798,29 @@ export function SettingsScreen() {
               )}
 
               {tab === 'groups' && (
-                <Section title="المجموعات">
-                  <SwitchRow label="منع تعارض الأوقات" checked={bool(draft['groups.preventTimeConflict'], true)} onChange={(v) => set('groups.preventTimeConflict', v)} />
-                  <Banner tone="info">إنشاء المجموعات وتعديل الأيام والأوقات وإضافة يوم خاص يتم من شاشة «المجموعات».</Banner>
-                  <Button variant="secondary" onClick={() => navigate('groups')}>فتح شاشة المجموعات</Button>
-                </Section>
+                <div className="flex flex-col gap-3">
+                  <Section title="المجموعات والحصص">
+                    <SwitchRow label="منع تعارض الأوقات" checked={bool(draft['groups.preventTimeConflict'], true)} onChange={(v) => set('groups.preventTimeConflict', v)} />
+                    <Banner tone="info">إنشاء المجموعات وتعديل الأيام والأوقات يتم من شاشة «المجموعات» أو من إدارة المجموعات.</Banner>
+                    <div className="flex flex-wrap gap-2">
+                      <Button data-testid="settings-open-groups" variant="secondary" onClick={() => navigate('groups')}>فتح شاشة المجموعات</Button>
+                      <Button data-testid="settings-generate-sessions" variant="secondary" onClick={() => void generateSessions()} loading={groupsBusy}>
+                        توليد حصص 28 يومًا
+                      </Button>
+                    </div>
+                  </Section>
+                  <Section title="استثناءات الجدول">
+                    <Banner tone="info">«إضافة يوم خاص» تنشئ حصة إضافية لتاريخ محدد، و«إلغاء يوم» يلغي كل الحصص القادمة في تاريخ محدد بسبب إلزامي.</Banner>
+                    <div className="flex flex-wrap gap-2">
+                      <Button data-testid="settings-special-day" icon={<Plus size={15} />} onClick={() => setSpecialOpen(true)}>
+                        إضافة يوم خاص
+                      </Button>
+                      <Button data-testid="settings-cancel-day" variant="danger" onClick={() => setCancelDayOpen(true)}>
+                        إلغاء يوم
+                      </Button>
+                    </div>
+                  </Section>
+                </div>
               )}
 
               {tab === 'handouts' && (
@@ -898,6 +980,56 @@ export function SettingsScreen() {
           )}
         </div>
       </div>
+
+      <Popup
+        open={specialOpen}
+        onClose={() => setSpecialOpen(false)}
+        title="إضافة يوم خاص"
+        confirmLabel="إضافة الحصة"
+        onConfirm={() => void addSpecialSession()}
+        loading={groupsBusy}
+        confirmDisabled={!specialGroupId}
+        width={500}
+      >
+        <div className="flex flex-col gap-3">
+          <Select
+            data-testid="special-group"
+            label="المجموعة"
+            value={specialGroupId}
+            onChange={(e) => setSpecialGroupId(e.target.value)}
+            options={(groups ?? []).filter((g) => g.status === 'active').map((g) => ({ value: g.id, label: g.name }))}
+            placeholder="اختر المجموعة"
+          />
+          <Input data-testid="special-date" label="التاريخ" type="date" value={specialDate} onChange={(e) => setSpecialDate(e.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <Input data-testid="special-start" label="وقت البداية (اختياري)" type="time" value={specialStart} onChange={(e) => setSpecialStart(e.target.value)} />
+            <Input data-testid="special-end" label="وقت النهاية (اختياري)" type="time" value={specialEnd} onChange={(e) => setSpecialEnd(e.target.value)} />
+          </div>
+          <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[11px] leading-5 text-primary-700">
+            إن تركت الوقتين فارغين تُستخدم أوقات المجموعة الأساسية.
+          </div>
+        </div>
+      </Popup>
+
+      <Popup
+        open={cancelDayOpen}
+        onClose={() => setCancelDayOpen(false)}
+        title="إلغاء يوم"
+        confirmLabel="إلغاء حصص اليوم"
+        danger
+        onConfirm={() => void cancelDay()}
+        loading={groupsBusy}
+        confirmDisabled={cancelReason.trim().length < 3}
+        width={500}
+      >
+        <div className="flex flex-col gap-3">
+          <Input data-testid="cancel-day-date" label="التاريخ" type="date" value={cancelDate} onChange={(e) => setCancelDate(e.target.value)} />
+          <Input data-testid="cancel-day-reason" label="سبب الإلغاء *" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="مثال: عطلة رسمية" />
+          <div className="rounded-[9px] bg-warning-bg px-3 py-2 text-[11px] leading-5 text-warning">
+            تُلغى الحصص القادمة فقط. الحصص التي بدأت أو سُجّل فيها حضور لا تتغير.
+          </div>
+        </div>
+      </Popup>
 
       <SidePanel
         open={userPanel != null}

@@ -1,0 +1,48 @@
+Nasaq Center 1.0.0 — verification evidence
+Command: node scripts/gate.mjs G5  (gate.mjs runs npm run verify first)
+Captured: 2026-11-09 20:27–20:28 +02:00
+Commit: 4b03839b104ed6016a83438b9495adf89125a870 (tag v1.0.0)
+
+Note: the workspace path and decorative separator characters in the terminal
+output were normalized; test counts, timings and the gate result are verbatim.
+
+> nasaq-center@1.0.0 verify
+> npm run lint && npm run typecheck && npm run test && npm run test:int
+
+
+> nasaq-center@1.0.0 lint
+> eslint . --max-warnings=0
+
+
+> nasaq-center@1.0.0 typecheck
+> tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json
+
+
+> nasaq-center@1.0.0 test
+> vitest run --config vitest.unit.config.ts
+
+ RUN  v5.1.0 D:/Documents/opencode/<workspace>
+
+ Test Files  6 passed (6)
+      Tests  53 passed (53)
+   Start at  20:27:14
+   Duration  18.70s (environment 52%, import 37%, tests 9%, transform 2%)
+
+
+> nasaq-center@1.0.0 test:int
+> vitest run --config vitest.int.config.ts
+
+ RUN  v5.1.0 D:/Documents/opencode/<workspace>
+
+ Test Files  20 passed (20)
+      Tests  160 passed (160)
+   Start at  20:27:34
+   Duration  13.74s (import 46%, tests 43%, transform 9%, worker 2%)
+
+    Isolate  20 workers spawned, ~178ms startup each (spawn + environment, per file)
+             at least ~3.38s faster with isolate: false — reuses workers across files instead of one per file
+
+Gate G5 satisfied.
+(node:11988) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities; the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created.)
+EXIT=0

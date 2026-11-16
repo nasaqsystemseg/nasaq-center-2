@@ -1,3 +1,10 @@
+/**
+ * Colours are CSS variables holding `R G B` channels (see scripts/gen-tokens.mjs),
+ * so Tailwind can emit real alpha variants such as `border-line/70` and
+ * `bg-success-bg/60` instead of silently dropping the class.
+ */
+const c = (name) => `rgb(var(--color-${name}-rgb) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
@@ -9,29 +16,29 @@ export default {
       },
       colors: {
         primary: {
-          50: 'var(--color-primary-50)',
-          100: 'var(--color-primary-100)',
-          600: 'var(--color-primary-600)',
-          700: 'var(--color-primary-700)',
-          800: 'var(--color-primary-800)',
+          50: c('primary-50'),
+          100: c('primary-100'),
+          600: c('primary-600'),
+          700: c('primary-700'),
+          800: c('primary-800'),
         },
-        secondary: 'var(--color-secondary)',
-        success: { DEFAULT: 'var(--color-success)', bg: 'var(--color-success-bg)', border: 'var(--color-success-border)' },
-        danger: { DEFAULT: 'var(--color-danger)', bg: 'var(--color-danger-bg)', border: 'var(--color-danger-border)' },
-        warning: { DEFAULT: 'var(--color-warning)', bg: 'var(--color-warning-bg)', border: 'var(--color-warning-border)' },
-        purple: { DEFAULT: 'var(--color-purple)', bg: 'var(--color-purple-bg)', border: 'var(--color-purple-border)' },
-        neutral: { DEFAULT: 'var(--color-neutral)', bg: 'var(--color-neutral-bg)', border: 'var(--color-neutral-border)' },
-        info: { DEFAULT: 'var(--color-info)', bg: 'var(--color-info-bg)' },
+        secondary: c('secondary'),
+        success: { DEFAULT: c('success'), bg: c('success-bg'), border: c('success-border') },
+        danger: { DEFAULT: c('danger'), bg: c('danger-bg'), border: c('danger-border') },
+        warning: { DEFAULT: c('warning'), bg: c('warning-bg'), border: c('warning-border') },
+        purple: { DEFAULT: c('purple'), bg: c('purple-bg'), border: c('purple-border') },
+        neutral: { DEFAULT: c('neutral'), bg: c('neutral-bg'), border: c('neutral-border') },
+        info: { DEFAULT: c('info'), bg: c('info-bg') },
         ink: {
-          strong: 'var(--color-text-strong)',
-          body: 'var(--color-text-body)',
-          muted: 'var(--color-text-muted)',
-          faint: 'var(--color-text-faint)',
+          strong: c('text-strong'),
+          body: c('text-body'),
+          muted: c('text-muted'),
+          faint: c('text-faint'),
         },
-        surface: 'var(--color-surface)',
-        app: 'var(--color-app-bg)',
-        line: 'var(--color-border)',
-        tablehead: 'var(--color-table-head)',
+        surface: c('surface'),
+        app: c('app-bg'),
+        line: c('border'),
+        tablehead: c('table-head'),
       },
       borderRadius: {
         card: 'var(--radius-card)',
@@ -66,7 +73,7 @@ export default {
       width: {
         sidebar: '200px',
         sidebarcol: '72px',
-        panel: '400px',
+        panel: '460px',
         popup: '480px',
         keypad: '56px',
       },

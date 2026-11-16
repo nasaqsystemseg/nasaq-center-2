@@ -13,7 +13,7 @@ import { StudentPanel } from '@/components/students/StudentPanel';
 import { StudentForm } from '@/components/students/StudentForm';
 import { PaymentDialog } from '@/components/payments/PaymentDialog';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
-import { invoke, useQuery } from '@/services/api';
+import { invoke, useQuery, ApiError } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText } from '@/lib/format';
 import type { Grade, Group, StudentDetail, StudentListItem } from '@shared/types';
@@ -58,6 +58,11 @@ export function StudentsScreen() {
   const [savedOpen, setSavedOpen] = useState(false);
   const [savedName, setSavedName] = useState('');
   const [savedFilters, setSavedFilters] = useState<{ name: string; filters: Filters }[]>([]);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [moveGroupId, setMoveGroupId] = useState('');
+  const [moving, setMoving] = useState(false);
+  const [capacityBlocked, setCapacityBlocked] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search.trim()), 280);
@@ -138,7 +143,76 @@ export function StudentsScreen() {
     }
   };
 
+  const toggleRow = (id: number) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    setSelected((current) => (current.size === rows.length ? new Set() : new Set(rows.map((row) => row.id))));
+  };
+
+  const openMove = () => {
+    setMoveGroupId('');
+    setCapacityBlocked(false);
+    setMoveOpen(true);
+  };
+
+  const moveSelected = async (overrideCapacity = false) => {
+    if (!moveGroupId || selected.size === 0) return;
+    setMoving(true);
+    try {
+      const result = await invoke<{ moved: number; capacityWarning: boolean }>('students.moveGroup', {
+        ids: [...selected],
+        groupId: Number(moveGroupId),
+        overrideCapacity,
+      });
+      toast('success', result.moved > 0 ? `تم نقل ${result.moved} طالبًا` : 'الطلاب في هذه المجموعة بالفعل');
+      setMoveOpen(false);
+      setSelected(new Set());
+      setMoveGroupId('');
+      setCapacityBlocked(false);
+      reload();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'CAPACITY_FULL') setCapacityBlocked(true);
+      else toast('error', errorText(err));
+    } finally {
+      setMoving(false);
+    }
+  };
+
   const columns: Column<StudentListItem>[] = [
+    ...(canEdit
+      ? [
+          {
+            key: 'select',
+            header: (
+              <input
+                type="checkbox"
+                aria-label="تحديد كل الطلاب"
+                data-testid="students-select-all"
+                checked={rows.length > 0 && selected.size === rows.length}
+                onChange={toggleAll}
+              />
+            ),
+            width: '40px',
+            render: (row: StudentListItem) => (
+              <input
+                type="checkbox"
+                aria-label={`تحديد ${row.name}`}
+                data-testid={`students-select-${row.code}`}
+                checked={selected.has(row.id)}
+                onChange={() => toggleRow(row.id)}
+                onClick={(e) => e.stopPropagation()}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       key: 'name',
       header: 'الاسم',
@@ -315,6 +389,20 @@ export function StudentsScreen() {
 
       {error && <Banner tone="danger" className="mb-3">{errorText(error)}</Banner>}
 
+      {canEdit && selected.size > 0 && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-card border border-primary-600/30 bg-primary-50 px-4 py-2.5">
+          <span className="text-xs font-semibold text-primary-700">تم تحديد {selected.size} طالب</span>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setSelected(new Set())}>
+              إلغاء التحديد
+            </Button>
+            <Button size="sm" data-testid="students-move" onClick={openMove}>
+              نقل إلى مجموعة
+            </Button>
+          </div>
+        </div>
+      )}
+
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-4 py-2.5 text-[11px] text-ink-muted">
           <span>إجمالي الطلاب: <b className="num text-ink-strong">{total}</b></span>
@@ -370,6 +458,39 @@ export function StudentsScreen() {
           toast('success', 'تم تسجيل الدفعة');
         }}
       />
+
+      <Popup
+        open={moveOpen}
+        onClose={() => setMoveOpen(false)}
+        title="نقل الطلاب إلى مجموعة"
+        confirmLabel={capacityBlocked ? 'تجاوز السعة والنقل' : 'نقل الطلاب'}
+        onConfirm={() => void moveSelected(capacityBlocked)}
+        loading={moving}
+        confirmDisabled={!moveGroupId}
+        width={460}
+      >
+        <div className="flex flex-col gap-3">
+          <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[11px] leading-5 text-primary-700">
+            سيتم نقل {selected.size} طالب إلى المجموعة المختارة. يبقى الانتماء السابق في سجل الطالب.
+          </div>
+          <Select
+            data-testid="students-move-group"
+            label="المجموعة"
+            value={moveGroupId}
+            onChange={(e) => {
+              setMoveGroupId(e.target.value);
+              setCapacityBlocked(false);
+            }}
+            options={(groups ?? []).filter((g) => g.status === 'active').map((g) => ({ value: g.id, label: `${g.name} — ${g.gradeName}` }))}
+            placeholder="اختر المجموعة"
+          />
+          {capacityBlocked && (
+            <Banner tone="warning">
+              المجموعة ممتلئة. يمكنك تجاوز السعة كمدير، وسيظهر تنبيه في سجل المجموعة.
+            </Banner>
+          )}
+        </div>
+      </Popup>
 
       <ReasonPopup
         open={archiveStudent != null}
