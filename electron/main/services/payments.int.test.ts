@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFixture, AT, type Fixture } from './test-fixture';
 import { cancelPayment, registerSubscriptionPayment, revenueBetween, monthlyRevenue, studentPaidMonths } from './payments';
 import { paymentStatusForStudent } from './paymentStatus';
+import { updateGrade } from './grades';
 
 let f: Fixture;
 
@@ -51,6 +52,23 @@ describe('payments.register — monthly mode', () => {
 
     const log = f.db.prepare("SELECT details_json FROM logs WHERE action='payments.register'").get() as { details_json: string };
     expect(JSON.parse(log.details_json)).toMatchObject({ studentId: student.id, amount: 50000, mode: 'monthly' });
+  });
+
+  it('keeps the paid amount as a snapshot when the grade price changes', () => {
+    const student = f.students[0]!;
+    const first = pay(student.id);
+    expect(first.amountCents).toBe(50000);
+
+    updateGrade(f.db, f.admin, student.gradeId, { subscriptionPriceCents: 60000 }, AT);
+    const row = f.db.prepare('SELECT amount_cents FROM payments WHERE id=?').get(first.paymentIds[0]) as {
+      amount_cents: number;
+    };
+    expect(row.amount_cents).toBe(50000);
+
+    // The next month is charged with the new price.
+    const next = pay(student.id);
+    expect(next.months).toEqual(['2026-02']);
+    expect(next.amountCents).toBe(60000);
   });
 
   it('frees the month for a new payment after the original one was cancelled', () => {

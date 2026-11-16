@@ -10,6 +10,7 @@ export interface Grade {
   sort: number;
   active: boolean;
   studentsCount?: number;
+  groupsCount?: number;
 }
 
 export interface Group {

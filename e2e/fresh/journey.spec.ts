@@ -24,7 +24,13 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByTestId('grade-subscription-price').fill('250');
     await page.getByTestId('grade-session-price').fill('40');
     await page.getByTestId('grade-save').click();
-    await expect(page.getByTestId('grade-row').filter({ hasText: 'الأول الثانوي' })).toBeVisible();
+    // Anchored so it cannot also match the seeded default «الصف الأول الثانوي».
+    await expect(page.getByTestId('grade-row').filter({ hasText: /^الأول الثانوي/ })).toBeVisible();
+
+    // 1b. Collect from the registration month so the first payment is due today.
+    await page.getByLabel('بدء الاستحقاق بعد يوم').fill('28');
+    await page.getByTestId('settings-save').click();
+    await expect(page.getByText(/تم حفظ/)).toBeVisible();
 
     // 2. Create a group that meets every day so today has a session.
     await goTo(page, 'groups');
@@ -50,7 +56,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     // 3. Create the secretary account.
     await goTo(page, 'settings');
     await page.getByTestId('settings-tab-accounts').click();
-    await page.getByRole('button', { name: 'إضافة مستخدم' }).click();
+    await page.getByRole('button', { name: 'إضافة سكرتير' }).click();
     await page.getByLabel('اسم المستخدم *').fill('secretary1');
     await page.getByLabel('الاسم المعروض *').fill('سكرتير الاختبار');
     await page.getByLabel('رمز الدخول (4-6 أرقام) *').fill('4321');
@@ -59,11 +65,13 @@ test('a new center can operate a full day from an empty profile', async () => {
 
     // 4. Register a student in the group.
     await goTo(page, 'students');
-    await page.getByRole('button', { name: 'طالب جديد' }).click();
+    await page.getByRole('button', { name: 'إضافة طالب', exact: true }).click();
     await page.getByLabel('اسم الطالب').fill('طالب الاختبار');
     await page.getByLabel('الصف الدراسي').selectOption({ label: 'الأول الثانوي' });
-    await page.getByLabel('المجموعة').selectOption({ label: 'مجموعة الاختبار' });
-    await page.getByRole('button', { name: 'إضافة طالب' }).click();
+    const groupSelect = page.getByRole('dialog').getByLabel('المجموعة');
+    const groupValue = await groupSelect.locator('option', { hasText: 'مجموعة الاختبار' }).getAttribute('value');
+    await groupSelect.selectOption(groupValue!);
+    await page.getByRole('button', { name: 'إضافة الطالب' }).click();
     await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
     await expect(page.getByText('1001').first()).toBeVisible();
 
@@ -71,7 +79,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     await goTo(page, 'groups');
     await page.getByTestId('session-card').filter({ hasText: 'مجموعة الاختبار' }).first().click();
     await page.getByRole('button', { name: 'بدء الحصة' }).click();
-    await expect(page.getByText('جارية').first()).toBeVisible();
+    await expect(page.getByText('شغالة دلوقت').first()).toBeVisible();
 
     // 6. Register attendance.
     await goTo(page, 'attendance');
@@ -80,7 +88,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     await attendanceCode.press('Enter');
     await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
     await page.getByRole('button', { name: 'تسجيل حضور' }).click();
-    await expect(page.getByText('آخر تسجيل')).toBeVisible();
+    await expect(page.getByText('آخر تسجيل', { exact: true })).toBeVisible();
 
     // 7. Collect the subscription.
     await goTo(page, 'collection');
@@ -91,6 +99,8 @@ test('a new center can operate a full day from an empty profile', async () => {
     await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
     await page.getByRole('button', { name: 'تسجيل دفع' }).click();
     await expect(page.getByText(/آخر إيصال/)).toBeVisible();
+    // The grade price entered in step 1 (250 ج.م) is the amount charged.
+    await expect(page.getByText('250 ج.م').first()).toBeVisible();
 
     // 8. End the session.
     await goTo(page, 'groups');

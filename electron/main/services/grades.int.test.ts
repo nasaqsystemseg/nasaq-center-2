@@ -39,10 +39,42 @@ describe('grades', () => {
   });
 
   it('hides inactive grades from the default list but keeps them addressable', () => {
-    updateGrade(f.db, f.admin, 2, { active: false }, AT);
-    expect(listGrades(f.db).some((g) => g.id === 2)).toBe(false);
-    expect(listGrades(f.db, true).some((g) => g.id === 2)).toBe(true);
-    expect(getGrade(f.db, 2)?.active).toBe(false);
+    updateGrade(f.db, f.admin, 6, { active: false }, AT);
+    expect(listGrades(f.db).some((g) => g.id === 6)).toBe(false);
+    expect(listGrades(f.db, true).some((g) => g.id === 6)).toBe(true);
+    expect(getGrade(f.db, 6)?.active).toBe(false);
+  });
+
+  it('refuses to deactivate a grade that still has students or active groups', () => {
+    expect(() => updateGrade(f.db, f.admin, 2, { active: false }, AT)).toThrow('GRADE_IN_USE');
+    expect(() => updateGrade(f.db, f.admin, 1, { active: false }, AT)).toThrow('GRADE_IN_USE');
+    expect(getGrade(f.db, 2)?.active).toBe(true);
+    expect(getGrade(f.db, 1)?.active).toBe(true);
+  });
+
+  it('requires a positive price for the active billing mode only', () => {
+    expect(() =>
+      createGrade(f.db, f.admin, { name: 'بلا سعر', shortName: 'ب س', subscriptionPriceCents: 0, sessionPriceCents: 6000 }, AT, 'monthly'),
+    ).toThrow('INVALID_PRICE');
+    expect(() =>
+      createGrade(f.db, f.admin, { name: 'بلا سعر', shortName: 'ب س', subscriptionPriceCents: 60000, sessionPriceCents: 0 }, AT, 'per_session'),
+    ).toThrow('INVALID_PRICE');
+    const session = createGrade(
+      f.db,
+      f.admin,
+      { name: 'بالجلسة', shortName: 'ب ج', subscriptionPriceCents: 0, sessionPriceCents: 6000 },
+      AT,
+      'per_session',
+    );
+    expect(session.sessionPriceCents).toBe(6000);
+    expect(session.subscriptionPriceCents).toBe(0);
+  });
+
+  it('counts active groups per grade for the deactivation message', () => {
+    const grade = listGrades(f.db).find((g) => g.id === 1)!;
+    expect(grade.groupsCount).toBe(1);
+    const empty = listGrades(f.db).find((g) => g.id === 6)!;
+    expect(empty.groupsCount).toBe(0);
   });
 
   it('counts non-archived students per grade', () => {

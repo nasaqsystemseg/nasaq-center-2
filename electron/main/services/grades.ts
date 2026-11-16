@@ -12,6 +12,7 @@ interface GradeRow {
   sort: number;
   active: number;
   students_count?: number;
+  groups_count?: number;
 }
 
 function map(row: GradeRow): Grade {
@@ -24,13 +25,32 @@ function map(row: GradeRow): Grade {
     sort: row.sort,
     active: row.active === 1,
     studentsCount: row.students_count,
+    groupsCount: row.groups_count,
   };
+}
+
+export type BillingMode = 'monthly' | 'per_session';
+
+export interface GradeUsage {
+  students: number;
+  groups: number;
+}
+
+/** Active students and active groups that depend on a grade (deactivation guard). */
+export function gradeUsage(db: DB, id: number): GradeUsage {
+  const students = (
+    db.prepare("SELECT COUNT(*) AS n FROM students WHERE grade_id=? AND status!='archived'").get(id) as { n: number }
+  ).n;
+  const groups = (db.prepare("SELECT COUNT(*) AS n FROM groups WHERE grade_id=? AND status='active'").get(id) as { n: number }).n;
+  return { students, groups };
 }
 
 export function listGrades(db: DB, includeInactive = false): Grade[] {
   const rows = db
     .prepare(
-      `SELECT g.*, (SELECT COUNT(*) FROM students s WHERE s.grade_id=g.id AND s.status!='archived') AS students_count
+      `SELECT g.*,
+        (SELECT COUNT(*) FROM students s WHERE s.grade_id=g.id AND s.status!='archived') AS students_count,
+        (SELECT COUNT(*) FROM groups gr WHERE gr.grade_id=g.id AND gr.status='active') AS groups_count
        FROM grades g ${includeInactive ? '' : 'WHERE g.active=1'} ORDER BY g.sort, g.id`,
     )
     .all() as GradeRow[];
@@ -59,9 +79,25 @@ export interface GradeInput {
   active?: boolean;
 }
 
-export function createGrade(db: DB, actor: SessionUser, input: GradeInput, now: Date): Grade {
+/**
+ * Prices are integer piasters. The active billing mode must have a positive
+ * price; the other mode may be zero until it is switched on.
+ */
+function validatePrices(subscription: number, session: number, mode: BillingMode): void {
+  if (!Number.isInteger(subscription) || !Number.isInteger(session)) throw new Error('INVALID_INPUT');
+  if (subscription < 0 || session < 0) throw new Error('INVALID_INPUT');
+  if (mode === 'monthly' && subscription <= 0) throw new Error('INVALID_PRICE');
+  if (mode === 'per_session' && session <= 0) throw new Error('INVALID_PRICE');
+}
+
+function assertCanDeactivate(db: DB, id: number): void {
+  const usage = gradeUsage(db, id);
+  if (usage.students > 0 || usage.groups > 0) throw new Error('GRADE_IN_USE');
+}
+
+export function createGrade(db: DB, actor: SessionUser, input: GradeInput, now: Date, mode: BillingMode = 'monthly'): Grade {
   if (!input.name.trim() || !input.shortName.trim()) throw new Error('INVALID_INPUT');
-  if (input.subscriptionPriceCents < 0 || input.sessionPriceCents < 0) throw new Error('INVALID_INPUT');
+  validatePrices(input.subscriptionPriceCents, input.sessionPriceCents, mode);
   const at = now.toISOString();
   const id = db.transaction(() => {
     const sort = input.sort ?? Number((db.prepare('SELECT COALESCE(MAX(sort),0)+1 AS n FROM grades').get() as { n: number }).n);
@@ -78,12 +114,24 @@ export function createGrade(db: DB, actor: SessionUser, input: GradeInput, now: 
   return getGrade(db, id)!;
 }
 
-export function updateGrade(db: DB, actor: SessionUser, id: number, input: Partial<GradeInput>, now: Date): Grade {
+export function updateGrade(
+  db: DB,
+  actor: SessionUser,
+  id: number,
+  input: Partial<GradeInput>,
+  now: Date,
+  mode: BillingMode = 'monthly',
+): Grade {
   const before = getGrade(db, id);
   if (!before) throw new Error('NOT_FOUND:grade');
   if (input.name != null && !input.name.trim()) throw new Error('INVALID_INPUT');
   if (input.shortName != null && !input.shortName.trim()) throw new Error('INVALID_INPUT');
-  if ((input.subscriptionPriceCents ?? 0) < 0 || (input.sessionPriceCents ?? 0) < 0) throw new Error('INVALID_INPUT');
+  validatePrices(
+    input.subscriptionPriceCents ?? before.subscriptionPriceCents,
+    input.sessionPriceCents ?? before.sessionPriceCents,
+    mode,
+  );
+  if (input.active === false && before.active) assertCanDeactivate(db, id);
   const at = now.toISOString();
   db.transaction(() => {
     db.prepare(

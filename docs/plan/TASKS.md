@@ -453,8 +453,9 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-102 — Grades and prices management
 - Pts: 5 | Gate: G5 | Deps: T-100 | Spec: 5.4, 7, 8.13 | Image: s13
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- Delivered 2026-11-16: Settings → التحصيل والإعفاء → «الصفوف والأسعار» table + inline add/edit form (name, short name, both prices, sort, activate/deactivate), `grades.list` returns students/groups counts, `grades.create|update` receive the active billing mode from settings, `INVALID_PRICE` for the active mode, `GRADE_IN_USE` guard, dynamic billing-mode explanation, Arabic errors. Evidence: `docs/review/EVIDENCE/T-102.md`.
 - Defect F-03. Admin UI (Settings → التحصيل والإعفاء, section «الصفوف والأسعار»; amounts only for money_view): list, add, rename, short name, subscription price, per-session price, sort order, activate/deactivate. Prices apply to future payments only (existing payments keep their snapshot) with a clear notice.
 - Rules: cannot deactivate a grade that still has active students or groups (message lists counts); price validation (integer EGP/piasters, >0 for the active billing mode); every change logged with before/after; changing the billing system explains the effect.
 - Tests: service and component tests; e2e on the empty profile: add a grade, set prices, create student, pay and see the new amount.

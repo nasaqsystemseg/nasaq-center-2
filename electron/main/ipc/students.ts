@@ -62,7 +62,8 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
     output: unknownOutput,
     permission: 'settings.manage',
     write: true,
-    handler: (ctx, input) => createGrade(ctx.db, ctx.user!, input, ctx.now()),
+    handler: (ctx, input) =>
+      createGrade(ctx.db, ctx.user!, input, ctx.now(), ctx.settings.getString('collection.mode') as 'monthly' | 'per_session'),
   });
 
   registry.add('grades.update', {
@@ -80,7 +81,7 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
     write: true,
     handler: (ctx, input) => {
       const { id, ...changes } = input;
-      return updateGrade(ctx.db, ctx.user!, id, changes, ctx.now());
+      return updateGrade(ctx.db, ctx.user!, id, changes, ctx.now(), ctx.settings.getString('collection.mode') as 'monthly' | 'per_session');
     },
   });
 

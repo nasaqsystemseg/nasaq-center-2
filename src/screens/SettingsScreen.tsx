@@ -9,7 +9,9 @@ import {
   LayoutDashboard,
   Lock,
   Palette,
+  Pencil,
   Plus,
+  Power,
   RotateCcw,
   Save,
   Settings2,
@@ -27,11 +29,11 @@ import { Checkbox, Switch } from '@/components/ui/toggle';
 import { Popup } from '@/components/ui/popup';
 import { SidePanel } from '@/components/ui/side-panel';
 import { Banner, EmptyState, Skeleton } from '@/components/ui/feedback';
-import { invoke, useQuery } from '@/services/api';
+import { ApiError, invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatDateTime, today, addDays } from '@/lib/format';
+import { errorText, formatDateTime, formatMoney, parseMoneyToCents, today, addDays } from '@/lib/format';
 import { ADMIN_ONLY_KEYS, PERMISSION_LABELS, SECRETARY_DEFAULTS, type PermissionKey } from '@shared/permissions';
-import type { Group } from '@shared/types';
+import type { Grade, Group } from '@shared/types';
 
 interface UserRow {
   id: number;
@@ -83,6 +85,15 @@ interface BackupPreview {
   recoveryAvailable: boolean;
   usedRecoveryKey: boolean;
   error?: 'INVALID_BACKUP' | 'WRONG_KEY' | 'NO_RECOVERY_FILE';
+}
+
+interface GradeFormState {
+  id: number | null;
+  name: string;
+  shortName: string;
+  subscription: string;
+  session: string;
+  sort: string;
 }
 
 type Draft = Record<string, unknown>;
@@ -168,12 +179,21 @@ export function SettingsScreen() {
   const [cancelDate, setCancelDate] = useState(today());
   const [cancelReason, setCancelReason] = useState('');
   const [groupsBusy, setGroupsBusy] = useState(false);
+  const [gradeForm, setGradeForm] = useState<GradeFormState | null>(null);
+  const [gradeBusy, setGradeBusy] = useState(false);
 
   const { data: settings, loading } = useQuery<Draft>('settings.get');
   const { data: users, reload: reloadUsers } = useQuery<UserRow[]>('users.list', undefined, [], canUsers);
   const { data: backups, reload: reloadBackups } = useQuery<BackupEntry[]>('backup.list', undefined, [], canBackup);
   const { data: backupInfo, reload: reloadBackupInfo } = useQuery<BackupInfo>('backup.info', undefined, [], canBackup);
   const { data: groups } = useQuery<Group[]>('groups.list', undefined, [], tab === 'groups');
+  const canMoney = usePerm('money_view');
+  const { data: grades, reload: reloadGrades } = useQuery<Grade[]>(
+    'grades.list',
+    { includeInactive: true },
+    [],
+    tab === 'collection' && canManage,
+  );
 
   useEffect(() => {
     if (settings && Object.keys(baseline).length === 0) {
@@ -264,6 +284,70 @@ export function SettingsScreen() {
       toast('error', errorText(err));
     } finally {
       setGroupsBusy(false);
+    }
+  };
+
+  const openGradeForm = (grade?: Grade) => {
+    setGradeForm(
+      grade
+        ? {
+            id: grade.id,
+            name: grade.name,
+            shortName: grade.shortName,
+            subscription: grade.subscriptionPriceCents > 0 ? String(grade.subscriptionPriceCents / 100) : '',
+            session: grade.sessionPriceCents > 0 ? String(grade.sessionPriceCents / 100) : '',
+            sort: String(grade.sort),
+          }
+        : { id: null, name: '', shortName: '', subscription: '', session: '', sort: '' },
+    );
+  };
+
+  const saveGrade = async () => {
+    if (!gradeForm) return;
+    const name = gradeForm.name.trim();
+    const shortName = gradeForm.shortName.trim();
+    if (name.length < 2 || shortName.length < 1) return toast('error', 'اكتب اسم الصف واختصاره');
+    const subscription = gradeForm.subscription.trim() === '' ? 0 : parseMoneyToCents(gradeForm.subscription);
+    const session = gradeForm.session.trim() === '' ? 0 : parseMoneyToCents(gradeForm.session);
+    if (subscription == null || session == null) return toast('error', 'أدخل سعرًا صحيحًا');
+    const payload = {
+      name,
+      shortName,
+      subscriptionPriceCents: subscription,
+      sessionPriceCents: session,
+      sort: gradeForm.sort.trim() === '' ? undefined : Number(gradeForm.sort),
+    };
+    setGradeBusy(true);
+    try {
+      if (gradeForm.id) await invoke('grades.update', { id: gradeForm.id, ...payload });
+      else await invoke('grades.create', payload);
+      toast('success', gradeForm.id ? 'تم تحديث الصف' : 'تمت إضافة الصف');
+      setGradeForm(null);
+      reloadGrades();
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setGradeBusy(false);
+    }
+  };
+
+  const toggleGrade = async (grade: Grade) => {
+    setGradeBusy(true);
+    try {
+      await invoke('grades.update', { id: grade.id, active: !grade.active });
+      toast('success', grade.active ? 'تم إيقاف الصف' : 'تم تفعيل الصف');
+      reloadGrades();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'GRADE_IN_USE') {
+        toast(
+          'error',
+          `لا يمكن إيقاف الصف: ${grade.studentsCount ?? 0} طالب و${grade.groupsCount ?? 0} مجموعة مرتبطون به`,
+        );
+      } else {
+        toast('error', errorText(err));
+      }
+    } finally {
+      setGradeBusy(false);
     }
   };
 
@@ -475,7 +559,7 @@ export function SettingsScreen() {
               إعادة ضبط الإعدادات
             </Button>
             <Button variant="secondary" onClick={cancel} disabled={changedKeys.length === 0}>إلغاء</Button>
-            <Button icon={<Save size={16} />} onClick={() => void save()} loading={saving} disabled={!canManage || changedKeys.length === 0}>
+            <Button data-testid="settings-save" icon={<Save size={16} />} onClick={() => void save()} loading={saving} disabled={!canManage || changedKeys.length === 0}>
               حفظ الإعدادات
             </Button>
           </div>
@@ -490,6 +574,7 @@ export function SettingsScreen() {
             <button
               key={item.key}
               type="button"
+              data-testid={`settings-tab-${item.key}`}
               onClick={() => setTab(item.key)}
               className={`mb-0.5 flex w-full items-center gap-2 rounded-[9px] px-3 py-2.5 text-right text-[12px] font-semibold transition-colors ${
                 tab === item.key ? 'bg-primary-50 text-primary-700' : 'text-ink-body hover:bg-neutral-bg'
@@ -762,6 +847,11 @@ export function SettingsScreen() {
                         { value: 'per_session', label: 'بالحصة — سعر الحصة' },
                       ]}
                     />
+                    <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[11px] leading-5 text-primary-700">
+                      {str(draft['collection.mode'], 'monthly') === 'monthly'
+                        ? 'في النظام الشهري يُحصَّل سعر الاشتراك الشهري للصف، وتُسجَّل الحصص للحضور فقط. تغيير النظام لا يغيّر الدفعات السابقة.'
+                        : 'في نظام الحصص يُحصَّل سعر الحصة مضروبًا في عدد الحصص، ويُتابع رصيد الحصص لكل طالب. تغيير النظام لا يغيّر الدفعات السابقة.'}
+                    </div>
                     <div className="grid grid-cols-2 gap-3">
                       <Input label="فترة السماح (يوم)" type="number" min={0} max={31} value={String(num(draft['collection.graceDays'], 7))} onChange={(e) => set('collection.graceDays', Number(e.target.value))} className="num" />
                       <Input label="الحصص المسموح بدينها" type="number" min={0} max={30} value={String(num(draft['collection.debtSessions'], 1))} onChange={(e) => set('collection.debtSessions', Number(e.target.value))} className="num" />
@@ -794,6 +884,143 @@ export function SettingsScreen() {
                     />
                     <Banner tone="info">الإعفاء من صلاحيات الأدمن فقط، وكل تغيير يُسجَّل في سجل العمليات.</Banner>
                   </Section>
+                  <div className="col-span-2">
+                    <Section title="الصفوف والأسعار">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] text-ink-muted">
+                          الأسعار بالجنيه وتُطبَّق على الدفعات الجديدة فقط؛ الدفعات السابقة تحتفظ بالمبلغ المسجّل وقت الدفع.
+                        </p>
+                        <Button data-testid="grade-add" size="sm" icon={<Plus size={14} />} onClick={() => openGradeForm()}>
+                          إضافة صف
+                        </Button>
+                      </div>
+                      {!canMoney && <Banner tone="info">أسعار الصفوف تظهر لمن لديه صلاحية عرض المبالغ فقط.</Banner>}
+                      {gradeForm && (
+                        <div className="rounded-card border border-primary-600/30 bg-primary-50/40 p-3">
+                          <div className="grid grid-cols-2 gap-3">
+                            <Input
+                              data-testid="grade-name"
+                              label="اسم الصف"
+                              value={gradeForm.name}
+                              onChange={(e) => setGradeForm({ ...gradeForm, name: e.target.value })}
+                              autoFocus
+                            />
+                            <Input
+                              data-testid="grade-short"
+                              label="الاختصار"
+                              value={gradeForm.shortName}
+                              onChange={(e) => setGradeForm({ ...gradeForm, shortName: e.target.value })}
+                            />
+                            <Input
+                              data-testid="grade-subscription-price"
+                              label="سعر الاشتراك الشهري (ج.م)"
+                              inputMode="decimal"
+                              className="num"
+                              value={gradeForm.subscription}
+                              onChange={(e) => setGradeForm({ ...gradeForm, subscription: e.target.value })}
+                            />
+                            <Input
+                              data-testid="grade-session-price"
+                              label="سعر الحصة (ج.م)"
+                              inputMode="decimal"
+                              className="num"
+                              value={gradeForm.session}
+                              onChange={(e) => setGradeForm({ ...gradeForm, session: e.target.value })}
+                            />
+                            <Input
+                              data-testid="grade-sort"
+                              label="الترتيب"
+                              type="number"
+                              min={0}
+                              className="num"
+                              value={gradeForm.sort}
+                              onChange={(e) => setGradeForm({ ...gradeForm, sort: e.target.value })}
+                            />
+                          </div>
+                          <div className="mt-3 flex items-center justify-end gap-2">
+                            <span className="me-auto text-[10px] text-ink-muted">
+                              {str(draft['collection.mode'], 'monthly') === 'monthly'
+                                ? 'سعر الاشتراك مطلوب في النظام الشهري.'
+                                : 'سعر الحصة مطلوب في نظام الحصص.'}
+                            </span>
+                            <Button variant="secondary" size="sm" onClick={() => setGradeForm(null)}>
+                              إلغاء
+                            </Button>
+                            <Button data-testid="grade-save" size="sm" onClick={() => void saveGrade()} loading={gradeBusy}>
+                              حفظ الصف
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                      {!grades && <Skeleton className="h-24" />}
+                      {grades && grades.length === 0 && (
+                        <EmptyState title="لا توجد صفوف" description="أضف أول صف من زر «إضافة صف»." icon={<GraduationCap size={24} />} />
+                      )}
+                      {grades && grades.length > 0 && (
+                        <div className="overflow-hidden rounded-card border border-line">
+                          <table className="w-full text-right">
+                            <thead className="bg-tablehead text-[11px] font-semibold text-ink-muted">
+                              <tr>
+                                <th className="px-3 py-2">الصف</th>
+                                <th className="px-3 py-2">الاشتراك</th>
+                                <th className="px-3 py-2">الحصة</th>
+                                <th className="px-3 py-2">الطلاب</th>
+                                <th className="px-3 py-2">المجموعات</th>
+                                <th className="px-3 py-2">الحالة</th>
+                                <th className="px-3 py-2" />
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-line/60">
+                              {grades.map((grade) => (
+                                <tr key={grade.id} data-testid="grade-row" className={grade.active ? '' : 'opacity-60'}>
+                                  <td className="px-3 py-2">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[13px] font-semibold text-ink-strong">{grade.name}</span>
+                                      <Chip color="primary">{grade.shortName}</Chip>
+                                    </div>
+                                  </td>
+                                  <td className="num px-3 py-2 text-[12px] text-ink-body">
+                                    {canMoney ? formatMoney(grade.subscriptionPriceCents) : '—'}
+                                  </td>
+                                  <td className="num px-3 py-2 text-[12px] text-ink-body">
+                                    {canMoney ? formatMoney(grade.sessionPriceCents) : '—'}
+                                  </td>
+                                  <td className="num px-3 py-2 text-[12px] text-ink-body">{grade.studentsCount ?? 0}</td>
+                                  <td className="num px-3 py-2 text-[12px] text-ink-body">{grade.groupsCount ?? 0}</td>
+                                  <td className="px-3 py-2">
+                                    <Chip color={grade.active ? 'success' : 'neutral'}>{grade.active ? 'نشط' : 'موقوف'}</Chip>
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    <div className="flex items-center justify-end gap-1">
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`تعديل ${grade.name}`}
+                                        title="تعديل"
+                                        onClick={() => openGradeForm(grade)}
+                                      >
+                                        <Pencil size={14} />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={grade.active ? `إيقاف ${grade.name}` : `تفعيل ${grade.name}`}
+                                        title={grade.active ? 'إيقاف' : 'تفعيل'}
+                                        loading={gradeBusy}
+                                        onClick={() => void toggleGrade(grade)}
+                                      >
+                                        <Power size={14} />
+                                      </Button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </Section>
+                  </div>
                 </div>
               )}
 

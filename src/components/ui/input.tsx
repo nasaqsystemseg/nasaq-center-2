@@ -45,12 +45,14 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   compact?: boolean;
 }
 
-export function Select({ label, options, placeholder, error, compact, className = '', ...rest }: SelectProps) {
+export function Select({ label, options, placeholder, error, compact, className = '', id, ...rest }: SelectProps) {
+  const selectId = id ?? `sel-${Math.random().toString(36).slice(2, 8)}`;
   return (
     <div className="flex flex-col gap-1.5">
-      {label && <span className="text-xs font-semibold text-ink-body">{label}</span>}
+      {label && <label htmlFor={selectId} className="text-xs font-semibold text-ink-body">{label}</label>}
       <div className="relative">
         <select
+          id={selectId}
           className={`w-full appearance-none rounded-control border bg-surface ps-3 pe-9 text-sm text-ink-strong focus:outline-none focus:ring-2 focus:ring-primary-600/30 ${compact ? 'h-9' : 'h-field'} ${error ? 'border-danger' : 'border-line'} ${className}`}
           {...rest}
         >
@@ -72,12 +74,15 @@ export function Textarea({
   label,
   error,
   className = '',
+  id,
   ...rest
 }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string; error?: string }) {
+  const areaId = id ?? `ta-${Math.random().toString(36).slice(2, 8)}`;
   return (
     <div className="flex flex-col gap-1.5">
-      {label && <span className="text-xs font-semibold text-ink-body">{label}</span>}
+      {label && <label htmlFor={areaId} className="text-xs font-semibold text-ink-body">{label}</label>}
       <textarea
+        id={areaId}
         className={`min-h-24 w-full rounded-control border bg-surface p-3 text-sm text-ink-strong placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-primary-600/30 ${error ? 'border-danger' : 'border-line'} ${className}`}
         {...rest}
       />

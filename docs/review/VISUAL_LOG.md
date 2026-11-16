@@ -76,3 +76,21 @@ header row), added toolbar and summary strip, app background token vs reference 
 
 Reviewer: building agent (C-011 — the design-checker subagent call failed with a
 provider usage-limit error). Independent re-score required in T-117.
+
+## T-102 — Grades and prices (2026-11-16)
+
+Profile: `artifacts/visual-profile` (demo seed, visuals only) · commit: T-102 working tree
+
+| Capture | Reference | Ratio | Result | Scores (L/S/C/T/D) | Avg |
+| --- | --- | ---: | --- | --- | ---: |
+| `settings.png` | s13 | 5.18% | PASS | 4/4/5/5/4 | 4.4 |
+| `settings-collection.png` | s13 (grades table is an addition; consistency review) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `settings-grade-form.png` | s13 (inline form is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+
+The grades section reuses the table header token, 52 px rows, Chip badges,
+44 px fields, card radius and the primary gradient button. Accepted difference:
+the inline edit form replaces the table while open, so the page scrolls rather
+than opening a modal.
+
+Reviewer: building agent (C-011 — design-checker unavailable). Independent
+re-score required in T-117.
