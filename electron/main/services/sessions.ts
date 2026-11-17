@@ -371,11 +371,13 @@ export function getSessionDetail(db: DB, settings: SettingsService, sessionId: n
 
   const attendanceRows = db
     .prepare(
-      `SELECT a.*, s.code, s.name, g.name AS grade_name, gr.name AS group_name, u.display_name AS recorded_by_name
+      `SELECT a.*, s.code, s.name, g.name AS grade_name, gr.name AS group_name, u.display_name AS recorded_by_name,
+              cu.display_name AS cancelled_by_name
        FROM attendances a JOIN students s ON s.id=a.student_id
        LEFT JOIN grades g ON g.id=s.grade_id LEFT JOIN groups gr ON gr.id=(SELECT group_id FROM student_group_assignments WHERE student_id=s.id AND to_date IS NULL ORDER BY id DESC LIMIT 1)
        LEFT JOIN users u ON u.id=a.recorded_by
-       WHERE a.session_id=? AND a.cancelled_at IS NULL ORDER BY a.id ASC`,
+       LEFT JOIN users cu ON cu.id=a.cancelled_by
+       WHERE a.session_id=? ORDER BY a.id ASC`,
     )
     .all(sessionId) as {
     id: number;
@@ -393,8 +395,11 @@ export function getSessionDetail(db: DB, settings: SettingsService, sessionId: n
     recorded_by_name: string | null;
     cancelled_at: string | null;
     cancel_reason: string | null;
+    cancelled_by_name: string | null;
   }[];
-  const attendanceByStudent = new Map(attendanceRows.map((a) => [a.student_id, a]));
+  // The roster badge shows the active registration only; cancelled rows stay in
+  // `attendances` so the edit view can render them struck-through.
+  const attendanceByStudent = new Map(attendanceRows.filter((a) => !a.cancelled_at).map((a) => [a.student_id, a]));
 
   const rosterStudentRows =
     rosterIds.length > 0
@@ -456,6 +461,7 @@ function mapAttendance(row: {
   recorded_by_name: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
+  cancelled_by_name: string | null;
 }): AttendanceRow {
   return {
     id: row.id,
@@ -473,5 +479,6 @@ function mapAttendance(row: {
     recordedByName: row.recorded_by_name,
     cancelledAt: row.cancelled_at,
     cancelReason: row.cancel_reason,
+    cancelledByName: row.cancelled_by_name,
   };
 }

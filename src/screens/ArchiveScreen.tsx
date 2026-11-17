@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Ban,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -8,7 +9,9 @@ import {
   FileSpreadsheet,
   FileText,
   Info,
+  MoreVertical,
   PencilLine,
+  Plus,
   RotateCcw,
   UserPlus,
   Users,
@@ -24,6 +27,7 @@ import { useQuery } from '@/services/api';
 import { buildTableHtml, exportPdf, exportTable } from '@/services/export';
 import { useAppStore, usePerm } from '@/store/app';
 import { formatDateLong, formatTime12, monthLabel, today, weekdayName, errorText } from '@/lib/format';
+import { AddAttendanceDialog, CancelAttendanceDialog, EditAttendanceDialog } from '@/components/attendance/AttendanceEditDialogs';
 import type { AttendanceRow, SessionListItem } from '@shared/types';
 
 interface ArchiveDay {
@@ -61,6 +65,9 @@ const ACTION_LABEL: Record<string, string> = {
   'attendance.register': 'تسجيل حضور',
   'attendance.undo': 'إلغاء تسجيل',
   'attendance.edit': 'تعديل حضور',
+  'attendance.update': 'تعديل حالة حضور',
+  'attendance.add': 'إضافة تسجيل',
+  'attendance.cancel': 'إلغاء تسجيل',
   'attendance.makeup': 'تسجيل تعويض',
   'sessions.edit': 'تعديل حصة',
 };
@@ -74,19 +81,32 @@ function statusMeta(day: ArchiveDay) {
 
 export function ArchiveScreen() {
   const toast = useAppStore((s) => s.toast);
+  const bootstrap = useAppStore((s) => s.bootstrap);
   const canExport = usePerm('reports.export');
+  const canEdit = usePerm('attendance.edit_after_end');
+  const isAdmin = bootstrap?.user?.role === 'admin';
+  const allowLate = bootstrap?.settings['attendance.allowLate'] === true;
   const [exporting, setExporting] = useState(false);
   const [month, setMonth] = useState(today().slice(0, 7));
   const [date, setDate] = useState(today());
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [tab, setTab] = useState('all');
+  const [editMode, setEditMode] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [editRow, setEditRow] = useState<AttendanceRow | null>(null);
 
-  const { data: monthData, loading: monthLoading } = useQuery<{ days: ArchiveDay[]; summary: MonthSummary }>(
+  const { data: monthData, loading: monthLoading, reload: reloadMonth } = useQuery<{ days: ArchiveDay[]; summary: MonthSummary }>(
     'archive.days',
     { month },
     [month],
   );
-  const { data: day, loading: dayLoading } = useQuery<DayDetail>('archive.day', { date }, [date]);
+  const { data: day, loading: dayLoading, reload: reloadDay } = useQuery<DayDetail>('archive.day', { date }, [date]);
+
+  const refreshDay = () => {
+    reloadDay();
+    reloadMonth();
+  };
 
   const days = monthData?.days ?? [];
   const sessions = day?.sessions ?? [];
@@ -113,19 +133,20 @@ export function ArchiveScreen() {
 
   const attendanceRows = useMemo(() => {
     if (!activeSession) return [];
-    if (tab === 'present') return activeSession.attendance.filter((a) => a.status === 'present' || a.status === 'late');
-    if (tab === 'absent') return activeSession.attendance.filter((a) => a.status === 'absent');
-    if (tab === 'makeup') return activeSession.attendance.filter((a) => a.type === 'makeup');
+    if (tab === 'present') return activeSession.attendance.filter((a) => !a.cancelledAt && (a.status === 'present' || a.status === 'late'));
+    if (tab === 'absent') return activeSession.attendance.filter((a) => !a.cancelledAt && a.status === 'absent');
+    if (tab === 'makeup') return activeSession.attendance.filter((a) => !a.cancelledAt && a.type === 'makeup');
     return activeSession.attendance;
   }, [activeSession, tab]);
 
   const attendanceCounts = useMemo(() => {
     const rows = activeSession?.attendance ?? [];
+    const active = rows.filter((a) => !a.cancelledAt);
     return {
       all: rows.length,
-      present: rows.filter((a) => a.status === 'present' || a.status === 'late').length,
-      absent: rows.filter((a) => a.status === 'absent').length,
-      makeup: rows.filter((a) => a.type === 'makeup').length,
+      present: active.filter((a) => a.status === 'present' || a.status === 'late').length,
+      absent: active.filter((a) => a.status === 'absent').length,
+      makeup: active.filter((a) => a.type === 'makeup').length,
     };
   }, [activeSession]);
 
@@ -328,18 +349,37 @@ export function ArchiveScreen() {
                       <div className="text-xs font-bold text-ink-strong">تفاصيل {activeSession.groupName}</div>
                       <div className="num text-[10px] text-ink-muted">{formatTime12(activeSession.startTime)} - {formatTime12(activeSession.endTime)}</div>
                     </div>
-                    <Tabs
-                      variant="pill"
-                      value={tab}
-                      onChange={setTab}
-                      items={[
-                        { key: 'all', label: `الكل (${attendanceCounts.all})` },
-                        { key: 'present', label: `حضر (${attendanceCounts.present})` },
-                        { key: 'absent', label: `غاب (${attendanceCounts.absent})` },
-                        { key: 'makeup', label: `تعويض (${attendanceCounts.makeup})` },
-                      ]}
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Tabs
+                        variant="pill"
+                        value={tab}
+                        onChange={setTab}
+                        items={[
+                          { key: 'all', label: `الكل (${attendanceCounts.all})` },
+                          { key: 'present', label: `حضر (${attendanceCounts.present})` },
+                          { key: 'absent', label: `غاب (${attendanceCounts.absent})` },
+                          { key: 'makeup', label: `تعويض (${attendanceCounts.makeup})` },
+                        ]}
+                      />
+                      {canEdit && (
+                        <Button
+                          variant={editMode ? 'primary' : 'secondary'}
+                          size="sm"
+                          icon={<PencilLine size={14} />}
+                          data-testid="archive-edit-toggle"
+                          onClick={() => setEditMode((v) => !v)}
+                        >
+                          {editMode ? 'إنهاء التعديل' : 'تعديل الحضور'}
+                        </Button>
+                      )}
+                    </div>
                   </div>
+                  {editMode && (
+                    <div className="flex items-center gap-2 border-b border-warning-border bg-warning-bg/40 px-4 py-2 text-[11px] font-semibold text-warning">
+                      <Info size={13} />
+                      وضع التعديل — جميع التعديلات مسجلة. استخدم ⋮ بجانب أي تسجيل لتغيير الحالة أو إلغائه.
+                    </div>
+                  )}
                   <table className="w-full border-collapse text-right">
                     <thead className="bg-tablehead">
                       <tr className="h-10 border-b border-line text-[12px] text-ink-muted">
@@ -350,13 +390,14 @@ export function ArchiveScreen() {
                         <th className="px-3 font-semibold">وقت التسجيل</th>
                         <th className="px-3 font-semibold">تم التسجيل بواسطة</th>
                         <th className="px-3 font-semibold">ملاحظات</th>
+                        <th className="px-3 font-semibold">إجراءات</th>
                       </tr>
                     </thead>
                     <tbody>
                       {attendanceRows.map((row, index) => (
-                        <tr key={row.id} className="h-11 border-b border-line/50 text-[12px]">
+                        <tr key={row.id} className={`h-11 border-b border-line/50 text-[12px] ${row.cancelledAt ? 'bg-neutral-bg/30' : ''}`}>
                           <td className="num px-3 text-ink-muted">{index + 1}</td>
-                          <td className="px-3 font-semibold text-ink-strong">{row.name}</td>
+                          <td className={`px-3 font-semibold ${row.cancelledAt ? 'text-ink-faint line-through' : 'text-ink-strong'}`}>{row.name}</td>
                           <td className="num px-3 text-ink-muted">{row.code}</td>
                           <td className="px-3">
                             {row.cancelledAt ? (
@@ -374,17 +415,54 @@ export function ArchiveScreen() {
                           <td className="num px-3 text-[11px] text-ink-muted">{row.recordedAt ? formatTime12(row.recordedAt) : '—'}</td>
                           <td className="px-3 text-[11px] text-ink-muted">{row.recordedByName ?? 'لم يسجل'}</td>
                           <td className="px-3 text-[11px] text-ink-muted">
-                            {row.cancelReason ?? (row.makesUpSessionId ? `تعويض عن حصة #${row.makesUpSessionId}` : '—')}
+                            {row.cancelledAt
+                              ? `ألغاه ${row.cancelledByName ?? '—'}${row.cancelledAt ? ` · ${formatTime12(row.cancelledAt)}` : ''} — ${row.cancelReason ?? ''}`
+                              : row.makesUpSessionId
+                                ? `تعويض عن حصة #${row.makesUpSessionId}`
+                                : '—'}
+                          </td>
+                          <td className="px-3">
+                            {canEdit && !row.cancelledAt ? (
+                              <button
+                                type="button"
+                                aria-label={`إجراءات ${row.name}`}
+                                title="إجراءات التسجيل"
+                                onClick={() => setEditRow(row)}
+                                className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-primary-50 hover:text-ink-strong"
+                              >
+                                <MoreVertical size={15} />
+                              </button>
+                            ) : (
+                              <span className="text-ink-faint">—</span>
+                            )}
                           </td>
                         </tr>
                       ))}
                       {attendanceRows.length === 0 && (
                         <tr>
-                          <td colSpan={7} className="py-8 text-center text-xs text-ink-muted">لا توجد سجلات في هذا التصنيف</td>
+                          <td colSpan={8} className="py-8 text-center text-xs text-ink-muted">لا توجد سجلات في هذا التصنيف</td>
                         </tr>
                       )}
                     </tbody>
                   </table>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2">
+                    {canEdit ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<Plus size={14} />}
+                        data-testid="archive-add-open"
+                        onClick={() => setAddOpen(true)}
+                      >
+                        إضافة تسجيل
+                      </Button>
+                    ) : (
+                      <span />
+                    )}
+                    <span className="text-[10px] text-ink-muted">
+                      {attendanceRows.length} تسجيل
+                    </span>
+                  </div>
                   <div className="border-t border-warning-border bg-warning-bg/40 px-4 py-2 text-center text-[10px] text-warning">
                     <Info size={12} className="me-1 inline" />
                     ملاحظة: جميع التعديلات مسجلة ويمكن الرجوع إليها في سجل التعديلات
@@ -421,9 +499,32 @@ export function ArchiveScreen() {
           <Card>
             <div className="border-b border-line px-3 py-2.5 text-xs font-bold text-ink-strong">إجراءات سريعة</div>
             <div className="grid grid-cols-3 gap-1.5 p-2.5">
-              <QuickAction icon={<PencilLine size={15} />} label="تعديل الحضور" onClick={() => toast('info', 'استخدم شاشة الحضور للتعديل')} />
-              <QuickAction icon={<UserPlus size={15} />} label="إضافة تسجيل" onClick={() => toast('info', 'افتح شاشة الحضور لتسجيل طالب')} />
-              <QuickAction icon={<RotateCcw size={15} />} label="تعويض" tone="danger" onClick={() => toast('info', 'افتح شاشة الحضور لتسجيل تعويض')} />
+              <QuickAction
+                icon={<PencilLine size={15} />}
+                label="تعديل الحضور"
+                onClick={() => {
+                  if (!canEdit) return toast('warning', 'لا تملك صلاحية تعديل الحضور بعد الإنهاء');
+                  setEditMode(true);
+                }}
+              />
+              <QuickAction
+                icon={<UserPlus size={15} />}
+                label="إضافة تسجيل"
+                onClick={() => {
+                  if (!canEdit || !activeSession) return toast('warning', 'اختر حصة أولًا');
+                  setAddOpen(true);
+                }}
+              />
+              <QuickAction
+                icon={<Ban size={15} />}
+                label="إلغاء تسجيل"
+                tone="danger"
+                onClick={() => {
+                  if (!isAdmin) return toast('warning', 'إلغاء التسجيل متاح للأدمن فقط');
+                  if (!activeSession) return toast('warning', 'اختر حصة أولًا');
+                  setCancelOpen(true);
+                }}
+              />
             </div>
           </Card>
 
@@ -462,6 +563,28 @@ export function ArchiveScreen() {
           تم تسجيل {day.summary.edits} تعديلًا في هذا اليوم — راجع سجل التعديلات للتأكد.
         </Banner>
       )}
+
+      <EditAttendanceDialog
+        row={editRow}
+        open={editRow != null}
+        onClose={() => setEditRow(null)}
+        onChanged={refreshDay}
+        allowLate={allowLate}
+      />
+
+      <AddAttendanceDialog
+        sessionId={activeSession?.id ?? null}
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onAdded={refreshDay}
+      />
+
+      <CancelAttendanceDialog
+        rows={activeSession?.attendance ?? []}
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        onChanged={refreshDay}
+      />
     </>
   );
 }

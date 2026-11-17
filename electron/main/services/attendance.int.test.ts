@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFixture, AT, type Fixture } from './test-fixture';
 import {
+  addAttendanceToFinished,
   cancelAttendance,
   getSessionStudentCard,
   registerAttendance,
@@ -8,7 +9,7 @@ import {
   undoLastRegistration,
   updateAttendance,
 } from './attendance';
-import { endSession, getSessionSummary } from './sessions';
+import { endSession, getSessionDetail, getSessionSummary } from './sessions';
 import { startSession } from './sessions';
 
 let f: Fixture;
@@ -144,5 +145,96 @@ describe('attendance — undo, edit and cancel', () => {
     expect(counters).toMatchObject({ present: 1, absent: 0, makeup: 1, notYet: 1, total: 2 });
     endSession(f.db, f.admin, f.sessionId, AT);
     expect(sessionCounters(f.db, f.sessionId)).toMatchObject({ present: 1, absent: 1, notYet: 0, total: 2 });
+  });
+});
+
+describe('attendance — edits on a finished session', () => {
+  it('adds a missing registration after the end and recomputes the counters', () => {
+    startSession(f.db, f.admin, f.sessionId, AT);
+    endSession(f.db, f.admin, f.sessionId, AT);
+    expect(sessionCounters(f.db, f.sessionId)).toMatchObject({ present: 0, absent: 2, notYet: 0 });
+
+    const id = addAttendanceToFinished(
+      f.db,
+      f.settings,
+      f.admin,
+      { sessionId: f.sessionId, code: 1001, status: 'present', reason: 'إضافة بعد الإنهاء' },
+      AT,
+    );
+
+    const row = f.db.prepare('SELECT status, type, cancelled_at FROM attendances WHERE id=?').get(id) as {
+      status: string;
+      type: string;
+      cancelled_at: string | null;
+    };
+    expect(row).toEqual({ status: 'present', type: 'regular', cancelled_at: null });
+    expect(sessionCounters(f.db, f.sessionId)).toMatchObject({ present: 1, absent: 1, notYet: 0 });
+    const log = f.db.prepare("SELECT details_json FROM logs WHERE action='attendance.add'").get() as {
+      details_json: string;
+    };
+    expect(JSON.parse(log.details_json)).toMatchObject({
+      sessionId: f.sessionId,
+      studentId: f.students[0]!.id,
+      reason: 'إضافة بعد الإنهاء',
+      after: { status: 'present', type: 'regular' },
+    });
+  });
+
+  it('adds a makeup registration after the end', () => {
+    startSession(f.db, f.admin, f.sessionId, AT);
+    endSession(f.db, f.admin, f.sessionId, AT);
+    addAttendanceToFinished(
+      f.db,
+      f.settings,
+      f.admin,
+      { sessionId: f.sessionId, code: 1003, type: 'makeup', status: 'present' },
+      AT,
+    );
+    expect(sessionCounters(f.db, f.sessionId)).toMatchObject({ present: 0, absent: 2, makeup: 1 });
+  });
+
+  it('rejects an upcoming session, an unknown code and a duplicate registration', () => {
+    expect(() =>
+      addAttendanceToFinished(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT),
+    ).toThrow('SESSION_NOT_RUNNING');
+
+    startSession(f.db, f.admin, f.sessionId, AT);
+    endSession(f.db, f.admin, f.sessionId, AT);
+    expect(() =>
+      addAttendanceToFinished(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 9999 }, AT),
+    ).toThrow('INVALID_STUDENT');
+
+    addAttendanceToFinished(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
+    expect(() =>
+      addAttendanceToFinished(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT),
+    ).toThrow('DUPLICATE:attendance');
+  });
+
+  it('returns a student to «لم يسجل» when their registration is cancelled', () => {
+    const { attendanceId } = register(1001);
+    endSession(f.db, f.admin, f.sessionId, AT);
+    expect(sessionCounters(f.db, f.sessionId)).toMatchObject({ present: 1, absent: 1, notYet: 0 });
+
+    cancelAttendance(f.db, f.admin, attendanceId, 'سُجل بالخطأ', AT);
+
+    expect(sessionCounters(f.db, f.sessionId)).toMatchObject({ present: 0, absent: 1, notYet: 1, total: 2 });
+    const detail = getSessionDetail(f.db, f.settings, f.sessionId, AT);
+    const cancelled = detail.attendances.find((a) => a.id === attendanceId)!;
+    expect(cancelled).toMatchObject({ cancelReason: 'سُجل بالخطأ', cancelledByName: 'مدير النظام' });
+    expect(detail.roster.find((r) => r.code === 1001)?.attendance).toBeNull();
+  });
+
+  it('lets the admin edit an auto-generated absence', () => {
+    startSession(f.db, f.admin, f.sessionId, AT);
+    endSession(f.db, f.admin, f.sessionId, AT);
+    const absence = f.db
+      .prepare("SELECT id FROM attendances WHERE session_id=? AND student_id=? AND status='absent'")
+      .get(f.sessionId, f.students[1]!.id) as { id: number };
+
+    updateAttendance(f.db, f.settings, f.admin, absence.id, { status: 'present', reason: 'حضر متأخرًا وسُجل غياب' }, AT);
+
+    expect(sessionCounters(f.db, f.sessionId)).toMatchObject({ present: 1, absent: 1, notYet: 0 });
+    const row = f.db.prepare('SELECT status FROM attendances WHERE id=?').get(absence.id) as { status: string };
+    expect(row.status).toBe('present');
   });
 });

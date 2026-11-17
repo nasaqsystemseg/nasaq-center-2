@@ -462,8 +462,9 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-103 — Attendance edit mode and archive actions
 - Pts: 8 | Gate: G5 | Deps: T-101 | Spec: 5.5, 5.6, 8.5, 8.6 | Image: s05, s06
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- Delivered 2026-11-17: edit mode on finished sessions in both the Attendance screen (automatic, gated by `attendance.edit_after_end`) and the Archive (toggle), with the «وضع التعديل — جميع التعديلات مسجلة» banner; shared dialogs for add registration (present/makeup, search by code or name), change status (present/absent/late) and cancel registration (admin, mandatory reason); per-row ⋮ menu; cancelled rows struck through with who/when/why and the student returns to «لم يسجل»; auto-generated absences converted in place; every edit logged and surfaced in «سجل التعديلات» plus the orange day dot. Evidence: `docs/review/EVIDENCE/T-103.md`.
 - Defect F-04. Today the Archive buttons «تعديل الحضور» and «إضافة تسجيل» only show a toast telling the user to use the Attendance screen, while the Attendance screen disables finished sessions: there is no way to edit a finished session, add a missing registration, change a status, or cancel a registration (`attendance.update/add/cancel` have no caller).
 - Implement per spec: finished sessions open in Edit Mode (banner «وضع التعديل — جميع التعديلات مسجلة») from both the Archive session table and the Attendance screen. Actions: add registration (present or makeup, with student search by code/name), change status present↔absent (↔late when enabled), **cancel registration** (admin only, mandatory reason; row shown struck-through with who/when/why) replacing any «حذف» wording, per-row ⋮ menu, bulk none. Permission `attendance.editAfterEnd` for secretaries (default on, revocable) and cancel for admin only; every edit logged with before/after and shown in «سجل التعديلات» and the orange day dot.
 - Counters and summaries recompute after each edit; absences auto-generated at end are editable; cancelled registrations return the student to «لم يسجل».

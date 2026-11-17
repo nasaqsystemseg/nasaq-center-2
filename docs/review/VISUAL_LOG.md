@@ -94,3 +94,30 @@ than opening a modal.
 
 Reviewer: building agent (C-011 — design-checker unavailable). Independent
 re-score required in T-117.
+
+## T-103 — Attendance edit mode and archive actions (2026-11-17)
+
+Profile: `artifacts/visual-profile` (demo seed, visuals only) · commit: T-103 working tree
+
+| Capture | Reference | Ratio | Result | Scores (L/S/C/T/D) | Avg |
+| --- | --- | ---: | --- | --- | ---: |
+| `attendance.png` | s05 | 5.94% | PASS | 4/4/5/5/4 | 4.4 |
+| `attendance-edit.png` | s05 (edit mode is an addition; consistency review) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `attendance-edit-dialog.png` | s05 (dialog is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `archive.png` | s06 | 5.02% | PASS | 4/4/5/5/4 | 4.4 |
+| `archive-edit.png` / `archive-edited.png` | s06 (edit mode is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `archive-add-dialog.png` | s06 (dialog is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+
+The edit surfaces reuse the warning banner, Chip badges, table header token with
+44 px rows, ⋮ icon button and the primary/secondary buttons; no new colours or
+sizes were introduced. `archive-edited.png` shows the full loop after one status
+change: toast, edit-log row «تعديل حالة حضور · أحمد سامي 04:49 م», orange day dot
+and recomputed counters (1 حاضر / 173 غائب).
+
+Accepted differences: the references have no edit mode, ⋮ menu or edit log, so
+those surfaces are additions judged for system consistency only. The
+auto-generated absence row reads «تم التسجيل بواسطة: لم يسجل» (recorded_by is
+NULL by design); a «تلقائي» label is left as polish.
+
+Reviewer: building agent (C-011 — design-checker unavailable). Independent
+re-score required in T-117.

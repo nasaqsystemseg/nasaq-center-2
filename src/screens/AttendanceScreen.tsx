@@ -7,6 +7,8 @@ import {
   ChevronDown,
   Clock3,
   History,
+  MoreVertical,
+  PencilLine,
   PlayCircle,
   Search,
   Users,
@@ -26,7 +28,8 @@ import { HandoutDialog } from '@/components/handouts/HandoutDialog';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateLong, formatMoney, formatTime12, percent, today } from '@/lib/format';
-import type { SessionDetail, SessionListItem } from '@shared/types';
+import { AddAttendanceDialog, EditAttendanceDialog } from '@/components/attendance/AttendanceEditDialogs';
+import type { AttendanceRow, SessionDetail, SessionListItem } from '@shared/types';
 
 interface PayTarget {
   id: number;
@@ -99,6 +102,9 @@ export function AttendanceScreen() {
   const canPay = usePerm('collection.register_payment');
   const canHandout = usePerm('handouts.reserve');
   const canMoney = usePerm('money_view');
+  const canEditAfterEnd = usePerm('attendance.edit_after_end');
+  const bootstrap = useAppStore((s) => s.bootstrap);
+  const allowLate = bootstrap?.settings['attendance.allowLate'] === true;
 
   const { data: sessions, loading: sessionsLoading, reload: reloadSessions } = useQuery<SessionListItem[]>('sessions.list', { date: todayDate }, [todayDate]);
   const [sessionId, setSessionId] = useState<number | null>(null);
@@ -111,6 +117,8 @@ export function AttendanceScreen() {
   const [search, setSearch] = useState('');
   const [showOps, setShowOps] = useState(false);
   const [studentId, setStudentId] = useState<number | null>(null);
+  const [editRow, setEditRow] = useState<AttendanceRow | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const [payStudent, setPayStudent] = useState<PayTarget | null>(null);
   const [handoutStudent, setHandoutStudent] = useState<{ id: number; name: string; code: number; gradeId: number | null; gradeName?: string | null; action: HandoutAction } | null>(null);
   const [last, setLast] = useState<{ name: string; code: number; status: string; at: string } | null>(null);
@@ -136,6 +144,8 @@ export function AttendanceScreen() {
   const { data: alertsData } = useQuery<{ items: AlertRow[]; total: number }>('alerts.list', { limit: 5 });
 
   const selected = sessions?.find((s) => s.id === sessionId) ?? null;
+  const editMode = selected?.status === 'finished' && canEditAfterEnd;
+  const entryLocked = !canRegister || selected?.status === 'cancelled' || (selected?.status === 'finished' && !canEditAfterEnd);
   const smartAlerts = useMemo(
     () => (alertsData?.items ?? []).filter((a) => a.type === 'absence' || a.type === 'info').slice(0, 3),
     [alertsData],
@@ -180,14 +190,25 @@ export function AttendanceScreen() {
     if (!sessionId || !card || busy) return;
     setBusy(true);
     try {
-      const result = await invoke<RegisterResult>('attendance.register', {
-        sessionId,
-        code: card.code,
-        makeup: makeup || undefined,
-      });
+      if (editMode) {
+        await invoke('attendance.add', {
+          sessionId,
+          code: card.code,
+          status: 'present',
+          type: makeup ? 'makeup' : 'regular',
+          reason: 'إضافة تسجيل بعد نهاية الحصة',
+        });
+        toast('success', `تمت إضافة ${makeup ? 'تعويض' : 'حضور'} ${card.name}`);
+      } else {
+        const result = await invoke<RegisterResult>('attendance.register', {
+          sessionId,
+          code: card.code,
+          makeup: makeup || undefined,
+        });
+        setLast({ name: result.card.name, code: result.card.code, status: makeup ? 'تعويض' : 'حضر', at: new Date().toISOString() });
+        toast('success', `تم تسجيل ${makeup ? 'تعويض' : 'حضور'} ${result.card.name}`);
+      }
       beep();
-      setLast({ name: result.card.name, code: result.card.code, status: makeup ? 'تعويض' : 'حضر', at: new Date().toISOString() });
-      toast('success', `تم تسجيل ${makeup ? 'تعويض' : 'حضور'} ${result.card.name}`);
       setCode('');
       setCard(null);
       setCardError(null);
@@ -256,13 +277,10 @@ export function AttendanceScreen() {
   };
 
   const registrations = useMemo(
-    () =>
-      (detail?.attendances ?? [])
-        .filter((a) => !a.cancelledAt)
-        .slice()
-        .sort((a, b) => (b.recordedAt ?? '').localeCompare(a.recordedAt ?? '')),
+    () => (detail?.attendances ?? []).slice().sort((a, b) => (b.recordedAt ?? '').localeCompare(a.recordedAt ?? '')),
     [detail],
   );
+  const activeRegistrations = useMemo(() => registrations.filter((row) => !row.cancelledAt), [registrations]);
 
   const filteredRoster = useMemo(
     () => (detail?.roster ?? []).filter((s) => !search || s.name.includes(search) || String(s.code).includes(search)),
@@ -398,9 +416,9 @@ export function AttendanceScreen() {
             </Card>
 
             <Card>
-              <CardHeader title="تسجيلات الحضور" action={<span className="num text-[10px] text-ink-muted">{registrations.length}</span>} />
+              <CardHeader title="تسجيلات الحضور" action={<span className="num text-[10px] text-ink-muted">{activeRegistrations.length}</span>} />
               <div className="max-h-[210px] overflow-y-auto">
-                {registrations.slice(0, 8).map((row) => (
+                {activeRegistrations.slice(0, 8).map((row) => (
                   <div key={row.id} className="flex items-center justify-between gap-2 border-b border-line/50 px-3 py-2 text-[10px] last:border-0">
                     <span className="num text-ink-faint">{row.recordedAt ? formatTime12(row.recordedAt) : '—'}</span>
                     <span className="min-w-0 flex-1 truncate font-semibold text-ink-body">{row.name}</span>
@@ -433,7 +451,7 @@ export function AttendanceScreen() {
                     {selected ? `${formatTime12(selected.startTime)} - ${formatTime12(selected.endTime)}` : '—'}
                   </div>
                   <div className="mt-1 text-[10px] text-ink-muted">
-                    {stats.total} طالب · {registrations.length} تسجيل
+                    {stats.total} طالب · {activeRegistrations.length} تسجيل
                   </div>
                 </div>
               </div>
@@ -448,6 +466,11 @@ export function AttendanceScreen() {
 
             {!detailLoading && !detailError && (
               <>
+                {editMode && (
+                  <Banner tone="warning" icon={<PencilLine size={15} />}>
+                    وضع التعديل — جميع التعديلات مسجلة. أضف التسجيلات الناقصة أو عدّل حالة أي طالب من قائمة الحصة.
+                  </Banner>
+                )}
                 <Card className={`p-4 ${card ? 'border-primary-200' : ''}`}>
                   {card ? (
                     <div className="animate-fade">
@@ -508,12 +531,14 @@ export function AttendanceScreen() {
                         setCardError(null);
                       }}
                       onSubmit={submit}
-                      disabled={!canRegister || selected?.status === 'finished' || selected?.status === 'cancelled'}
+                      disabled={entryLocked}
                       error={Boolean(cardError)}
                       hint={
                         cardError ??
                         (selected?.status === 'finished'
-                          ? 'الحصة منتهية — استخدم شاشة الأرشيف لتعديل الحضور'
+                          ? canEditAfterEnd
+                            ? 'وضع التعديل — اكتب الكود ثم اضغط Enter لإضافة تسجيل ناقص'
+                            : 'الحصة منتهية — لا تملك صلاحية تعديل الحضور بعد الإنهاء'
                           : selected?.status === 'cancelled'
                             ? 'الحصة ملغية — لا يمكن تسجيل الحضور'
                             : 'اضغط Enter للتسجيل')
@@ -528,7 +553,7 @@ export function AttendanceScreen() {
                       icon={<CheckCircle2 size={20} />}
                       onClick={() => (card ? void register(!card.inGroup && !card.inSession && selected?.kind !== 'extra_open') : submit())}
                       loading={busy}
-                      disabled={!canRegister || !sessionId || selected?.status === 'finished' || selected?.status === 'cancelled'}
+                      disabled={entryLocked || !sessionId}
                     >
                       تسجيل حضور
                     </Button>
@@ -545,7 +570,7 @@ export function AttendanceScreen() {
                         setCardError(null);
                       }}
                       onSubmit={submit}
-                      disabled={!canRegister || selected?.status === 'finished' || selected?.status === 'cancelled'}
+                      disabled={entryLocked}
                     />
                   </div>
                   <div className="flex flex-1 flex-col gap-2">
@@ -596,9 +621,20 @@ export function AttendanceScreen() {
                         </>
                       )}
                     </div>
-                    <Button variant="ghost" size="sm" onClick={() => void undo()} disabled={registrations.length === 0}>
+                    <Button variant="ghost" size="sm" onClick={() => void undo()} disabled={activeRegistrations.length === 0}>
                       تراجع عن آخر تسجيل
                     </Button>
+                    {editMode && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<Users size={14} />}
+                        data-testid="attendance-add-open"
+                        onClick={() => setAddOpen(true)}
+                      >
+                        إضافة تسجيل
+                      </Button>
+                    )}
                     {selected?.status === 'upcoming' && canRegister && (
                       <Button variant="secondary" size="sm" icon={<PlayCircle size={14} />} onClick={async () => {
                         try {
@@ -647,50 +683,87 @@ export function AttendanceScreen() {
             <div className="min-h-0 flex-1 overflow-y-auto">
               {tab === 'roster' &&
                 filteredRoster.map((student) => (
-                  <button
+                  <div
                     key={student.studentId}
-                    type="button"
-                    onClick={() => setStudentId(student.studentId)}
-                    className="flex w-full items-center justify-between gap-2 border-b border-line/50 px-4 py-2.5 text-right hover:bg-primary-50/40"
+                    className="flex items-center gap-1 border-b border-line/50 px-2 hover:bg-primary-50/40"
                   >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="num flex h-7 w-9 shrink-0 items-center justify-center rounded-md bg-neutral-bg text-[10px] font-bold text-ink-muted">{student.code}</span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-xs font-semibold text-ink-body">{student.name}</span>
-                        {student.hasReservedHandout && <span className="text-[9px] font-semibold text-warning">حاجز مذكرة</span>}
+                    <button
+                      type="button"
+                      onClick={() => setStudentId(student.studentId)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pe-2 text-right"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="num flex h-7 w-9 shrink-0 items-center justify-center rounded-md bg-neutral-bg text-[10px] font-bold text-ink-muted">{student.code}</span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-semibold text-ink-body">{student.name}</span>
+                          {student.hasReservedHandout && <span className="text-[9px] font-semibold text-warning">حاجز مذكرة</span>}
+                        </span>
                       </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1.5">
-                      <PaymentChip state={student.paymentState} size="sm" />
-                      {student.attendance ? (
-                        <Chip color={student.attendance.status === 'absent' ? 'danger' : student.attendance.status === 'late' ? 'warning' : 'success'} size="sm">
-                          {student.attendance.status === 'absent' ? 'غائب' : student.attendance.status === 'late' ? 'متأخر' : 'حضر'}
-                        </Chip>
-                      ) : (
-                        <Chip color="neutral" size="sm">—</Chip>
-                      )}
-                    </span>
-                  </button>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <PaymentChip state={student.paymentState} size="sm" />
+                        {student.attendance ? (
+                          <Chip color={student.attendance.status === 'absent' ? 'danger' : student.attendance.status === 'late' ? 'warning' : 'success'} size="sm">
+                            {student.attendance.status === 'absent' ? 'غائب' : student.attendance.status === 'late' ? 'متأخر' : 'حضر'}
+                          </Chip>
+                        ) : (
+                          <Chip color="neutral" size="sm">—</Chip>
+                        )}
+                      </span>
+                    </button>
+                    {editMode && student.attendance && (
+                      <button
+                        type="button"
+                        aria-label={`إجراءات ${student.name}`}
+                        title="إجراءات التسجيل"
+                        onClick={() => setEditRow(student.attendance)}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-primary-50 hover:text-ink-strong"
+                      >
+                        <MoreVertical size={15} />
+                      </button>
+                    )}
+                  </div>
                 ))}
               {tab === 'log' &&
                 registrations
                   .filter((row) => !search || row.name.includes(search) || String(row.code).includes(search))
                   .map((row) => (
-                    <button
+                    <div
                       key={row.id}
-                      type="button"
-                      onClick={() => setStudentId(row.studentId)}
-                      className="flex w-full items-center justify-between gap-2 border-b border-line/50 px-4 py-2.5 text-right hover:bg-primary-50/40"
+                      className="flex items-center gap-1 border-b border-line/50 px-2 hover:bg-primary-50/40"
                     >
-                      <span className="num text-[10px] text-ink-faint">{row.recordedAt ? formatTime12(row.recordedAt) : '—'}</span>
-                      <span className="min-w-0 flex-1 text-right">
-                        <span className="block truncate text-xs font-semibold text-ink-body">{row.name}</span>
-                        <span className="num block text-[9px] text-ink-faint">({row.code})</span>
-                      </span>
-                      <Chip size="sm" color={row.type === 'makeup' ? 'purple' : 'success'}>
-                        {row.type === 'makeup' ? 'تعويض' : row.status === 'late' ? 'متأخر' : 'حضر'}
-                      </Chip>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => setStudentId(row.studentId)}
+                        className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pe-2 text-right"
+                      >
+                        <span className="num text-[10px] text-ink-faint">{row.recordedAt ? formatTime12(row.recordedAt) : '—'}</span>
+                        <span className="min-w-0 flex-1 text-right">
+                          <span className={`block truncate text-xs font-semibold ${row.cancelledAt ? 'text-ink-faint line-through' : 'text-ink-body'}`}>{row.name}</span>
+                          <span className="num block text-[9px] text-ink-faint">
+                            ({row.code})
+                            {row.cancelledAt && row.cancelReason ? ` · ألغاه ${row.cancelledByName ?? '—'}: ${row.cancelReason}` : ''}
+                          </span>
+                        </span>
+                        {row.cancelledAt ? (
+                          <Chip size="sm" color="neutral">ملغي</Chip>
+                        ) : (
+                          <Chip size="sm" color={row.type === 'makeup' ? 'purple' : 'success'}>
+                            {row.type === 'makeup' ? 'تعويض' : row.status === 'late' ? 'متأخر' : 'حضر'}
+                          </Chip>
+                        )}
+                      </button>
+                      {editMode && !row.cancelledAt && (
+                        <button
+                          type="button"
+                          aria-label={`إجراءات ${row.name}`}
+                          title="إجراءات التسجيل"
+                          onClick={() => setEditRow(row)}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-primary-50 hover:text-ink-strong"
+                        >
+                          <MoreVertical size={15} />
+                        </button>
+                      )}
+                    </div>
                   ))}
               {(tab === 'roster' ? filteredRoster.length : registrations.length) === 0 && (
                 <EmptyState title={tab === 'roster' ? 'لا يوجد طلاب في القائمة' : 'لا توجد تسجيلات بعد'} />
@@ -735,6 +808,27 @@ export function AttendanceScreen() {
           resetFocus();
         }}
         onDone={refreshAll}
+      />
+
+      <EditAttendanceDialog
+        row={editRow}
+        open={editRow != null}
+        onClose={() => {
+          setEditRow(null);
+          resetFocus();
+        }}
+        onChanged={refreshAll}
+        allowLate={allowLate}
+      />
+
+      <AddAttendanceDialog
+        sessionId={sessionId}
+        open={addOpen}
+        onClose={() => {
+          setAddOpen(false);
+          resetFocus();
+        }}
+        onAdded={refreshAll}
       />
     </>
   );

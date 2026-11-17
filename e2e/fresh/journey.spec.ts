@@ -112,6 +112,32 @@ test('a new center can operate a full day from an empty profile', async () => {
     // 9. The finished session is visible in the archive.
     await goTo(page, 'archive');
     await expect(page.getByText('مجموعة الاختبار').first()).toBeVisible();
+
+    // 10. Edit mode on the finished session: change a status.
+    await page.getByTestId('archive-edit-toggle').click();
+    await expect(page.getByText(/وضع التعديل — جميع التعديلات مسجلة/)).toBeVisible();
+    await page.getByRole('button', { name: 'إجراءات طالب الاختبار' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'غائب', exact: true }).click();
+    await expect(page.getByText('غاب', { exact: true }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'إجراءات طالب الاختبار' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'حاضر', exact: true }).click();
+    await expect(page.getByText('حضر', { exact: true }).first()).toBeVisible();
+
+    // 11. Cancel the registration with a mandatory reason (admin only).
+    await page.getByRole('button', { name: 'إجراءات طالب الاختبار' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'إلغاء التسجيل', exact: true }).click();
+    await page.getByTestId('attendance-cancel-reason').fill('سُجل بالخطأ');
+    await page.getByTestId('attendance-cancel-confirm').click();
+    await expect(page.getByText('ملغي', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/ألغاه/)).toBeVisible();
+
+    // 12. Add the registration back and see the edit trail.
+    await page.getByTestId('archive-add-open').click();
+    await page.getByTestId('attendance-add-search').fill('طالب الاختبار');
+    await page.getByRole('dialog').getByText('طالب الاختبار').first().click();
+    await page.getByTestId('attendance-add-confirm').click();
+    await expect(page.getByText('حضر', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/تم تسجيل \d+ تعديلًا/)).toBeVisible();
   } finally {
     await app.close();
   }

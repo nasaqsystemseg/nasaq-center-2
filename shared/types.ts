@@ -134,6 +134,7 @@ export interface AttendanceRow {
   recordedByName: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
+  cancelledByName: string | null;
 }
 
 export interface SessionDetail extends SessionListItem {
