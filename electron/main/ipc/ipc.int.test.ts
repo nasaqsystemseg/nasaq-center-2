@@ -10,6 +10,7 @@ import { IpcRegistry, type AppPaths } from './registry';
 import { registerHandlers } from './handlers';
 import { writeLog } from '../services/logs';
 import { updateUser } from '../services/users';
+import { registerExemption } from '../services/payments';
 
 const DEVICE_ID = '0123456789abcdef01234567';
 const TEST_KEY = fs.readFileSync(path.resolve('docs/dev/test-license.txt'), 'utf8').trim();
@@ -150,6 +151,50 @@ describe('ipc — channel registry', () => {
     expect(secretaryItems[0]!.phone).toBeNull();
     expect(secretaryItems[0]!.payment.amountDueCents).toBe(0);
     expect(secretaryItems[0]!.payment.state).not.toBe('exempt');
+  });
+
+  it('keeps exemptions invisible and unreachable for a secretary', async () => {
+    const student = f.students[0]!;
+    registerExemption(
+      f.db,
+      f.admin,
+      { studentId: student.id, type: 'full', fromMonth: '2026-01', reason: 'حالة اجتماعية' },
+      AT,
+    );
+
+    // Admin sees the exemption and the exempt state.
+    const adminList = await registry.invoke('exemptions.list', { studentId: student.id });
+    expect(adminList.ok).toBe(true);
+    expect((adminList as { data: { type: string; reason: string }[] }).data).toMatchObject([
+      { type: 'full', reason: 'حالة اجتماعية' },
+    ]);
+    const exemptionId = (adminList as { data: { id: number }[] }).data[0]!.id;
+    const adminStudent = await registry.invoke('students.get', { id: student.id });
+    expect((adminStudent as { data: { payment: { state: string } } }).data.payment.state).toBe('exempt');
+
+    // The secretary cannot list, create or cancel exemptions, and the student reads as paid.
+    auth.current = f.secretary;
+    expect(await registry.invoke('exemptions.list', { studentId: student.id })).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+    expect(
+      await registry.invoke('exemptions.create', {
+        studentId: student.id,
+        type: 'full',
+        fromMonth: '2026-02',
+        reason: 'محاولة',
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    expect(await registry.invoke('exemptions.cancel', { id: exemptionId, reason: 'محاولة' })).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+    const secretaryStudent = await registry.invoke('students.get', { id: student.id });
+    expect((secretaryStudent as { data: { payment: { state: string; exemptionPercent: number } } }).data.payment).toMatchObject({
+      state: 'paid',
+      exemptionPercent: 0,
+    });
   });
 
   it('wraps writes and their log row in one transaction', async () => {

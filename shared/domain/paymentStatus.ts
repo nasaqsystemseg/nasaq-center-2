@@ -65,6 +65,27 @@ export function exemptionForMonth(exemptions: ExemptionRow[], month: string): Ex
   );
 }
 
+export interface MonthCharge {
+  month: string;
+  amount: number;
+  /** 100 for a full exemption, the discount for a percent one, 0 otherwise. */
+  percent: number;
+}
+
+/**
+ * THE single source of truth for what a subscription month costs after
+ * exemptions. Used by the payment service and by the pay dialogs so the
+ * estimate always equals the recorded amount.
+ */
+export function subscriptionCharges(priceCents: number, months: string[], exemptions: ExemptionRow[]): MonthCharge[] {
+  return months.map((month) => {
+    const exemption = exemptionForMonth(exemptions, month);
+    if (exemption?.type === 'full') return { month, amount: 0, percent: 100 };
+    const percent = exemption?.type === 'percent' ? (exemption.percent ?? 0) : 0;
+    return { month, amount: applyPercent(priceCents, percent), percent };
+  });
+}
+
 export function firstDueMonth(registeredAt: string, startAfterDay = 15): string {
   const date = parseDateOnly(registeredAt);
   const base = monthKeyOf(date);

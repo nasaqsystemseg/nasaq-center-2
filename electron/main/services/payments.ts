@@ -3,9 +3,9 @@ import type { SettingsService } from './settings';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
 import { loadPaymentContext, paymentStatusForStudent, statusForStudent } from './paymentStatus';
-import { applyPercent } from '@shared/domain/money';
 import { addMonths, currentMonthKey, isValidMonth } from '@shared/domain/time';
-import { exemptionForMonth, nextPaymentMonths } from '@shared/domain/paymentStatus';
+import { nextPaymentMonths, subscriptionCharges } from '@shared/domain/paymentStatus';
+import type { Exemption } from '@shared/types';
 
 export interface RegisterPaymentInput {
   studentId: number;
@@ -116,12 +116,11 @@ export function registerSubscriptionPayment(
     if (exists) throw new Error('ALREADY_PAID');
   }
 
-  const receipts = candidates.map((month) => {
-    const ex = exemptionForMonth(ctx.exemptions.get(student.id) ?? [], month);
-    if (ex?.type === 'full') return { month, amount: 0, percent: 100 };
-    const percent = ex?.type === 'percent' ? ex.percent ?? 0 : 0;
-    return { month, amount: applyPercent(grade.subscription_price_cents, percent), percent };
-  });
+  const receipts = subscriptionCharges(grade.subscription_price_cents, candidates, ctx.exemptions.get(student.id) ?? []).map((charge) => ({
+    month: charge.month,
+    amount: charge.amount,
+    percent: charge.percent,
+  }));
   const total = custom ? input.customAmountCents! : receipts.reduce((acc, r) => acc + r.amount, 0);
   const receipt = nextReceipt(db);
   const ids: number[] = [];
@@ -481,13 +480,48 @@ export function cancelExemption(db: DB, actor: SessionUser, id: number, reason: 
   })();
 }
 
-export function listExemptions(db: DB, studentId?: number): Record<string, unknown>[] {
-  return db
+export function listExemptions(db: DB, studentId?: number): Exemption[] {
+  const rows = db
     .prepare(
-      `SELECT e.*, s.name AS student_name, s.code AS student_code FROM exemptions e JOIN students s ON s.id=e.student_id
-       ${studentId ? 'WHERE e.student_id=?' : ''} ORDER BY e.id DESC`,
+      `SELECT e.*, s.name AS student_name, s.code AS student_code, u.display_name AS created_by_name
+       FROM exemptions e
+       JOIN students s ON s.id=e.student_id
+       LEFT JOIN users u ON u.id=e.created_by
+       ${studentId ? 'WHERE e.student_id=?' : ''}
+       ORDER BY e.id DESC`,
     )
-    .all(...(studentId ? [studentId] : [])) as Record<string, unknown>[];
+    .all(...(studentId ? [studentId] : [])) as {
+    id: number;
+    student_id: number;
+    student_name: string;
+    student_code: number;
+    type: 'full' | 'percent';
+    percent: number | null;
+    from_month: string;
+    to_month: string | null;
+    reason: string;
+    status: 'active' | 'cancelled';
+    created_at: string;
+    cancelled_at: string | null;
+    cancel_reason: string | null;
+    created_by_name: string | null;
+  }[];
+  return rows.map((r) => ({
+    id: r.id,
+    studentId: r.student_id,
+    studentName: r.student_name,
+    studentCode: r.student_code,
+    type: r.type,
+    percent: r.percent,
+    fromMonth: r.from_month,
+    toMonth: r.to_month,
+    reason: r.reason,
+    status: r.status,
+    createdAt: r.created_at,
+    cancelledAt: r.cancelled_at,
+    cancelReason: r.cancel_reason,
+    createdByName: r.created_by_name,
+  }));
 }
 
 export function paymentStatusFor(db: DB, settings: SettingsService, studentId: number, now: Date) {

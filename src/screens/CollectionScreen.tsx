@@ -25,7 +25,8 @@ import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatMoney, formatTime12, monthLabel } from '@/lib/format';
 import { successTone } from '@/lib/sound';
-import type { Grade, PaymentOperation, StudentDetail, StudentListItem } from '@shared/types';
+import type { Exemption, Grade, PaymentOperation, StudentDetail, StudentListItem } from '@shared/types';
+import { subscriptionCharges } from '@shared/domain/paymentStatus';
 
 interface PaymentStatusData {
   state: 'paid' | 'due' | 'late' | 'exempt' | 'not_due';
@@ -100,6 +101,12 @@ export function CollectionScreen() {
     [gradeId, rosterSearch],
   );
   const { data: recent, reload: reloadRecent } = useQuery<PaymentOperation[]>('payments.recent', { limit: 7 }, []);
+  const { data: exemptions } = useQuery<Exemption[]>(
+    'exemptions.list',
+    { studentId: student?.id ?? 0 },
+    [student?.id],
+    Boolean(student && canMoney),
+  );
 
   const resetFocus = useCallback(() => {
     window.setTimeout(() => inputRef.current?.focus(), 50);
@@ -111,11 +118,16 @@ export function CollectionScreen() {
 
   const unpaid = months?.unpaid ?? [];
   const selectedMonths = useMemo(() => unpaid.slice(0, monthsCount), [unpaid, monthsCount]);
+  const charges = useMemo(
+    () => (price ? subscriptionCharges(price.subscription, selectedMonths, exemptions ?? []) : []),
+    [price, selectedMonths, exemptions],
+  );
   const estimated = useMemo(() => {
     if (!price) return 0;
     if (mode === 'per_session') return price.session * sessionsCount;
-    return price.subscription * Math.max(1, selectedMonths.length);
-  }, [price, mode, sessionsCount, selectedMonths.length]);
+    return charges.reduce((acc, charge) => acc + charge.amount, 0);
+  }, [price, mode, sessionsCount, charges]);
+  const discounted = charges.filter((charge) => charge.percent > 0);
 
   const state = status?.state ?? null;
   const canRegister = Boolean(student && status && state !== 'paid' && state !== 'exempt' && state !== 'not_due' && canPay);
@@ -391,6 +403,11 @@ export function CollectionScreen() {
                   <div className="mt-2 flex items-center justify-between border-t border-line/60 pt-2">
                     <span className="text-[10px] text-ink-muted">الإجمالي المتوقع</span>
                     <b className="num text-sm text-primary-800">{formatMoney(estimated)}</b>
+                  </div>
+                )}
+                {canMoney && discounted.length > 0 && (
+                  <div className="mt-1 text-[10px] font-semibold text-purple">
+                    إعفاء مطبق: {discounted.map((charge) => `${monthLabel(charge.month)} — ${charge.percent}%`).join(' · ')}
                   </div>
                 )}
               </Card>

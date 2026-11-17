@@ -43,7 +43,7 @@ export function PaymentChip({ state, size = 'md' }: { state: 'paid' | 'due' | 'l
     paid: { color: 'success' as const, label: 'مدفوع' },
     due: { color: 'warning' as const, label: 'مستحق' },
     late: { color: 'danger' as const, label: 'متأخر' },
-    exempt: { color: 'neutral' as const, label: 'معفي' },
+    exempt: { color: 'purple' as const, label: 'معفي' },
     not_due: { color: 'success' as const, label: 'مدفوع' },
     active: { color: 'success' as const, label: 'نشط' },
     cancelled: { color: 'danger' as const, label: 'ملغي' },

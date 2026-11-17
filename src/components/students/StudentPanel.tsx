@@ -7,6 +7,7 @@ import {
   CreditCard,
   PencilLine,
   Phone,
+  ShieldCheck,
   User,
   Wallet,
   Archive,
@@ -20,9 +21,10 @@ import { EmptyState, ErrorState, ProgressRing, Skeleton } from '@/components/ui/
 import { BarChartBox } from '@/components/ui/charts';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatDateShort, formatDateTime, formatMoney, percent } from '@/lib/format';
-import type { StudentDetail } from '@shared/types';
+import { errorText, formatDateShort, formatDateTime, formatMoney, monthLabel, percent } from '@/lib/format';
+import type { Exemption, StudentDetail } from '@shared/types';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
+import { ExemptionDialog } from '@/components/payments/ExemptionDialog';
 
 const TABS = [
   { key: 'data', label: 'البيانات', icon: <User size={16} /> },
@@ -62,14 +64,26 @@ export function StudentPanel({
   const [savingNotes, setSavingNotes] = useState(false);
   const [cancelPaymentId, setCancelPaymentId] = useState<number | null>(null);
   const [reasonOpen, setReasonOpen] = useState(false);
+  const [exemptionOpen, setExemptionOpen] = useState(false);
+  const [cancelExemptionId, setCancelExemptionId] = useState<number | null>(null);
+  const [cancelExemptionOpen, setCancelExemptionOpen] = useState(false);
   const canMoney = usePerm('money_view');
   const canEdit = usePerm('students.edit');
   const canPay = usePerm('collection.register_payment');
   const canArchive = usePerm('students.archive');
   const canCancelPayment = usePerm('payments.cancel');
+  const canManageExemptions = usePerm('exemptions.manage');
+  const settings = useAppStore((s) => s.bootstrap?.settings ?? {});
+  const exemptionEnabled = settings['collection.exemptionEnabled'] !== false;
   const toast = useAppStore((s) => s.toast);
 
   const { data, loading, error, reload } = useQuery<StudentDetail>('students.get', { id: studentId ?? 0 }, [studentId, open]);
+  const { data: exemptions, reload: reloadExemptions } = useQuery<Exemption[]>(
+    'exemptions.list',
+    { studentId: studentId ?? 0 },
+    [studentId, open, tab],
+    canManageExemptions && tab === 'payments',
+  );
 
   useEffect(() => {
     if (open) {
@@ -224,11 +238,76 @@ export function StudentPanel({
 
           {tab === 'payments' && (
             <div className="flex flex-col gap-3">
-              {canPay && (
-                <Button onClick={() => onPay(data)} icon={<Wallet size={16} />} fullWidth>
-                  تسجيل دفعة جديدة
-                </Button>
+              <div className="flex gap-2">
+                {canPay && (
+                  <Button
+                    onClick={() => onPay(data)}
+                    icon={<Wallet size={16} />}
+                    fullWidth
+                    disabled={data.payment.state === 'exempt'}
+                  >
+                    تسجيل دفعة جديدة
+                  </Button>
+                )}
+                {canManageExemptions && exemptionEnabled && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setExemptionOpen(true)}
+                    icon={<ShieldCheck size={16} />}
+                    fullWidth
+                    data-testid="exemption-open"
+                  >
+                    إعفاء
+                  </Button>
+                )}
+              </div>
+              {data.payment.state === 'exempt' && (
+                <div className="rounded-[9px] border border-purple-border bg-purple-bg/50 px-3 py-2 text-[11px] font-semibold text-purple">
+                  الطالب معفي من الاشتراك حاليًا — لا يمكن تسجيل دفعة حتى ينتهي الإعفاء أو يُلغى.
+                </div>
               )}
+
+              {canManageExemptions && (exemptions ?? []).length > 0 && (
+                <Card>
+                  <CardHeader title="الإعفاءات" subtitle={`${(exemptions ?? []).filter((e) => e.status === 'active').length} نشط`} />
+                  <div className="max-h-[260px] overflow-y-auto">
+                    {canMoney && (exemptions ?? []).map((exemption) => (
+                      <div key={exemption.id} className={`border-b border-line/50 px-4 py-2.5 last:border-0 ${exemption.status === 'cancelled' ? 'bg-neutral-bg/30' : ''}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <Chip color="purple" size="sm">
+                              {exemption.type === 'full' ? 'إعفاء كامل' : `خصم ${exemption.percent ?? 0}%`}
+                            </Chip>
+                            <span className="text-[11px] font-semibold text-ink-body">
+                              {monthLabel(exemption.fromMonth)} — {exemption.toMonth ? monthLabel(exemption.toMonth) : 'مفتوح'}
+                            </span>
+                          </div>
+                          {exemption.status === 'cancelled' ? (
+                            <Chip color="danger" size="sm">ملغي</Chip>
+                          ) : (
+                            <button
+                              type="button"
+                              className="text-[10px] font-semibold text-danger hover:underline"
+                              data-testid="exemption-cancel"
+                              onClick={() => {
+                                setCancelExemptionId(exemption.id);
+                                setCancelExemptionOpen(true);
+                              }}
+                            >
+                              إلغاء
+                            </button>
+                          )}
+                        </div>
+                        <div className="mt-1 text-[10px] text-ink-muted">
+                          {exemption.reason}
+                          {exemption.status === 'cancelled' && exemption.cancelReason ? ` · أُلغي: ${exemption.cancelReason}` : ''}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              )}
+
               <Card>
                 <CardHeader title="سجل المدفوعات" subtitle={`${data.payments.length} عملية`} />
                 <div className="max-h-[500px] overflow-y-auto">
@@ -355,6 +434,36 @@ export function StudentPanel({
               toast('success', 'تم إلغاء عملية الدفع');
               setReasonOpen(false);
               reload();
+              onChanged?.();
+            })
+            .catch((err) => toast('error', errorText(err)));
+        }}
+      />
+
+      <ExemptionDialog
+        open={exemptionOpen}
+        onClose={() => setExemptionOpen(false)}
+        student={data ? { id: data.id, name: data.name, code: data.code } : null}
+        onCreated={() => {
+          reload();
+          reloadExemptions();
+          onChanged?.();
+        }}
+      />
+
+      <ReasonPopup
+        open={cancelExemptionOpen}
+        onClose={() => setCancelExemptionOpen(false)}
+        title="إلغاء الإعفاء"
+        hint="سيعود الطالب إلى حالة الدفع الطبيعية، ويبقى الإعفاء في السجل بحالته الملغاة."
+        onConfirm={(reason) => {
+          if (!cancelExemptionId) return;
+          void invoke('exemptions.cancel', { id: cancelExemptionId, reason })
+            .then(() => {
+              toast('success', 'تم إلغاء الإعفاء');
+              setCancelExemptionOpen(false);
+              reload();
+              reloadExemptions();
               onChanged?.();
             })
             .catch((err) => toast('error', errorText(err)));

@@ -472,8 +472,9 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-104 — Exemptions (admin)
 - Pts: 5 | Gate: G5 | Deps: T-102 | Spec: 5.3, 8.3, 8.13 | Image: s03, s07
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- Delivered 2026-11-17: `ExemptionDialog` (type limited by `collection.exemptionType`, percent, Arabic month selects, optional end month, mandatory reason), «إعفاء» button and «الإعفاءات» card with reason-required cancel in the student panel, purple exempt banner and disabled pay button, `subscriptionCharges()` as the single source of truth for discounted months used by the service and both pay UIs, typed `Exemption[]` list, `exemptions.list` moved to `exemptions.manage` so secretaries can never see exemptions. Evidence: `docs/review/EVIDENCE/T-104.md`.
 - Defect F-05. Build the UI for `exemptions.create/list/cancel`: in the student panel (Payments tab, admin only) «إعفاء» with type full/percent, from month, optional to month, mandatory reason; list of exemptions with end/cancel action (reason). Respect settings `collection.exemptionEnabled` and `exemptionType` (T-107).
 - Secretary: never sees exemptions anywhere; an exempt student shows as «مدفوع». Admin sees «معفي» chip in the students table, collection card (purple) and filters; percent exemptions reduce the amount shown in the pay dialog.
 - Tests: payment-status function with exemptions (already unit-tested) plus service/IPC redaction test, component test, e2e as admin and as secretary.

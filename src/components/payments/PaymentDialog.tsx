@@ -8,6 +8,8 @@ import { Chip } from '@/components/ui/chip';
 import { invoke, useQuery } from '@/services/api';
 import { errorText, formatMoney, monthLabel, parseMoneyToCents } from '@/lib/format';
 import { useAppStore, usePerm } from '@/store/app';
+import { subscriptionCharges } from '@shared/domain/paymentStatus';
+import type { Exemption } from '@shared/types';
 
 interface MonthsData {
   current: string;
@@ -56,6 +58,12 @@ export function PaymentDialog({
     student?.id,
   ]);
   const { data: price } = useQuery<GradePrice>('grades.price', { id: student?.gradeId ?? 0 }, [open, student?.gradeId]);
+  const { data: exemptions } = useQuery<Exemption[]>(
+    'exemptions.list',
+    { studentId: student?.id ?? 0 },
+    [open, student?.id],
+    Boolean(open && student && canMoney),
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -69,11 +77,16 @@ export function PaymentDialog({
 
   const unpaid = months?.unpaid ?? [];
   const selectedMonths = useMemo(() => unpaid.slice(0, monthsCount), [unpaid, monthsCount]);
+  const charges = useMemo(
+    () => (price ? subscriptionCharges(price.subscription, selectedMonths, exemptions ?? []) : []),
+    [price, selectedMonths, exemptions],
+  );
   const estimated = useMemo(() => {
     if (!price) return 0;
     if (mode === 'per_session') return price.session * sessionsCount;
-    return price.subscription * Math.max(1, selectedMonths.length);
-  }, [price, mode, sessionsCount, selectedMonths.length]);
+    return charges.reduce((acc, charge) => acc + charge.amount, 0);
+  }, [price, mode, sessionsCount, charges]);
+  const discounted = charges.filter((charge) => charge.percent > 0);
 
   const customCents = customAmount.trim() ? parseMoneyToCents(customAmount) : null;
 
@@ -175,6 +188,12 @@ export function PaymentDialog({
                 المبلغ المستحق
               </span>
               <span className="text-lg font-extrabold text-primary-800">{formatMoney(customCents ?? estimated)}</span>
+            </div>
+          )}
+
+          {canMoney && discounted.length > 0 && (
+            <div className="rounded-[9px] border border-purple-border bg-purple-bg/50 px-3 py-2 text-[11px] font-semibold text-purple">
+              إعفاء مطبق: {discounted.map((charge) => `${monthLabel(charge.month)} — ${charge.percent}%`).join(' · ')}
             </div>
           )}
 

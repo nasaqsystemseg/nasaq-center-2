@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFixture, AT, type Fixture } from './test-fixture';
-import { cancelPayment, registerSubscriptionPayment, revenueBetween, monthlyRevenue, studentPaidMonths } from './payments';
+import { cancelPayment, listExemptions, registerExemption, cancelExemption, registerSubscriptionPayment, revenueBetween, monthlyRevenue, studentPaidMonths } from './payments';
 import { paymentStatusForStudent } from './paymentStatus';
 import { updateGrade } from './grades';
 
@@ -154,5 +154,109 @@ describe('payments.cancel — no hard deletes', () => {
     expect(monthlyRevenue(f.db, '2026-01').total).toBe(0);
     expect(paymentStatusForStudent(f.db, f.settings, student.id, AT).state).toBe('late');
     expect(() => cancelPayment(f.db, f.admin, result.paymentIds[0]!, 'مرة أخرى', AT)).toThrow('ALREADY_CANCELLED');
+  });
+});
+
+describe('exemptions — admin only, no hard deletes', () => {
+  const student = () => f.students[0]!;
+
+  it('marks a full exemption as exempt and blocks payment until it is cancelled', () => {
+    const id = registerExemption(
+      f.db,
+      f.admin,
+      { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: 'حالة اجتماعية' },
+      AT,
+    );
+    const status = paymentStatusForStudent(f.db, f.settings, student().id, AT);
+    expect(status.state).toBe('exempt');
+    expect(status.amountDueCents).toBe(0);
+    expect(() => pay(student().id)).toThrow('ALREADY_EXEMPT');
+
+    cancelExemption(f.db, f.admin, id, 'تحسنت الحالة', AT);
+    expect(paymentStatusForStudent(f.db, f.settings, student().id, AT).state).toBe('late');
+    expect(pay(student().id).amountCents).toBe(50000);
+  });
+
+  it('reduces the amount for a percent exemption', () => {
+    registerExemption(
+      f.db,
+      f.admin,
+      { studentId: student().id, type: 'percent', percent: 20, fromMonth: '2026-01', reason: 'خصم أخوة' },
+      AT,
+    );
+    expect(paymentStatusForStudent(f.db, f.settings, student().id, AT).amountDueCents).toBe(40000);
+    const result = pay(student().id);
+    expect(result.amountCents).toBe(40000);
+    const row = f.db.prepare('SELECT amount_cents FROM payments WHERE id=?').get(result.paymentIds[0]) as { amount_cents: number };
+    expect(row.amount_cents).toBe(40000);
+  });
+
+  it('applies the exemption only inside its month range', () => {
+    registerExemption(
+      f.db,
+      f.admin,
+      { studentId: student().id, type: 'percent', percent: 50, fromMonth: '2026-02', toMonth: '2026-02', reason: 'إعفاء فبراير' },
+      AT,
+    );
+    // January is outside the range: full price; February inside: half price.
+    expect(pay(student().id, 2).amountCents).toBe(50000 + 25000);
+  });
+
+  it('requires an admin, a valid percent and a reason', () => {
+    expect(() =>
+      registerExemption(f.db, f.secretary, { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: 'حالة' }, AT),
+    ).toThrow('FORBIDDEN');
+    expect(() =>
+      registerExemption(f.db, f.admin, { studentId: student().id, type: 'percent', percent: 0, fromMonth: '2026-01', reason: 'حالة' }, AT),
+    ).toThrow('INVALID_INPUT');
+    expect(() =>
+      registerExemption(f.db, f.admin, { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: '  ' }, AT),
+    ).toThrow('REASON_REQUIRED');
+    expect(() =>
+      registerExemption(f.db, f.admin, { studentId: student().id, type: 'full', fromMonth: '2026-03', toMonth: '2026-02', reason: 'حالة' }, AT),
+    ).toThrow('INVALID_INPUT');
+  });
+
+  it('keeps the exemption row and logs who cancelled it and why', () => {
+    const id = registerExemption(
+      f.db,
+      f.admin,
+      { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: 'حالة اجتماعية' },
+      AT,
+    );
+    expect(() => cancelExemption(f.db, f.secretary, id, 'سبب', AT)).toThrow('FORBIDDEN');
+    expect(() => cancelExemption(f.db, f.admin, id, ' ', AT)).toThrow('REASON_REQUIRED');
+    cancelExemption(f.db, f.admin, id, 'تحسنت الحالة', AT);
+
+    const row = f.db.prepare('SELECT status, cancel_reason, cancelled_by FROM exemptions WHERE id=?').get(id) as {
+      status: string;
+      cancel_reason: string;
+      cancelled_by: number;
+    };
+    expect(row).toEqual({ status: 'cancelled', cancel_reason: 'تحسنت الحالة', cancelled_by: f.admin.id });
+    const log = f.db.prepare("SELECT details_json FROM logs WHERE action='exemptions.cancel'").get() as { details_json: string };
+    expect(JSON.parse(log.details_json)).toMatchObject({ reason: 'تحسنت الحالة' });
+  });
+
+  it('lists exemptions for one student with camelCase fields and the creator name', () => {
+    registerExemption(
+      f.db,
+      f.admin,
+      { studentId: student().id, type: 'percent', percent: 30, fromMonth: '2026-01', toMonth: '2026-03', reason: 'خصم' },
+      AT,
+    );
+    const rows = listExemptions(f.db, student().id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      studentId: student().id,
+      type: 'percent',
+      percent: 30,
+      fromMonth: '2026-01',
+      toMonth: '2026-03',
+      reason: 'خصم',
+      status: 'active',
+      createdByName: 'مدير النظام',
+    });
+    expect(listExemptions(f.db, f.students[1]!.id)).toHaveLength(0);
   });
 });

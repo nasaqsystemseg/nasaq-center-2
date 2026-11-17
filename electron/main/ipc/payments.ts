@@ -192,7 +192,8 @@ export function registerPaymentHandlers(registry: IpcRegistry): void {
   registry.add('exemptions.list', {
     input: z.object({ studentId: z.number().int().positive().optional() }).optional(),
     output: unknownOutput,
-    permission: 'page.collection',
+    // Admin surface: secretaries must never see exemptions anywhere.
+    permission: 'exemptions.manage',
     handler: (ctx, input) => {
       const rows = listExemptions(ctx.db, input?.studentId);
       return hasPermission(ctx.db, ctx.user, 'money_view')

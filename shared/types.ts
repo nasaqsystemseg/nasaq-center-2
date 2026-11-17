@@ -28,6 +28,23 @@ export interface Group {
   createdAt: string;
 }
 
+export interface Exemption {
+  id: number;
+  studentId: number;
+  studentName: string;
+  studentCode: number;
+  type: 'full' | 'percent';
+  percent: number | null;
+  fromMonth: string;
+  toMonth: string | null;
+  reason: string;
+  status: 'active' | 'cancelled';
+  createdAt: string;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  createdByName: string | null;
+}
+
 export interface StudentListItem {
   id: number;
   code: number;

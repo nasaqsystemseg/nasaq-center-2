@@ -121,3 +121,28 @@ NULL by design); a «تلقائي» label is left as polish.
 
 Reviewer: building agent (C-011 — design-checker unavailable). Independent
 re-score required in T-117.
+
+## T-104 — Exemptions (2026-11-17)
+
+Profile: `artifacts/visual-profile` (demo seed, visuals only) · commit: T-104 working tree
+
+| Capture | Reference | Ratio | Result | Scores (L/S/C/T/D) | Avg |
+| --- | --- | ---: | --- | --- | ---: |
+| `students.png` | s03 | 4.62% | PASS | 4/4/5/5/4 | 4.4 |
+| `collection.png` | s07 | 5.97% | PASS | 4/4/5/5/4 | 4.4 |
+| `exemption-tab.png` | s03 (exemption card is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `exemption-dialog.png` | s03 (dialog is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `exemption-created.png` | s03 (list state) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `exemption-collection.png` | s07 (exempt state) | — | PASS | 4/4/5/5/4 | 4.4 |
+
+The exemption surfaces use the existing purple token trio, `Chip`, `Card`,
+`Popup` and the form controls; no new colour, size or shadow was added. The
+months are Arabic `Select` options because a native month input renders
+«November 2026» in the Chromium locale, which would break the Arabic-only UI.
+
+Accepted differences: the references contain no exemption UI. A fully exempt
+student still shows «0 ج.م» and the «إعفاء مطبق … 100%» line in the estimate box;
+that is informative only, since the pay button is disabled.
+
+Reviewer: building agent (C-011 — design-checker unavailable). Independent
+re-score required in T-117.

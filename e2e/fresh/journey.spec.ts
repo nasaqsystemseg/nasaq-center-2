@@ -138,6 +138,50 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByTestId('attendance-add-confirm').click();
     await expect(page.getByText('حضر', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/تم تسجيل \d+ تعديلًا/)).toBeVisible();
+
+    // 13. Register a full exemption from the student panel (admin only).
+    await goTo(page, 'students');
+    await page.getByRole('row', { name: /طالب الاختبار/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'المدفوعات', exact: true }).click();
+    await page.getByTestId('exemption-open').click();
+    await page.getByTestId('exemption-reason').fill('حالة اجتماعية');
+    await page.getByTestId('exemption-save').click();
+    await expect(page.getByText('تم تسجيل الإعفاء')).toBeVisible();
+    await expect(page.getByText(/الطالب معفي من الاشتراك حاليًا/)).toBeVisible();
+    await expect(page.getByText('إعفاء كامل', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('row', { name: /طالب الاختبار/ }).getByText('معفي')).toBeVisible();
+
+    // 14. The secretary never sees exemptions anywhere; the student reads as paid.
+    await page.getByRole('button', { name: 'تسجيل خروج' }).click();
+    for (const digit of ['4', '3', '2', '1']) {
+      await page.getByRole('button', { name: digit, exact: true }).click();
+    }
+    // The shell restores the last route, so wait for the secretary identity instead.
+    await expect(page.getByText('سكرتير الاختبار').first()).toBeVisible();
+    await goTo(page, 'students');
+    await expect(page.getByRole('row', { name: /طالب الاختبار/ }).getByText('مدفوع')).toBeVisible();
+    await page.getByRole('row', { name: /طالب الاختبار/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'المدفوعات', exact: true }).click();
+    await expect(page.getByTestId('exemption-open')).toHaveCount(0);
+    await expect(page.getByText('الإعفاءات', { exact: true })).toHaveCount(0);
+
+    // 15. Back as admin: cancel the exemption with a mandatory reason.
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'تسجيل خروج' }).click();
+    await page.getByRole('button', { name: 'أدمن' }).click();
+    await page.getByLabel('اسم المستخدم').fill('freshadmin');
+    await page.getByLabel('كلمة المرور', { exact: true }).fill('fresh-2026');
+    await page.getByRole('button', { name: 'دخول', exact: true }).click();
+    await expect(page.getByText('مدير الاختبار').first()).toBeVisible();
+    await goTo(page, 'students');
+    await page.getByRole('row', { name: /طالب الاختبار/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'المدفوعات', exact: true }).click();
+    await page.getByTestId('exemption-cancel').click();
+    await page.getByLabel('سبب الإلغاء').fill('تحسنت الحالة');
+    await page.getByRole('button', { name: 'تأكيد الإلغاء' }).click();
+    await expect(page.getByText('تم إلغاء الإعفاء')).toBeVisible();
+    await expect(page.getByText('ملغي', { exact: true })).toBeVisible();
   } finally {
     await app.close();
   }
