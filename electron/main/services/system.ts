@@ -117,7 +117,14 @@ export async function createBackup(
   const dir = options.dir?.trim() ? path.resolve(options.dir) : paths.backupsDir;
   fs.mkdirSync(dir, { recursive: true });
   const prefix = options.prefix ?? 'nasaq';
-  const dest = path.join(dir, `${prefix}-${stamp(now)}.db`);
+  const base = path.join(dir, `${prefix}-${stamp(now)}`);
+  // Two snapshots in the same second must not share a path: the backup log and
+  // the delete guard identify a snapshot by its path, so a collision would make
+  // the older row undeletable and could point restore at the wrong file.
+  let dest = `${base}.db`;
+  for (let n = 2; fs.existsSync(dest) || db.prepare('SELECT 1 FROM backups_log WHERE path=?').get(dest); n += 1) {
+    dest = `${base}-${n}.db`;
+  }
   if (options.key) {
     copyEncryptedDatabase(db, dest);
   } else {
@@ -328,8 +335,20 @@ export async function restoreBackup(
 }
 
 export function deleteBackupFile(db: DB, actor: SessionUser, backupPath: string, now: Date): void {
-  const known = db.prepare('SELECT 1 AS ok FROM backups_log WHERE path=?').get(backupPath) as { ok: number } | undefined;
+  const known = db
+    .prepare('SELECT status, integrity_ok AS integrityOk FROM backups_log WHERE path=?')
+    .get(backupPath) as { status: string; integrityOk: number } | undefined;
   if (!known) throw new Error('NOT_FOUND:backup');
+  // Never remove the last usable snapshot: the point of the backup log is that
+  // the center can always recover. Deleting a corrupt or superseded copy stays
+  // possible even when no other valid snapshot exists.
+  const targetValid = known.status === 'success' && !!known.integrityOk && fs.existsSync(backupPath);
+  if (targetValid) {
+    const others = db
+      .prepare("SELECT path FROM backups_log WHERE path<>? AND status='success' AND integrity_ok=1")
+      .all(backupPath) as { path: string }[];
+    if (!others.some((row) => fs.existsSync(row.path))) throw new Error('LAST_BACKUP');
+  }
   if (fs.existsSync(backupPath)) fs.unlinkSync(backupPath);
   db.prepare('DELETE FROM backups_log WHERE path=?').run(backupPath);
   writeLog(db, {

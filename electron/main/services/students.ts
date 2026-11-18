@@ -467,12 +467,28 @@ export function archiveStudent(db: DB, actor: SessionUser, id: number, reason: s
   })();
 }
 
-export function setStudentStatus(db: DB, actor: SessionUser, id: number, status: 'active' | 'paused', now: Date): void {
+export function setStudentStatus(
+  db: DB,
+  actor: SessionUser,
+  id: number,
+  status: 'active' | 'paused',
+  reason: string,
+  now: Date,
+): void {
   const row = getStudentRow(db, id);
   if (!row || row.status === 'archived') throw new Error('NOT_FOUND:student');
+  if (!reason.trim()) throw new Error('REASON_REQUIRED');
+  if (row.status === status) throw new Error('ALREADY_' + status.toUpperCase());
   db.transaction(() => {
     db.prepare('UPDATE students SET status=? WHERE id=?').run(status, id);
-    writeLog(db, { action: 'students.status', entity: 'students', entityId: id, details: { status }, userId: actor.id, at: now.toISOString() });
+    writeLog(db, {
+      action: 'students.status',
+      entity: 'students',
+      entityId: id,
+      details: { before: row.status, after: status, reason: reason.trim() },
+      userId: actor.id,
+      at: now.toISOString(),
+    });
   })();
 }
 

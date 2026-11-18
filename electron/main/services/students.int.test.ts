@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFixture, AT, type Fixture } from './test-fixture';
-import { archiveStudent, createStudent, listStudents, updateStudent, groupMemberIds } from './students';
+import { archiveStudent, createStudent, listStudents, setStudentStatus, updateStudent, groupMemberIds } from './students';
 
 let f: Fixture;
 
@@ -129,5 +129,41 @@ describe('students.update and archive — history is preserved', () => {
   it('refuses to update an archived student', () => {
     archiveStudent(f.db, f.admin, f.students[0]!.id, 'أرشفة', AT);
     expect(() => updateStudent(f.db, f.settings, f.admin, f.students[0]!.id, { name: 'اسم' }, AT)).toThrow('NOT_FOUND:student');
+  });
+});
+
+describe('students.setStatus — pause and resume with a reason', () => {
+  it('pauses and resumes an active student, logging before/after and the reason', () => {
+    const student = f.students[0]!;
+    setStudentStatus(f.db, f.admin, student.id, 'paused', 'سفر مؤقت', AT);
+    const paused = f.db.prepare('SELECT status FROM students WHERE id=?').get(student.id) as { status: string };
+    expect(paused.status).toBe('paused');
+
+    const pauseLog = f.db
+      .prepare("SELECT details_json FROM logs WHERE action='students.status' AND entity_id=? ORDER BY id DESC")
+      .get(String(student.id)) as { details_json: string };
+    expect(JSON.parse(pauseLog.details_json)).toEqual({ before: 'active', after: 'paused', reason: 'سفر مؤقت' });
+
+    setStudentStatus(f.db, f.admin, student.id, 'active', 'عاد من السفر', AT);
+    const active = f.db.prepare('SELECT status FROM students WHERE id=?').get(student.id) as { status: string };
+    expect(active.status).toBe('active');
+    const resumeLog = f.db
+      .prepare("SELECT details_json FROM logs WHERE action='students.status' AND entity_id=? ORDER BY id DESC")
+      .get(String(student.id)) as { details_json: string };
+    expect(JSON.parse(resumeLog.details_json)).toEqual({ before: 'paused', after: 'active', reason: 'عاد من السفر' });
+  });
+
+  it('requires a reason and rejects a no-op transition', () => {
+    const student = f.students[1]!;
+    expect(() => setStudentStatus(f.db, f.admin, student.id, 'paused', '   ', AT)).toThrow('REASON_REQUIRED');
+    expect(() => setStudentStatus(f.db, f.admin, student.id, 'active', 'نفس الحالة', AT)).toThrow('ALREADY_ACTIVE');
+    setStudentStatus(f.db, f.admin, student.id, 'paused', 'إيقاف', AT);
+    expect(() => setStudentStatus(f.db, f.admin, student.id, 'paused', 'مرة أخرى', AT)).toThrow('ALREADY_PAUSED');
+  });
+
+  it('never touches an archived student', () => {
+    const student = f.students[1]!;
+    archiveStudent(f.db, f.admin, student.id, 'أرشفة', AT);
+    expect(() => setStudentStatus(f.db, f.admin, student.id, 'paused', 'إيقاف', AT)).toThrow('NOT_FOUND:student');
   });
 });

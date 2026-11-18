@@ -197,6 +197,69 @@ describe('ipc — channel registry', () => {
     });
   });
 
+  it('guards the remaining admin actions: reasons, admin-only categories and the last backup', async () => {
+    const student = f.students[0]!;
+
+    // students.setStatus needs a reason and rejects a no-op transition.
+    expect(await registry.invoke('students.setStatus', { id: student.id, status: 'paused', reason: '' })).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT' },
+    });
+    expect(await registry.invoke('students.setStatus', { id: student.id, status: 'paused', reason: 'سفر' })).toEqual({
+      ok: true,
+      data: { ok: true },
+    });
+    expect(await registry.invoke('students.setStatus', { id: student.id, status: 'paused', reason: 'مرة أخرى' })).toMatchObject({
+      ok: false,
+      error: { code: 'ALREADY_PAUSED' },
+    });
+    const statusLog = f.db
+      .prepare("SELECT details_json FROM logs WHERE action='students.status' ORDER BY id DESC LIMIT 1")
+      .get() as { details_json: string };
+    expect(JSON.parse(statusLog.details_json)).toMatchObject({ before: 'active', after: 'paused', reason: 'سفر' });
+
+    // Expense categories are admin-only, renameable and reorderable.
+    const categories = (await registry.invoke('expenses.categories', { includeInactive: true }) as {
+      data: { id: number; name: string; sort: number }[];
+    }).data;
+    const second = categories[1]!;
+    expect(await registry.invoke('expenses.updateCategory', { id: second.id, name: 'كهرباء', sort: 0 })).toMatchObject({ ok: true });
+    const reordered = (await registry.invoke('expenses.categories', { includeInactive: true }) as { data: { id: number }[] }).data;
+    expect(reordered[0]!.id).toBe(second.id);
+
+    auth.current = f.secretary;
+    expect(await registry.invoke('expenses.updateCategory', { id: second.id, name: 'محاولة' })).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+    expect(await registry.invoke('expenses.createCategory', { name: 'محاولة' })).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+    expect(await registry.invoke('handouts.setCategoryActive', { id: 1, active: false })).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+
+    // backup.delete is admin-only and refuses to remove the last valid snapshot.
+    auth.current = f.admin;
+    const backupPath = path.join(dir, 'only-valid.db');
+    fs.writeFileSync(backupPath, 'snapshot');
+    f.db
+      .prepare('INSERT INTO backups_log (path, size, at, status, integrity_ok) VALUES (?,?,?,?,1)')
+      .run(backupPath, 8, AT.toISOString(), 'success');
+    expect(await registry.invoke('backup.delete', { path: backupPath })).toMatchObject({
+      ok: false,
+      error: { code: 'LAST_BACKUP' },
+    });
+    auth.current = f.secretary;
+    expect(await registry.invoke('backup.delete', { path: backupPath })).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+    expect(fs.existsSync(backupPath)).toBe(true);
+  });
+
   it('wraps writes and their log row in one transaction', async () => {
     registry.add('test.rollback', {
       input: z.object({}),

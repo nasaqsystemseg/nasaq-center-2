@@ -10,6 +10,7 @@ import {
   getExpenseDetail,
   listExpenseCategories,
   createExpenseCategory,
+  updateExpenseCategory,
   setExpenseCategoryActive,
 } from '../services/expenses';
 import {
@@ -133,6 +134,22 @@ export function registerOperationsHandlers(registry: IpcRegistry): void {
     permission: 'settings.manage',
     write: true,
     handler: (ctx, input) => createExpenseCategory(ctx.db, ctx.user!, input.name, input.icon ?? 'other', ctx.now()),
+  });
+
+  registry.add('expenses.updateCategory', {
+    input: z.object({
+      id: z.number().int().positive(),
+      name: z.string().min(1).max(60).optional(),
+      icon: z.string().max(40).optional(),
+      sort: z.number().int().min(0).optional(),
+    }),
+    output: unknownOutput,
+    permission: 'settings.manage',
+    write: true,
+    handler: (ctx, input) => {
+      const { id, ...changes } = input;
+      return updateExpenseCategory(ctx.db, ctx.user!, id, changes, ctx.now());
+    },
   });
 
   registry.add('expenses.setCategoryActive', {

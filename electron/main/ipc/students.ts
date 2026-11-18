@@ -198,12 +198,16 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
   });
 
   registry.add('students.setStatus', {
-    input: z.object({ id: z.number().int().positive(), status: z.enum(['active', 'paused']) }),
+    input: z.object({
+      id: z.number().int().positive(),
+      status: z.enum(['active', 'paused']),
+      reason: z.string().min(1).max(300),
+    }),
     output: unknownOutput,
     permission: 'students.edit',
     write: true,
     handler: (ctx, input) => {
-      setStudentStatus(ctx.db, ctx.user!, input.id, input.status, ctx.now());
+      setStudentStatus(ctx.db, ctx.user!, input.id, input.status, input.reason, ctx.now());
       return { ok: true };
     },
   });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bookmark, ChevronDown, PencilLine, Plus, RotateCcw, Search } from 'lucide-react';
+import { Bookmark, ChevronDown, MoreVertical, PencilLine, Plus, RotateCcw, Search } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -63,6 +63,8 @@ export function StudentsScreen() {
   const [moveGroupId, setMoveGroupId] = useState('');
   const [moving, setMoving] = useState(false);
   const [capacityBlocked, setCapacityBlocked] = useState(false);
+  const [menuStudent, setMenuStudent] = useState<StudentListItem | null>(null);
+  const [statusTarget, setStatusTarget] = useState<{ student: StudentListItem; status: 'active' | 'paused' } | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search.trim()), 280);
@@ -137,6 +139,18 @@ export function StudentsScreen() {
       toast('success', 'تم أرشفة الطالب');
       setArchiveStudent(null);
       closePanel();
+      reload();
+    } catch (err) {
+      toast('error', errorText(err));
+    }
+  };
+
+  const setStatus = async (reason: string) => {
+    if (!statusTarget) return;
+    try {
+      await invoke('students.setStatus', { id: statusTarget.student.id, status: statusTarget.status, reason });
+      toast('success', statusTarget.status === 'paused' ? 'تم إيقاف الطالب' : 'تم تفعيل الطالب');
+      setStatusTarget(null);
       reload();
     } catch (err) {
       toast('error', errorText(err));
@@ -259,6 +273,15 @@ export function StudentsScreen() {
             onClick={() => setSelectedId(row.id)}
           >
             عرض
+          </button>
+          <button
+            type="button"
+            aria-label={`إجراءات ${row.name}`}
+            data-testid="student-menu"
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-line text-ink-muted hover:border-primary-600/40 hover:text-primary-700"
+            onClick={() => setMenuStudent(row)}
+          >
+            <MoreVertical size={14} />
           </button>
         </div>
       ),
@@ -491,6 +514,71 @@ export function StudentsScreen() {
           )}
         </div>
       </Popup>
+
+      <Popup
+        open={menuStudent != null}
+        onClose={() => setMenuStudent(null)}
+        title={menuStudent ? `إجراءات ${menuStudent.name}` : 'إجراءات الطالب'}
+        width={420}
+      >
+        {menuStudent && (
+          <div className="flex flex-col gap-2">
+            <Button
+              variant="secondary"
+              fullWidth
+              icon={<PencilLine size={15} />}
+              disabled={!canEdit}
+              onClick={() => {
+                const target = menuStudent;
+                setMenuStudent(null);
+                setSelectedId(target.id);
+              }}
+            >
+              عرض البطاقة
+            </Button>
+            {canEdit && menuStudent.status !== 'archived' && (
+              <Button
+                data-testid={menuStudent.status === 'paused' ? 'student-resume' : 'student-pause'}
+                variant={menuStudent.status === 'paused' ? 'primary' : 'secondary'}
+                fullWidth
+                onClick={() => {
+                  const target = menuStudent;
+                  setMenuStudent(null);
+                  setStatusTarget({ student: target, status: target.status === 'paused' ? 'active' : 'paused' });
+                }}
+              >
+                {menuStudent.status === 'paused' ? 'تفعيل الطالب' : 'إيقاف الطالب مؤقتًا'}
+              </Button>
+            )}
+            {canArchive && menuStudent.status !== 'archived' && (
+              <Button
+                variant="danger"
+                fullWidth
+                onClick={() => {
+                  const target = menuStudent;
+                  setMenuStudent(null);
+                  void invoke<StudentDetail>('students.get', { id: target.id }).then((detail) => setArchiveStudent(detail));
+                }}
+              >
+                أرشفة الطالب
+              </Button>
+            )}
+            <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[11px] leading-5 text-primary-700">
+              الإيقاف المؤقت يخفي الطالب من الحضور والتحصيل ولا يحذف سجلاته؛ يُسجَّل السبب في سجل العمليات.
+            </div>
+          </div>
+        )}
+      </Popup>
+
+      <ReasonPopup
+        open={statusTarget != null}
+        onClose={() => setStatusTarget(null)}
+        title={statusTarget?.status === 'paused' ? 'إيقاف الطالب مؤقتًا' : 'تفعيل الطالب'}
+        label="السبب"
+        confirmLabel={statusTarget?.status === 'paused' ? 'إيقاف الطالب' : 'تفعيل الطالب'}
+        hint={statusTarget?.status === 'paused' ? 'لن يظهر الطالب في الحضور والتحصيل حتى يتم تفعيله.' : 'سيعود الطالب للظهور في الحضور والتحصيل.'}
+        onConfirm={(reason) => void setStatus(reason)}
+      />
 
       <ReasonPopup
         open={archiveStudent != null}

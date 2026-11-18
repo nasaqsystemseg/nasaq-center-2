@@ -12,6 +12,7 @@ import {
   applyPendingRestore,
   backupLocation,
   createBackup,
+  deleteBackupFile,
   preferredBackupDir,
   previewBackup,
   pruneBackups,
@@ -140,6 +141,57 @@ describe('backup snapshots', () => {
     expect(location.sameDrive).toBe(true);
     expect(location.warning).toBeTruthy();
     expect(preferredBackupDir(root)).toBeTruthy();
+  });
+});
+
+describe('backup deletion', () => {
+  it('deletes a superseded snapshot while another valid one exists', async () => {
+    const older = await createBackup(f.db, paths, f.admin, AT);
+    const newer = await createBackup(f.db, paths, f.admin, new Date(AT.getTime() + 1000));
+
+    deleteBackupFile(f.db, f.admin, older.path, AT);
+
+    expect(fs.existsSync(older.path)).toBe(false);
+    expect(f.db.prepare('SELECT 1 FROM backups_log WHERE path=?').get(older.path)).toBeUndefined();
+    expect(fs.existsSync(newer.path)).toBe(true);
+    const log = f.db.prepare("SELECT COUNT(*) AS n FROM logs WHERE action='backup.delete'").get() as { n: number };
+    expect(log.n).toBe(1);
+  });
+
+  it('refuses to remove the last valid snapshot', async () => {
+    const only = await createBackup(f.db, paths, f.admin, AT);
+    expect(() => deleteBackupFile(f.db, f.admin, only.path, AT)).toThrow('LAST_BACKUP');
+    expect(fs.existsSync(only.path)).toBe(true);
+    expect(f.db.prepare('SELECT 1 FROM backups_log WHERE path=?').get(only.path)).toBeTruthy();
+  });
+
+  it('still allows deleting a failed snapshot when it is the only row', () => {
+    const failedPath = path.join(paths.backupsDir, 'nasaq-failed.db');
+    fs.writeFileSync(failedPath, 'broken');
+    f.db
+      .prepare('INSERT INTO backups_log (path, size, at, status, integrity_ok) VALUES (?,?,?,?,0)')
+      .run(failedPath, 6, AT.toISOString(), 'failed');
+
+    deleteBackupFile(f.db, f.admin, failedPath, AT);
+
+    expect(fs.existsSync(failedPath)).toBe(false);
+    expect(f.db.prepare('SELECT 1 FROM backups_log WHERE path=?').get(failedPath)).toBeUndefined();
+  });
+
+  it('rejects an unknown path', () => {
+    expect(() => deleteBackupFile(f.db, f.admin, path.join(root, 'ghost.db'), AT)).toThrow('NOT_FOUND:backup');
+  });
+
+  it('never reuses a path when two snapshots share the same second', async () => {
+    const first = await createBackup(f.db, paths, f.admin, AT);
+    const second = await createBackup(f.db, paths, f.admin, AT);
+
+    expect(second.path).not.toBe(first.path);
+    expect(fs.existsSync(second.path)).toBe(true);
+
+    deleteBackupFile(f.db, f.admin, first.path, AT);
+    expect(fs.existsSync(second.path)).toBe(true);
+    expect(() => deleteBackupFile(f.db, f.admin, second.path, AT)).toThrow('LAST_BACKUP');
   });
 });
 

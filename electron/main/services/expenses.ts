@@ -249,17 +249,18 @@ export interface ExpenseCategory {
   name: string;
   icon: string;
   active: boolean;
+  sort: number;
   expensesCount: number;
 }
 
 export function listExpenseCategories(db: DB, includeInactive = true): ExpenseCategory[] {
   const rows = db
     .prepare(
-      `SELECT c.id, c.name, c.icon, c.active,
+      `SELECT c.id, c.name, c.icon, c.active, c.sort,
               (SELECT COUNT(*) FROM expenses e WHERE e.category_id=c.id AND e.status='active') AS expensesCount
-       FROM expense_categories c ${includeInactive ? '' : 'WHERE c.active=1'} ORDER BY c.id`,
+       FROM expense_categories c ${includeInactive ? '' : 'WHERE c.active=1'} ORDER BY c.sort, c.id`,
     )
-    .all() as { id: number; name: string; icon: string; active: number; expensesCount: number }[];
+    .all() as { id: number; name: string; icon: string; active: number; sort: number; expensesCount: number }[];
   return rows.map((r) => ({ ...r, active: !!r.active }));
 }
 
@@ -267,16 +268,48 @@ export function createExpenseCategory(db: DB, actor: SessionUser, name: string, 
   if (!name.trim()) throw new Error('INVALID_NAME');
   const exists = db.prepare('SELECT 1 FROM expense_categories WHERE name=?').get(name.trim());
   if (exists) throw new Error('DUPLICATE_NAME');
-  const result = db.prepare('INSERT INTO expense_categories (name, icon, active) VALUES (?,?,1)').run(name.trim(), icon || 'other');
+  const nextSort = (db.prepare('SELECT COALESCE(MAX(sort), 0) + 1 AS n FROM expense_categories').get() as { n: number }).n;
+  const result = db.prepare('INSERT INTO expense_categories (name, icon, active, sort) VALUES (?,?,1,?)').run(name.trim(), icon || 'other', nextSort);
   writeLog(db, {
     action: 'expenses.category.create',
     entity: 'expense_categories',
     entityId: Number(result.lastInsertRowid),
-    details: { name: name.trim(), icon },
+    details: { name: name.trim(), icon, sort: nextSort },
     userId: actor.id,
     at: now.toISOString(),
   });
   return listExpenseCategories(db).find((c) => c.id === Number(result.lastInsertRowid))!;
+}
+
+/** Renames, re-icons or reorders a category. Money rows are untouched; the change is logged before/after. */
+export function updateExpenseCategory(
+  db: DB,
+  actor: SessionUser,
+  id: number,
+  input: { name?: string; icon?: string; sort?: number },
+  now: Date,
+): ExpenseCategory {
+  const before = db.prepare('SELECT * FROM expense_categories WHERE id=?').get(id) as Record<string, unknown> | undefined;
+  if (!before) throw new Error('NOT_FOUND:category');
+  if (input.name != null) {
+    const name = input.name.trim();
+    if (!name) throw new Error('INVALID_NAME');
+    const duplicate = db.prepare('SELECT 1 FROM expense_categories WHERE name=? AND id<>?').get(name, id);
+    if (duplicate) throw new Error('DUPLICATE_NAME');
+  }
+  if (input.sort != null && (!Number.isInteger(input.sort) || input.sort < 0)) throw new Error('INVALID_SORT');
+  db.prepare(
+    `UPDATE expense_categories SET name=COALESCE(?,name), icon=COALESCE(?,icon), sort=COALESCE(?,sort) WHERE id=?`,
+  ).run(input.name?.trim() ?? null, input.icon ?? null, input.sort ?? null, id);
+  writeLog(db, {
+    action: 'expenses.category.update',
+    entity: 'expense_categories',
+    entityId: id,
+    details: { before, after: input },
+    userId: actor.id,
+    at: now.toISOString(),
+  });
+  return listExpenseCategories(db).find((c) => c.id === id)!;
 }
 
 export function setExpenseCategoryActive(db: DB, actor: SessionUser, id: number, active: boolean, now: Date): void {

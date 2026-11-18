@@ -20,6 +20,7 @@ import {
   RotateCcw,
   ScrollText,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/card';
@@ -149,6 +150,9 @@ export function SystemScreen() {
 
   const [restartOpen, setRestartOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
+  const [backupsOpen, setBackupsOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<BackupEntry | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [samples, setSamples] = useState<Sample[]>([]);
   const lastSample = useRef<number>(0);
@@ -196,6 +200,23 @@ export function SystemScreen() {
       toast('error', errorText(err));
     } finally {
       setBusy(null);
+    }
+  };
+
+  const removeBackup = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await invoke('backup.delete', { path: deleteTarget.path });
+      toast('success', 'تم حذف النسخة الاحتياطية');
+      setDeleteTarget(null);
+      reloadBackups();
+      reload();
+      reloadLogs();
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -466,7 +487,7 @@ export function SystemScreen() {
                 <InfoRow label="النسخ المحفوظة" value={`${info.backups.count} نسخة`} />
                 <InfoRow label="الحالة" value={info.backups.lastStatus === 'success' ? 'سليمة' : info.backups.lastStatus ?? '—'} />
               </div>
-              <div className="p-2.5 pt-0">
+              <div className="flex flex-col gap-2 p-2.5 pt-0">
                 <Button
                   fullWidth
                   variant="secondary"
@@ -476,6 +497,15 @@ export function SystemScreen() {
                   onClick={() => void run('backup', 'backup.create', undefined, 'تم إنشاء نسخة احتياطية')}
                 >
                   إنشاء نسخة احتياطية الآن
+                </Button>
+                <Button
+                  fullWidth
+                  variant="ghost"
+                  data-testid="backups-open"
+                  disabled={!canBackup}
+                  onClick={() => setBackupsOpen(true)}
+                >
+                  النسخ المحفوظة ({info.backups.count})
                 </Button>
               </div>
             </Card>
@@ -594,6 +624,67 @@ export function SystemScreen() {
           ))}
         </div>
       </SidePanel>
+
+      <SidePanel
+        open={backupsOpen}
+        onClose={() => setBackupsOpen(false)}
+        width={520}
+        title="النسخ الاحتياطية المحفوظة"
+        subtitle="حذف النسخ القديمة أو التالفة — لا يمكن حذف آخر نسخة سليمة"
+        headerExtra={<Chip size="sm" color="primary">{backups?.length ?? 0}</Chip>}
+      >
+        <div className="flex flex-col gap-3">
+          {(backups ?? []).length === 0 && (
+            <EmptyState title="لا توجد نسخ محفوظة" description="أنشئ نسخة احتياطية من صفحة النظام." icon={<DatabaseBackup size={24} />} />
+          )}
+          <div className="flex flex-col">
+            {(backups ?? []).map((row) => (
+              <div key={`${row.path}-${row.id ?? 'fs'}`} data-testid="backup-row" className="flex items-center gap-2 border-b border-line/50 py-2.5 last:border-0">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[11px] font-semibold text-ink-strong" dir="ltr">{row.fileName}</div>
+                  <div className="num mt-0.5 text-[10px] text-ink-muted">
+                    {formatDateTime(row.at)} · {formatBytes(row.size)}
+                  </div>
+                </div>
+                <Chip size="sm" color={row.status === 'success' && row.integrityOk ? 'success' : row.status === 'failed' ? 'danger' : 'warning'}>
+                  {row.status === 'success' && row.integrityOk ? 'سليمة' : row.status === 'failed' ? 'فاشلة' : 'غير موثّقة'}
+                </Chip>
+                <button
+                  type="button"
+                  aria-label={`حذف ${row.fileName}`}
+                  data-testid="backup-delete"
+                  disabled={!canBackup}
+                  className="flex h-7 w-7 items-center justify-center rounded-md border border-line text-ink-muted hover:text-danger disabled:opacity-40"
+                  onClick={() => setDeleteTarget(row)}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="rounded-[9px] bg-warning-bg/60 px-3 py-2 text-[11px] leading-5 text-warning">
+            الحذف نهائي للملف ولا يمكن التراجع عنه. يبقى أثر العملية في سجل النظام، ويرفض النظام حذف آخر نسخة سليمة.
+          </div>
+        </div>
+      </SidePanel>
+
+      <Popup
+        open={deleteTarget != null}
+        onClose={() => setDeleteTarget(null)}
+        title="حذف نسخة احتياطية"
+        confirmLabel="حذف النسخة"
+        danger
+        loading={deleting}
+        onConfirm={() => void removeBackup()}
+      >
+        <div className="flex flex-col gap-2 text-xs text-ink-body">
+          <div>سيتم حذف الملف التالي نهائيًا:</div>
+          <div className="rounded-[9px] bg-neutral-bg px-3 py-2 text-[11px] font-semibold" dir="ltr">{deleteTarget?.fileName}</div>
+          <div className="text-[11px] text-ink-muted">
+            {formatDateTime(deleteTarget?.at ?? '')} · {formatBytes(deleteTarget?.size)}
+          </div>
+        </div>
+      </Popup>
 
       <Popup
         open={restartOpen}

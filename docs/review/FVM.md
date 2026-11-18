@@ -27,7 +27,7 @@ Fill `Result` (PASS/FAIL/ACCEPTED), `Evidence` (test name or screenshot path) an
 | J3-02 | Students | Add second student | Code 1002; names normalized search finds «احمد» for «أحمد» | | |
 | J3-03 | Students | Bulk-move students to another group | Capacity warning; history kept | | |
 | J3-04 | Students | Filters, save filter, reset, pagination 50 | Behave as image s03 | | |
-| J3-05 | Students | Pause and resume a student with reason | Status chip changes; excluded from absences while paused | | |
+| J3-05 | Students | Pause and resume a student with reason | Status chip changes; excluded from absences while paused | PASS | `docs/review/EVIDENCE/T-105.md`; `students.int.test.ts` «students.setStatus — pause and resume with a reason» (3 cases); `journey.spec.ts` step 17 (⋮ → إيقاف → سبب → تفعيل) |
 | J3-06 | Students | Archive a student | Disappears from default list; code never reused | | |
 | J3-07 | Students | Import Excel with 20 rows incl. duplicates/errors | Preview shows row errors; atomic import; template downloads | | |
 | J3-08 | Students | Add photo (file) | Stored in profile folder; shown on cards | | |
@@ -57,12 +57,12 @@ Fill `Result` (PASS/FAIL/ACCEPTED), `Evidence` (test name or screenshot path) an
 | J6-03 | Handouts | Mode deposit: reserve with deposit | Deposit recorded as payment; balance due; delivery blocked until full | | |
 | J6-04 | Handouts | Mode full: reserve without payment | Refused | | |
 | J6-05 | Handouts | Reserved > 7 days | Row highlighted amber | | |
-| J6-06 | Handouts | Deactivate a category | Its handouts stop; reactivate restores | | |
+| J6-06 | Handouts | Deactivate a category | Its handouts stop; reactivate restores | PASS | `docs/review/EVIDENCE/T-105.md`; `handout-categories.png`; `handouts.int.test.ts` cascade case; `journey.spec.ts` step 18 (off → «تم إيقاف التصنيف ومذكراته», on → «تم تفعيل التصنيف») |
 | J6-07 | Handouts | Cancel a reservation with deposit | Reason required; payment cancelled | | |
 | J7-01 | Exams | New exam (name, grade, max, pass, date) | Appears in picker | | |
 | J7-02 | Exams | Enter code → Enter → score → Enter | Saved; fields cleared; focus on code | | |
 | J7-03 | Exams | Duplicate score / out of range / unknown code / wrong grade | Each shows its alert; edit offered for duplicate | | |
-| J8-01 | Expenses | Admin adds category; Sec adds expense | Sec cannot see amounts afterwards | | |
+| J8-01 | Expenses | Admin adds category; Sec adds expense | Sec cannot see amounts afterwards | PASS | `docs/review/EVIDENCE/T-105.md`; `expense-categories.png`; `expenses.int.test.ts` (3 category cases); `ipc.int.test.ts` «guards the remaining admin actions» (secretary FORBIDDEN on create/update); `journey.spec.ts` step 16 |
 | J8-02 | Expenses | Admin edits and cancels an expense | Before/after logged; cancel needs reason | | |
 | J9-01 | Archive | Pick month and day | Day list bounded by month; dots semantics (green/grey/orange, notes icon) | | |
 | J9-02 | Archive | Open a session; filters الكل/حضر/غاب/تعويض | Counts match table | | |
@@ -82,7 +82,7 @@ Fill `Result` (PASS/FAIL/ACCEPTED), `Evidence` (test name or screenshot path) an
 | J13-05 | Settings | Danger zone reset | Needs password + phrase + forced backup | | |
 | J14-01 | Backup | Manual backup, then change data, restore | Data equals backup; safety backup created | | |
 | J14-02 | Backup | Restore with wrong key on new profile | Rejected | | |
-| J14-03 | Backup | Delete old backup (not last valid) | Works; last valid refused | | |
+| J14-03 | Backup | Delete old backup (not last valid) | Works; last valid refused | PASS | `docs/review/EVIDENCE/T-105.md`; `backups-list.png`, `backup-delete-confirm.png`; `system.int.test.ts` «backup deletion» (5 cases incl. LAST_BACKUP and same-second paths); `ipc.int.test.ts` secretary FORBIDDEN; `journey.spec.ts` step 19 |
 | J15-01 | License | Activate with valid key | State «مفعلة» with expiry | | |
 | J15-02 | License | Expired within grace, then after grace | Banner; then read-only (writes refused) | | |
 | J15-03 | License | Key for another device / tampered / clock moved back | Rejected / detected | | |

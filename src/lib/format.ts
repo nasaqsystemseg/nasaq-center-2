@@ -111,6 +111,11 @@ export function errorText(error: unknown): string {
       UNKNOWN_SETTING: 'إعداد غير معروف',
       FILE_NOT_FOUND: 'الملف غير موجود',
       EXPORT_FAILED: 'تعذر إنشاء الملف',
+      LAST_BACKUP: 'لا يمكن حذف آخر نسخة احتياطية سليمة — أنشئ نسخة جديدة أولًا',
+      REASON_REQUIRED: 'السبب مطلوب',
+      ALREADY_ACTIVE: 'الطالب نشط بالفعل',
+      ALREADY_PAUSED: 'الطالب موقوف بالفعل',
+      INVALID_SORT: 'الترتيب غير صحيح',
     };
     const base = error.code.split(':')[0] ?? error.code;
     return map[base] ?? error.message ?? 'حدث خطأ غير متوقع';

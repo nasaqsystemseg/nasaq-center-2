@@ -37,16 +37,15 @@ export function seedDefaults(db: DB, settings: SettingsService, options: SeedOpt
   if (options.categories !== false) {
     const expenseCount = (db.prepare('SELECT COUNT(*) AS n FROM expense_categories').get() as { n: number }).n;
     if (expenseCount === 0) {
-      const insert = db.prepare('INSERT INTO expense_categories (name, icon, active) VALUES (?,?,1)');
-      for (const [name, icon] of [
+      const insert = db.prepare('INSERT INTO expense_categories (name, icon, active, sort) VALUES (?,?,1,?)');
+      const defaults = [
         ['إيجار', 'rent'],
         ['كهرباء', 'electricity'],
         ['أدوات', 'tools'],
         ['مرتبات', 'salaries'],
         ['أخرى', 'other'],
-      ] as const) {
-        insert.run(name, icon);
-      }
+      ] as const;
+      defaults.forEach(([name, icon], index) => insert.run(name, icon, index + 1));
     }
     const handoutCount = (db.prepare('SELECT COUNT(*) AS n FROM handout_categories').get() as { n: number }).n;
     if (handoutCount === 0) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CreditCard, PencilLine, Plus, Search, Trash2, Wallet, XCircle, Zap, Wrench, Home, Users2, Package } from 'lucide-react';
+import { CreditCard, PencilLine, Plus, Search, Settings2, Trash2, Wallet, XCircle, Zap, Wrench, Home, Users2, Package, ChevronUp, ChevronDown, ToggleLeft, ToggleRight, Check, X } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -32,7 +32,18 @@ const ICON_TONES: Record<string, string> = {
   other: 'bg-neutral-bg text-neutral',
 };
 
+const ICON_LABELS: Record<string, string> = {
+  rent: 'إيجار',
+  electricity: 'كهرباء',
+  tools: 'أدوات',
+  salaries: 'رواتب',
+  supplies: 'مستلزمات',
+  other: 'أخرى',
+};
+
 const EMPTY_FORM = { categoryId: '', amount: '', note: '', date: today() };
+
+const EMPTY_CATEGORY = { name: '', icon: 'other' };
 
 export function ExpensesScreen() {
   const toast = useAppStore((s) => s.toast);
@@ -40,6 +51,7 @@ export function ExpensesScreen() {
   const canAdd = usePerm('expenses.add');
   const canEdit = usePerm('expenses.edit');
   const canCancel = usePerm('expenses.cancel');
+  const canManageCategories = usePerm('settings.manage');
 
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -54,6 +66,12 @@ export function ExpensesScreen() {
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<ExpenseRow | null>(null);
   const [cancelTarget, setCancelTarget] = useState<ExpenseRow | null>(null);
+  const [catOpen, setCatOpen] = useState(false);
+  const [catForm, setCatForm] = useState(EMPTY_CATEGORY);
+  const [catError, setCatError] = useState<string | null>(null);
+  const [catBusy, setCatBusy] = useState(false);
+  const [catEditId, setCatEditId] = useState<number | null>(null);
+  const [catEditName, setCatEditName] = useState('');
 
   const payload = useMemo(
     () => ({
@@ -70,7 +88,13 @@ export function ExpensesScreen() {
 
   const { data, loading, error, reload } = useQuery<{ items: ExpenseRow[]; total: number }>('expenses.list', payload, [payload]);
   const { data: summary, reload: reloadSummary } = useQuery<ExpenseSummary>('expenses.summary');
-  const { data: categories } = useQuery<ExpenseCategory[]>('expenses.categories', { includeInactive: false });
+  const { data: categories, reload: reloadCategories } = useQuery<ExpenseCategory[]>('expenses.categories', { includeInactive: false });
+  const { data: allCategories, reload: reloadAllCategories } = useQuery<ExpenseCategory[]>(
+    'expenses.categories',
+    { includeInactive: true },
+    [catOpen],
+    catOpen && canManageCategories,
+  );
   const { data: detail } = useQuery<ExpenseRow & { createdBy: string | null; cancelledBy: string | null }>(
     'expenses.get',
     { id: selected?.id ?? 1 },
@@ -149,6 +173,95 @@ export function ExpensesScreen() {
     }
   };
 
+  const refreshCategories = () => {
+    reloadAllCategories();
+    reloadCategories();
+    reload();
+  };
+
+  const addCategory = async () => {
+    const name = catForm.name.trim();
+    if (!name) return setCatError('اسم النوع مطلوب');
+    setCatBusy(true);
+    try {
+      await invoke('expenses.createCategory', { name, icon: catForm.icon });
+      toast('success', 'تمت إضافة النوع');
+      setCatForm(EMPTY_CATEGORY);
+      setCatError(null);
+      refreshCategories();
+    } catch (err) {
+      setCatError(errorText(err));
+    } finally {
+      setCatBusy(false);
+    }
+  };
+
+  const saveCategoryName = async (row: ExpenseCategory) => {
+    const name = catEditName.trim();
+    if (!name) return setCatError('اسم النوع مطلوب');
+    if (name === row.name) {
+      setCatEditId(null);
+      return;
+    }
+    setCatBusy(true);
+    try {
+      await invoke('expenses.updateCategory', { id: row.id, name });
+      toast('success', 'تم تحديث اسم النوع');
+      setCatEditId(null);
+      setCatError(null);
+      refreshCategories();
+    } catch (err) {
+      setCatError(errorText(err));
+    } finally {
+      setCatBusy(false);
+    }
+  };
+
+  const toggleCategory = async (row: ExpenseCategory) => {
+    setCatBusy(true);
+    try {
+      await invoke('expenses.setCategoryActive', { id: row.id, active: !row.active });
+      toast('success', row.active ? 'تم إيقاف النوع' : 'تم تفعيل النوع');
+      setCatError(null);
+      refreshCategories();
+    } catch (err) {
+      setCatError(errorText(err));
+    } finally {
+      setCatBusy(false);
+    }
+  };
+
+  /**
+   * Swaps `sort` with the neighbouring row. When legacy rows share a sort value
+   * the whole list is renumbered in display order so the swap always wins.
+   */
+  const moveCategory = async (index: number, direction: -1 | 1) => {
+    const rows = allCategories ?? [];
+    const target = rows[index];
+    const neighbour = rows[index + direction];
+    if (!target || !neighbour) return;
+    setCatBusy(true);
+    try {
+      if (target.sort === neighbour.sort) {
+        const order = [...rows];
+        const [moved] = order.splice(index, 1);
+        order.splice(index + direction, 0, moved!);
+        for (const [position, row] of order.entries()) {
+          if (row.sort !== position) await invoke('expenses.updateCategory', { id: row.id, sort: position });
+        }
+      } else {
+        await invoke('expenses.updateCategory', { id: target.id, sort: neighbour.sort });
+        await invoke('expenses.updateCategory', { id: neighbour.id, sort: target.sort });
+      }
+      setCatError(null);
+      refreshCategories();
+    } catch (err) {
+      setCatError(errorText(err));
+    } finally {
+      setCatBusy(false);
+    }
+  };
+
   const columns: Column<ExpenseRow>[] = [
     {
       key: 'category',
@@ -218,11 +331,18 @@ export function ExpensesScreen() {
     <>
       <PageHeader
         actions={
-          canAdd ? (
-            <Button icon={<Plus size={17} />} onClick={() => { setEditing(null); setFormOpen(true); }}>
-              إضافة مصروف
-            </Button>
-          ) : undefined
+          <>
+            {canManageCategories && (
+              <Button variant="secondary" icon={<Settings2 size={16} />} data-testid="expense-cat-open" onClick={() => { setCatError(null); setCatForm(EMPTY_CATEGORY); setCatEditId(null); setCatOpen(true); }}>
+                إدارة الأنواع
+              </Button>
+            )}
+            {canAdd && (
+              <Button icon={<Plus size={17} />} onClick={() => { setEditing(null); setFormOpen(true); }}>
+                إضافة مصروف
+              </Button>
+            )}
+          </>
         }
       />
 
@@ -369,6 +489,127 @@ export function ExpensesScreen() {
             )}
           </div>
         )}
+      </SidePanel>
+
+      <SidePanel
+        open={catOpen}
+        onClose={() => { setCatOpen(false); setCatEditId(null); }}
+        width={460}
+        title="إدارة أنواع المصروفات"
+        subtitle="الإضافة والتسمية والترتيب والإيقاف — لا حذف نهائي"
+      >
+        <div className="flex flex-col gap-3">
+          <Card>
+            <div className="border-b border-line px-4 py-2.5 text-xs font-bold text-ink-strong">نوع جديد</div>
+            <div className="flex flex-col gap-2 p-3">
+              <Input
+                data-testid="expense-cat-name"
+                label="اسم النوع"
+                value={catForm.name}
+                onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
+                placeholder="مثال: صيانة"
+              />
+              <Select
+                data-testid="expense-cat-icon"
+                label="الأيقونة"
+                value={catForm.icon}
+                onChange={(e) => setCatForm({ ...catForm, icon: e.target.value })}
+                options={Object.keys(ICONS).map((key) => ({ value: key, label: ICON_LABELS[key] ?? key }))}
+              />
+              <Button data-testid="expense-cat-add" size="sm" icon={<Plus size={14} />} loading={catBusy} onClick={() => void addCategory()}>
+                إضافة النوع
+              </Button>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="border-b border-line px-4 py-2.5 text-xs font-bold text-ink-strong">
+              الأنواع ({allCategories?.length ?? 0})
+            </div>
+            {(allCategories ?? []).length === 0 && <EmptyState title="لا توجد أنواع" description="أضف أول نوع من الأعلى." />}
+            <div>
+              {(allCategories ?? []).map((row, index) => (
+                <div key={row.id} data-testid="expense-cat-row" className={`flex items-center gap-2 border-b border-line/50 px-3 py-2.5 last:border-0 ${row.active ? '' : 'bg-neutral-bg/40'}`}>
+                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${ICON_TONES[row.icon] ?? ICON_TONES.other}`}>{ICONS[row.icon] ?? ICONS.other}</span>
+                  <div className="min-w-0 flex-1">
+                    {catEditId === row.id ? (
+                      <div className="flex items-center gap-1">
+                        <input
+                          data-testid="expense-cat-rename-input"
+                          value={catEditName}
+                          onChange={(e) => setCatEditName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') void saveCategoryName(row);
+                            if (e.key === 'Escape') setCatEditId(null);
+                          }}
+                          className="h-7 w-full rounded-[7px] border border-line bg-surface px-2 text-[11px] focus:outline-none focus:ring-2 focus:ring-primary-600/25"
+                          autoFocus
+                        />
+                        <button type="button" aria-label="حفظ الاسم" data-testid="expense-cat-save" className="flex h-7 w-7 items-center justify-center rounded-md border border-line text-success" onClick={() => void saveCategoryName(row)}>
+                          <Check size={13} />
+                        </button>
+                        <button type="button" aria-label="إلغاء التسمية" className="flex h-7 w-7 items-center justify-center rounded-md border border-line text-ink-muted" onClick={() => setCatEditId(null)}>
+                          <X size={13} />
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="text-[11px] font-semibold text-ink-body">{row.name}</div>
+                        <div className="text-[9px] text-ink-faint">{row.expensesCount} مصروف · {ICON_LABELS[row.icon] ?? row.icon}</div>
+                      </>
+                    )}
+                  </div>
+                  {catEditId !== row.id && (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={`رفع ${row.name}`}
+                        data-testid="expense-cat-up"
+                        disabled={index === 0 || catBusy}
+                        className="flex h-7 w-7 items-center justify-center rounded-md border border-line text-ink-muted disabled:opacity-30"
+                        onClick={() => void moveCategory(index, -1)}
+                      >
+                        <ChevronUp size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`خفض ${row.name}`}
+                        data-testid="expense-cat-down"
+                        disabled={index === (allCategories?.length ?? 0) - 1 || catBusy}
+                        className="flex h-7 w-7 items-center justify-center rounded-md border border-line text-ink-muted disabled:opacity-30"
+                        onClick={() => void moveCategory(index, 1)}
+                      >
+                        <ChevronDown size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`تعديل ${row.name}`}
+                        className="flex h-7 w-7 items-center justify-center rounded-md border border-line text-ink-muted hover:text-primary-700"
+                        onClick={() => { setCatEditId(row.id); setCatEditName(row.name); setCatError(null); }}
+                      >
+                        <PencilLine size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={row.active ? `إيقاف ${row.name}` : `تفعيل ${row.name}`}
+                        data-testid="expense-cat-toggle"
+                        className="flex h-7 w-7 items-center justify-center rounded-md border border-line text-ink-muted hover:text-primary-700"
+                        onClick={() => void toggleCategory(row)}
+                      >
+                        {row.active ? <ToggleRight size={16} className="text-success" /> : <ToggleLeft size={16} />}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          {catError && <Banner tone="danger">{catError}</Banner>}
+          <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[11px] leading-5 text-primary-700">
+            إيقاف نوع يمنع اختياره في المصروفات الجديدة، ولا يغيّر المصروفات المسجلة. كل تعديل يُسجَّل في سجل العمليات.
+          </div>
+        </div>
       </SidePanel>
 
       <ReasonPopup

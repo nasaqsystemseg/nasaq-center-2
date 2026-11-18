@@ -255,6 +255,7 @@ export interface ExpenseCategory {
   name: string;
   icon: string;
   active: boolean;
+  sort: number;
   expensesCount: number;
 }
 

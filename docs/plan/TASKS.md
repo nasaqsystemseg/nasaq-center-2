@@ -481,8 +481,9 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-105 — Remaining admin lists and actions
 - Pts: 3 | Gate: G5 | Deps: T-100 | Spec: 8.8, 8.9, 8.3, 8.13 | Image: s08, s09, s03
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- Delivered 2026-11-18: «إدارة الأنواع» SidePanel in Expenses (add, inline rename, reorder, activate/deactivate, `expense_categories.sort` via migration 4, before/after log), handout category toggle with cascade, student pause/resume from the ⋮ menu and the student panel with a mandatory reason (`REASON_REQUIRED`, `ALREADY_ACTIVE`/`ALREADY_PAUSED`), «النسخ المحفوظة» panel with destructive confirmation and a `LAST_BACKUP` guard, `exams.get` header refresh and `exams.studentHistory` in the panel. `createBackup` now de-duplicates same-second file names (B-015). Reachability contract green with 0 unreachable channels. Evidence: `docs/review/EVIDENCE/T-105.md`.
 - Defect F-06. Wire: expense categories management (add, rename, activate/deactivate, sort) in the Expenses screen for admin; handout categories activation toggle with cascade to their handouts (`handouts.setCategoryActive`); student pause/resume (`students.setStatus`) in the student panel and the ⋮ menu with reason; backup delete (admin, confirmation, never the last valid backup).
 - Each has permission checks, logs and a test. After this task `reachability.contract.test.ts` must list only justified internal channels.
 

@@ -70,7 +70,15 @@ export function ExamsScreen() {
   const { data: grades } = useQuery<Grade[]>('grades.list');
   const { data: groups } = useQuery<Group[]>('groups.list', { includeArchived: false });
   const activeExamId = Number(examId) || exams?.[0]?.id || 0;
-  const exam = exams?.find((e) => e.id === activeExamId) ?? null;
+  // The header reads the authoritative exam row so the counters refresh right
+  // after each score entry instead of waiting for the whole list to reload.
+  const { data: examDetail, reload: reloadExamDetail } = useQuery<ExamRow>(
+    'exams.get',
+    { id: activeExamId || 1 },
+    [activeExamId],
+    activeExamId > 0,
+  );
+  const exam = examDetail ?? exams?.find((e) => e.id === activeExamId) ?? null;
 
   const { data: roster, reload: reloadRoster } = useQuery<{ exam: ExamRow; students: ExamRosterRow[] }>(
     'exams.roster',
@@ -170,6 +178,7 @@ export function ExamsScreen() {
       reloadRoster();
       reloadRecent();
       reloadSummary();
+      reloadExamDetail();
       reloadExams();
     } catch (err) {
       setMessage({ tone: 'danger', text: errorText(err) });

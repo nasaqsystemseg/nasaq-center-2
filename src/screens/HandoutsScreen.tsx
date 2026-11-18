@@ -147,6 +147,20 @@ export function HandoutsScreen() {
     }
   };
 
+  const toggleCategory = async (cat: HandoutCategory) => {
+    setBusy(true);
+    try {
+      await invoke('handouts.setCategoryActive', { id: cat.id, active: !cat.active });
+      reloadCategories();
+      reloadHandouts();
+      toast('success', cat.active ? 'تم إيقاف التصنيف ومذكراته' : 'تم تفعيل التصنيف');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const opColumns: Column<HandoutOperationRow>[] = [
     { key: 'student', header: 'الطالب', render: (row) => <span className="font-semibold text-ink-strong">{row.studentName}</span> },
     { key: 'code', header: 'الكود', width: '80px', render: (row) => <span className="num text-ink-muted">{row.studentCode}</span> },
@@ -304,7 +318,18 @@ export function HandoutsScreen() {
                   <div className="text-[11px] font-semibold text-ink-body">{cat.name}</div>
                   <div className="text-[9px] text-ink-faint">{cat.handoutsCount} مذكرة</div>
                 </div>
-                <Chip size="sm" color={cat.active ? 'success' : 'neutral'}>{cat.active ? 'فعّال' : 'متوقف'}</Chip>
+                <div className="flex items-center gap-1.5">
+                  <Chip size="sm" color={cat.active ? 'success' : 'neutral'}>{cat.active ? 'فعّال' : 'متوقف'}</Chip>
+                  <button
+                    type="button"
+                    aria-label={cat.active ? `إيقاف ${cat.name}` : `تفعيل ${cat.name}`}
+                    data-testid="handout-cat-toggle"
+                    className="flex h-6 w-6 items-center justify-center rounded-md border border-line text-ink-muted hover:text-primary-700"
+                    onClick={() => void toggleCategory(cat)}
+                  >
+                    {cat.active ? <ToggleRight size={15} className="text-success" /> : <ToggleLeft size={15} />}
+                  </button>
+                </div>
               </div>
             ))}
             {(categories ?? []).length === 0 && <EmptyState title="لا توجد تصنيفات" />}

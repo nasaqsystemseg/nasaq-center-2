@@ -10,6 +10,7 @@ import {
   listExpenses,
   setExpenseCategoryActive,
   updateExpense,
+  updateExpenseCategory,
 } from './expenses';
 
 let f: Fixture;
@@ -86,6 +87,38 @@ describe('expenses', () => {
     const found = listExpenseCategories(f.db).find((c) => c.id === category.id)!;
     expect(found.active).toBe(false);
     expect(f.db.prepare('SELECT 1 FROM expense_categories WHERE id=?').get(category.id)).toBeTruthy();
+  });
+
+  it('renames, re-icons and reorders a category with a before/after log', () => {
+    const before = listExpenseCategories(f.db);
+    const second = before[1]!;
+    updateExpenseCategory(f.db, f.admin, second.id, { name: 'كهرباء المركز', icon: 'zap', sort: 0 }, AT);
+
+    const after = listExpenseCategories(f.db);
+    expect(after[0]).toMatchObject({ id: second.id, name: 'كهرباء المركز', icon: 'zap' });
+    const log = f.db.prepare("SELECT details_json FROM logs WHERE action='expenses.category.update'").get() as { details_json: string };
+    const parsed = JSON.parse(log.details_json);
+    expect(parsed.before.name).toBe(second.name);
+    expect(parsed.after.name).toBe('كهرباء المركز');
+    // Money rows and the category itself are never deleted.
+    expect(f.db.prepare('SELECT 1 FROM expense_categories WHERE id=?').get(second.id)).toBeTruthy();
+  });
+
+  it('appends new categories last and keeps the sort order stable', () => {
+    const created = createExpenseCategory(f.db, f.admin, 'صيانة', 'tools', AT);
+    const rows = listExpenseCategories(f.db);
+    expect(rows[rows.length - 1]!.id).toBe(created.id);
+    expect(created.sort).toBeGreaterThan(rows[rows.length - 2]!.sort);
+  });
+
+  it('rejects an empty or duplicate name, an unknown id and a negative sort', () => {
+    const [first, second] = listExpenseCategories(f.db);
+    expect(() => updateExpenseCategory(f.db, f.admin, second!.id, { name: '   ' }, AT)).toThrow('INVALID_NAME');
+    expect(() => updateExpenseCategory(f.db, f.admin, second!.id, { name: first!.name }, AT)).toThrow('DUPLICATE_NAME');
+    expect(() => updateExpenseCategory(f.db, f.admin, 9999, { name: 'أي شيء' }, AT)).toThrow('NOT_FOUND:category');
+    expect(() => updateExpenseCategory(f.db, f.admin, second!.id, { sort: -1 }, AT)).toThrow('INVALID_SORT');
+    // The failed attempts must not have changed the row.
+    expect(listExpenseCategories(f.db).find((c) => c.id === second!.id)!.name).toBe(second!.name);
   });
 
   it('filters by month and status', () => {

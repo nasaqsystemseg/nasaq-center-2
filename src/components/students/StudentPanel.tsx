@@ -67,12 +67,14 @@ export function StudentPanel({
   const [exemptionOpen, setExemptionOpen] = useState(false);
   const [cancelExemptionId, setCancelExemptionId] = useState<number | null>(null);
   const [cancelExemptionOpen, setCancelExemptionOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
   const canMoney = usePerm('money_view');
   const canEdit = usePerm('students.edit');
   const canPay = usePerm('collection.register_payment');
   const canArchive = usePerm('students.archive');
   const canCancelPayment = usePerm('payments.cancel');
   const canManageExemptions = usePerm('exemptions.manage');
+  const canViewExams = usePerm('page.exams');
   const settings = useAppStore((s) => s.bootstrap?.settings ?? {});
   const exemptionEnabled = settings['collection.exemptionEnabled'] !== false;
   const toast = useAppStore((s) => s.toast);
@@ -83,6 +85,12 @@ export function StudentPanel({
     { studentId: studentId ?? 0 },
     [studentId, open, tab],
     canManageExemptions && tab === 'payments',
+  );
+  const { data: examHistory } = useQuery<StudentDetail['exams']>(
+    'exams.studentHistory',
+    { id: studentId ?? 0 },
+    [studentId, open, tab],
+    canViewExams && tab === 'exams',
   );
 
   useEffect(() => {
@@ -113,6 +121,7 @@ export function StudentPanel({
   };
 
   const status = data ? STATUS_CHIP[data.status] : null;
+  const examRows = examHistory ?? data?.exams ?? [];
 
   return (
     <SidePanel
@@ -197,6 +206,17 @@ export function StudentPanel({
                 <QuickAction label="تسجيل دفع" icon={<Wallet size={19} />} tone="primary" disabled={!canPay} onClick={() => onPay(data)} />
                 <QuickAction label="أرشفة الطالب" icon={<Archive size={19} />} tone="danger" disabled={!canArchive} onClick={() => onArchive(data)} />
               </div>
+
+              {canEdit && data.status !== 'archived' && (
+                <Button
+                  variant={data.status === 'paused' ? 'primary' : 'secondary'}
+                  fullWidth
+                  data-testid={data.status === 'paused' ? 'panel-resume' : 'panel-pause'}
+                  onClick={() => setStatusOpen(true)}
+                >
+                  {data.status === 'paused' ? 'تفعيل الطالب' : 'إيقاف الطالب مؤقتًا'}
+                </Button>
+              )}
             </div>
           )}
 
@@ -372,10 +392,10 @@ export function StudentPanel({
 
           {tab === 'exams' && (
             <Card>
-              <CardHeader title="درجات الامتحانات" subtitle={`${data.exams.length} امتحان`} />
+              <CardHeader title="درجات الامتحانات" subtitle={`${examRows.length} امتحان`} />
               <div className="max-h-[520px] overflow-y-auto">
-                {data.exams.length === 0 && <EmptyState title="لا توجد درجات مسجلة" />}
-                {data.exams.map((exam) => (
+                {examRows.length === 0 && <EmptyState title="لا توجد درجات مسجلة" />}
+                {examRows.map((exam) => (
                   <div key={exam.id} className="flex items-center justify-between border-b border-line/50 px-4 py-2.5 last:border-0">
                     <div>
                       <div className="text-xs font-semibold text-ink-body">{exam.name}</div>
@@ -433,6 +453,30 @@ export function StudentPanel({
             .then(() => {
               toast('success', 'تم إلغاء عملية الدفع');
               setReasonOpen(false);
+              reload();
+              onChanged?.();
+            })
+            .catch((err) => toast('error', errorText(err)));
+        }}
+      />
+
+      <ReasonPopup
+        open={statusOpen}
+        onClose={() => setStatusOpen(false)}
+        title={data?.status === 'paused' ? 'تفعيل الطالب' : 'إيقاف الطالب مؤقتًا'}
+        label="السبب"
+        confirmLabel={data?.status === 'paused' ? 'تفعيل الطالب' : 'إيقاف الطالب'}
+        hint="الإيقاف المؤقت يخفي الطالب من الحضور والتحصيل ولا يحذف أي سجل."
+        onConfirm={(reason) => {
+          if (!data) return;
+          void invoke('students.setStatus', {
+            id: data.id,
+            status: data.status === 'paused' ? 'active' : 'paused',
+            reason,
+          })
+            .then(() => {
+              toast('success', data.status === 'paused' ? 'تم تفعيل الطالب' : 'تم إيقاف الطالب');
+              setStatusOpen(false);
               reload();
               onChanged?.();
             })

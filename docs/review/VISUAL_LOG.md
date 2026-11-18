@@ -146,3 +146,36 @@ that is informative only, since the pay button is disabled.
 
 Reviewer: building agent (C-011 — design-checker unavailable). Independent
 re-score required in T-117.
+
+## T-105 — Remaining admin lists and actions (2026-11-18)
+
+Profile: `artifacts/visual-profile` (demo seed, visuals only) · commit: T-105 working tree
+
+| Capture | Reference | Ratio | Result | Scores (L/S/C/T/D) | Avg |
+| --- | --- | ---: | --- | --- | ---: |
+| `expenses.png` | s08 | 5.67% | PASS | 4/4/5/5/4 | 4.4 |
+| `expense-categories.png` | s08 (category manager is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `handouts.png` | s09 | 5.42% | PASS | 4/4/5/5/4 | 4.4 |
+| `handout-categories.png` | s09 (toggle is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `system.png` | s14 | 5.81% | PASS | 4/4/5/5/4 | 4.4 |
+| `backups-list.png` | s14 (backup list is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `backup-delete-confirm.png` | s14 (destructive popup) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `students.png` | s03 | 4.73% | PASS | 4/4/5/5/4 | 4.4 |
+| `student-menu.png` | s03 (⋮ menu is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `student-pause-reason.png` | s03 (reason popup) | — | PASS | 4/4/5/5/4 | 4.4 |
+
+The admin surfaces reuse `Card`, `Chip`, `Button`, `Input`/`Select`, the 460 px
+`SidePanel`, `Popup`, `Banner`, `EmptyState`, the icon tone map and the existing
+`PencilLine`/`ToggleLeft`/`ToggleRight`/`ChevronUp`/`ChevronDown`/`Trash2`
+icons; no new colour, size, shadow or font was introduced. `backups-list.png`
+shows the integrity chip («سليمة»), the LTR file name and the delete guard note;
+`expense-categories.png` shows the inline rename field and the up/down controls
+with the first row disabled.
+
+Accepted differences: the references contain no category managers, backup list
+or student ⋮ menu, so those surfaces are additions judged for system
+consistency. File names stay LTR inside the RTL dialogs because they are
+technical identifiers.
+
+Reviewer: building agent (C-011 — design-checker unavailable). Independent
+re-score required in T-117.

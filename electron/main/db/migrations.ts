@@ -336,4 +336,12 @@ UPDATE groups
  WHERE created_at = '2000-01-01';
     `,
   },
+  {
+    version: 4,
+    name: 'expense-categories-sort',
+    sql: `
+ALTER TABLE expense_categories ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;
+UPDATE expense_categories SET sort = id;
+    `,
+  },
 ];

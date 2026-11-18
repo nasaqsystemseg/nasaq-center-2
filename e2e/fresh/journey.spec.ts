@@ -182,6 +182,65 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByRole('button', { name: 'تأكيد الإلغاء' }).click();
     await expect(page.getByText('تم إلغاء الإعفاء')).toBeVisible();
     await expect(page.getByText('ملغي', { exact: true })).toBeVisible();
+
+    // 16. Manage expense categories: add, rename, reorder and deactivate.
+    await goTo(page, 'expenses');
+    await page.getByTestId('expense-cat-open').click();
+    await page.getByTestId('expense-cat-name').fill('صيانة');
+    await page.getByTestId('expense-cat-add').click();
+    const newCategory = page.getByTestId('expense-cat-row').filter({ hasText: 'صيانة' });
+    await expect(newCategory).toBeVisible();
+    const categoryCount = await page.getByTestId('expense-cat-row').count();
+    await newCategory.getByRole('button', { name: 'رفع صيانة' }).click();
+    // One step up from the last position.
+    await expect(page.getByTestId('expense-cat-row').nth(categoryCount - 2)).toContainText('صيانة');
+    await newCategory.getByRole('button', { name: 'تعديل صيانة' }).click();
+    await page.getByTestId('expense-cat-rename-input').fill('صيانة دورية');
+    await page.getByTestId('expense-cat-save').click();
+    const renamedCategory = page.getByTestId('expense-cat-row').filter({ hasText: 'صيانة دورية' });
+    await expect(renamedCategory).toBeVisible();
+    await renamedCategory.getByTestId('expense-cat-toggle').click();
+    await expect(renamedCategory.getByRole('button', { name: 'تفعيل صيانة دورية' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 17. Pause and resume a student with a mandatory reason.
+    await goTo(page, 'students');
+    const studentRow = page.getByRole('row', { name: /طالب الاختبار/ });
+    await studentRow.getByTestId('student-menu').click();
+    await page.getByTestId('student-pause').click();
+    await page.getByLabel('السبب').fill('سفر مؤقت');
+    await page.getByRole('button', { name: 'إيقاف الطالب', exact: true }).click();
+    await expect(page.getByText('تم إيقاف الطالب')).toBeVisible();
+    // The default filter hides paused students, so switch to the paused list.
+    await page.getByLabel('الحالة').selectOption({ label: 'موقوف' });
+    await expect(studentRow.getByText('موقوف').first()).toBeVisible();
+    await studentRow.getByTestId('student-menu').click();
+    await page.getByTestId('student-resume').click();
+    await page.getByLabel('السبب').fill('عاد من السفر');
+    await page.getByRole('button', { name: 'تفعيل الطالب', exact: true }).click();
+    await expect(page.getByText('تم تفعيل الطالب')).toBeVisible();
+    await page.getByLabel('الحالة').selectOption({ label: 'نشط' });
+
+    // 18. Deactivate a handout category and cascade back to active.
+    await goTo(page, 'handouts');
+    await page.getByRole('button', { name: 'إدارة المذكرات' }).click();
+    await page.getByTestId('handout-cat-toggle').first().click();
+    await expect(page.getByText('تم إيقاف التصنيف ومذكراته')).toBeVisible();
+    await page.getByTestId('handout-cat-toggle').first().click();
+    await expect(page.getByText('تم تفعيل التصنيف')).toBeVisible();
+
+    // 19. Backups: create two snapshots and delete the older one from the list.
+    await goTo(page, 'system');
+    await page.getByRole('button', { name: 'إنشاء نسخة احتياطية الآن' }).click();
+    await expect(page.getByText('تم إنشاء نسخة احتياطية')).toBeVisible();
+    await page.getByRole('button', { name: 'إنشاء نسخة احتياطية الآن' }).click();
+    await page.getByTestId('backups-open').click();
+    const backupRows = await page.getByTestId('backup-row').count();
+    expect(backupRows).toBeGreaterThanOrEqual(2);
+    await page.getByTestId('backup-delete').first().click();
+    await page.getByRole('button', { name: 'حذف النسخة' }).click();
+    await expect(page.getByText('تم حذف النسخة الاحتياطية')).toBeVisible();
+    await expect(page.getByTestId('backup-row')).toHaveCount(backupRows - 1);
   } finally {
     await app.close();
   }

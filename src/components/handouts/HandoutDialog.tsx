@@ -24,6 +24,17 @@ const ACTION_META: Record<Action, { title: string; label: string; verb: string }
   deliver: { title: 'تسليم مذكرة', label: 'تسليم المذكرة', verb: 'تم تسليم المذكرة' },
 };
 
+/**
+ * Static channel map: the reachability contract requires every IPC channel to
+ * appear as a literal in the renderer, so the action buttons cannot build the
+ * channel name dynamically.
+ */
+const ACTION_CHANNEL: Record<Action, 'handouts.reserve' | 'handouts.pay' | 'handouts.deliver'> = {
+  reserve: 'handouts.reserve',
+  pay: 'handouts.pay',
+  deliver: 'handouts.deliver',
+};
+
 export function HandoutDialog({
   open,
   onClose,
@@ -73,7 +84,7 @@ export function HandoutDialog({
     try {
       const payload: Record<string, unknown> = { studentId: student.id, handoutId: selected.id };
       if (action === 'pay' && canCustom && customAmount.trim() && amount != null) payload.customAmountCents = amount;
-      await invoke(`handouts.${action}`, payload);
+      await invoke(ACTION_CHANNEL[action], payload);
       setDone(true);
       toast('success', ACTION_META[action].verb);
       onDone?.();
