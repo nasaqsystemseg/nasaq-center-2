@@ -78,6 +78,9 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'handouts.allowReserveBeforePay', schema: bool, default: true, label: 'حجز قبل الدفع', group: 'handouts' },
   { key: 'handouts.blockDeliveryWithoutPayment', schema: bool, default: false, label: 'منع التسليم بدون دفع', group: 'handouts' },
   { key: 'handouts.reserveLateDays', schema: int(1, 60), default: 7, label: 'اعتبار الحجز متأخرًا بعد (يوم)', group: 'handouts' },
+  { key: 'handouts.depositType', schema: z.enum(['percent', 'fixed']), default: 'percent', label: 'نوع العربون', group: 'handouts' },
+  { key: 'handouts.depositPercent', schema: int(1, 99), default: 25, label: 'نسبة العربون %', group: 'handouts' },
+  { key: 'handouts.depositFixedCents', schema: int(1, 10_000_000), default: 5000, label: 'قيمة العربون الثابتة (قرش)', group: 'handouts' },
 
   // Exams
   { key: 'exams.passPercent', schema: int(1, 100), default: 50, label: 'درجة النجاح %', group: 'exams' },

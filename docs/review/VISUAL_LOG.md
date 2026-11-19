@@ -179,3 +179,33 @@ technical identifiers.
 
 Reviewer: building agent (C-011 — design-checker unavailable). Independent
 re-score required in T-117.
+
+## T-106 — Handout deposit mode and settings (2026-11-19)
+
+Commit: T-106 working tree · profile: `artifacts/visual-profile` (demo seed, visuals only)
+
+| Capture | Reference | Ratio | Result | Scores (L/S/C/T/D) | Avg |
+| --- | --- | ---: | --- | --- | ---: |
+| `handouts.png` | s09 | 5.42% | PASS | 4/4/5/5/4 | 4.4 |
+| `settings.png` | s13 | 5.19% | PASS | 4/4/5/5/4 | 4.4 |
+| `settings-deposit.png` | s13 (deposit section is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `handout-deposit-reserve.png` | s09 (dialog is an addition) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `handout-deposit-pay.png` | s09 (remaining balance + cancel) | — | PASS | 4/4/5/5/4 | 4.4 |
+| `handout-cancel-reason.png` | s09 (destructive popup) | — | PASS | 4/4/5/5/4 | 4.4 |
+
+`settings-deposit.png` shows the «العربون» section (type select, percent input,
+explanation that the deposit is collected with the reservation and the rest at
+payment). `handout-deposit-reserve.png` shows the warning banner «يُحصَّل عربون
+5 ج.م الآن، ويتبقى 15 ج.م عند الدفع» and the «حجز بعربون» confirm label.
+`handout-deposit-pay.png` shows «المتبقي 15 ج.م» with «المدفوع سابقًا 5 ج.م من
+20 ج.م», the «محجوز» chip and «إلغاء الحجز». `handout-cancel-reason.png` shows
+the mandatory-reason popup on top of the dialog. No new colour, size, shadow or
+font was introduced; the banner uses the existing `warning-*` tokens and the
+balance panel the `primary-50`/`primary-800` pair used by payment summaries.
+
+Accepted differences: the references contain no deposit settings section and no
+reservation dialog, so those surfaces are additions judged for system
+consistency.
+
+Reviewer: building agent (C-011 — design-checker unavailable). Independent
+re-score required in T-117.

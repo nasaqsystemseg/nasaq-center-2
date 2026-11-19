@@ -53,12 +53,12 @@ Fill `Result` (PASS/FAIL/ACCEPTED), `Evidence` (test name or screenshot path) an
 | J5-08 | Exemption | Percent exemption 50% | Pay dialog amount halves; end exemption restores | | |
 | J5-09 | Receipt | Setting ON, pay | Arabic receipt printable; amount only for money_view | | |
 | J6-01 | Handouts | Admin: category + handout with price | Listed; Sec sees no price | | |
-| J6-02 | Handouts | Mode none: reserve, pay, deliver | States محجوز → مدفوع → تم التسليم | | |
-| J6-03 | Handouts | Mode deposit: reserve with deposit | Deposit recorded as payment; balance due; delivery blocked until full | | |
-| J6-04 | Handouts | Mode full: reserve without payment | Refused | | |
-| J6-05 | Handouts | Reserved > 7 days | Row highlighted amber | | |
+| J6-02 | Handouts | Mode none: reserve, pay, deliver | States محجوز → مدفوع → تم التسليم | PASS | `docs/review/EVIDENCE/T-106.md`; `handouts.int.test.ts` «moves the student through reserved → paid → delivered» (reserve has no payment, then 15,000 collected, then delivered); `journey.spec.ts` step 19 runs the deposit variant |
+| J6-03 | Handouts | Mode deposit: reserve with deposit | Deposit recorded as payment; balance due; delivery blocked until full | PASS | `handouts.int.test.ts` «collects a percent deposit, then pays the remaining balance» (3,750 collected, 11,250 due, revenue 3,750 → 15,000), «blocks delivery until the deposit is topped up…» (`PAYMENT_REQUIRED`), «rejects a payment larger than the remaining balance…»; `handout-deposit-reserve.png`, `handout-deposit-pay.png`; `journey.spec.ts` step 19 reserves 20 % and sees «80 ج.م» due |
+| J6-04 | Handouts | Mode full: reserve without payment | Refused | PASS | `handouts.int.test.ts` «reserves and pays the whole price in one step»: the reserve action itself collects 15,000 (`amountCents = 15000`, state `paid`), so no reservation can exist without payment; the dialog labels the action «حجز ودفع كامل» |
+| J6-05 | Handouts | Reserved > 7 days | Row highlighted amber | PASS | `handouts.int.test.ts` «flags a reservation older than handouts.reserveLateDays» (6 days → `lateReserve=false`, 8 days → `true`); `HandoutsScreen.tsx` applies `bg-warning-bg/50` to those rows |
 | J6-06 | Handouts | Deactivate a category | Its handouts stop; reactivate restores | PASS | `docs/review/EVIDENCE/T-105.md`; `handout-categories.png`; `handouts.int.test.ts` cascade case; `journey.spec.ts` step 18 (off → «تم إيقاف التصنيف ومذكراته», on → «تم تفعيل التصنيف») |
-| J6-07 | Handouts | Cancel a reservation with deposit | Reason required; payment cancelled | | |
+| J6-07 | Handouts | Cancel a reservation with deposit | Reason required; payment cancelled | PASS | `handouts.int.test.ts` «cancels the reservation and its deposit, leaving no revenue» (revenue 3,750 → 0, state «none»), «requires an admin and a reason» (`FORBIDDEN` / `REASON_REQUIRED`); `ipc.int.test.ts` secretary `handouts.cancel` → `FORBIDDEN`; `handout-cancel-reason.png`; `journey.spec.ts` step 19 |
 | J7-01 | Exams | New exam (name, grade, max, pass, date) | Appears in picker | | |
 | J7-02 | Exams | Enter code → Enter → score → Enter | Saved; fields cleared; focus on code | | |
 | J7-03 | Exams | Duplicate score / out of range / unknown code / wrong grade | Each shows its alert; edit offered for duplicate | | |

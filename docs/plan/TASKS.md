@@ -489,8 +489,9 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-106 — Handout reservation modes
 - Pts: 5 | Gate: G5 | Deps: T-105 | Spec: 5.4, 8.9 | Image: s09
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- Delivered 2026-11-19: `collection.reservationMode` (none | deposit | full) enforced in the service: none records an intention with no money, deposit collects a percent or fixed deposit (`handouts.depositType|depositPercent|depositFixedCents`, `INVALID_DEPOSIT` when not strictly partial) as a real handout payment, full reserves only by collecting the whole price. `payHandout` settles the remaining balance and rejects overpayment; delivery requires a zero balance when `handouts.blockDeliveryWithoutPayment` is on; delivery is terminal while a debt can still be collected. New `handouts.cancel` (admin, mandatory reason) cancels the deposit payment through `cancelPayment`, so it leaves revenue. New `handouts.mode` / `handouts.state` redact every money field without `money_view`. Settings → المذكرات gained the deposit controls and the dialog shows the deposit, the remaining balance and the cancel action. Evidence: `docs/review/EVIDENCE/T-106.md`; 18 service cases + 1 IPC redaction case; `journey.spec.ts` step 19.
 - Defect F-07 (previous G-01). Implement `collection.reservationMode` none | deposit | full in the handouts service and dialogs: none = reserve with no money; deposit = deposit amount required (setting: percentage or fixed; 0 < deposit < price) recorded as a handout payment and counted as revenue only when collected, remaining balance payable later; full = reservation only with full-price payment. Delivery rule respects partial payments. Cancelling a reserved handout with a deposit cancels its payment with a mandatory reason. Secretary never sees amounts.
 - Tests for 3 modes × reserve/pay/deliver/cancel, revenue reconciliation, redaction.
 

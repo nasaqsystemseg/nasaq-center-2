@@ -181,6 +181,8 @@ export function SettingsScreen() {
   const [groupsBusy, setGroupsBusy] = useState(false);
   const [gradeForm, setGradeForm] = useState<GradeFormState | null>(null);
   const [gradeBusy, setGradeBusy] = useState(false);
+  // Deposit money is stored in piasters; the field keeps the raw text so typing "12." is not reverted.
+  const [depositFixed, setDepositFixed] = useState('');
 
   const { data: settings, loading } = useQuery<Draft>('settings.get');
   const { data: users, reload: reloadUsers } = useQuery<UserRow[]>('users.list', undefined, [], canUsers);
@@ -200,6 +202,7 @@ export function SettingsScreen() {
       setDraft(settings);
       setBaseline(settings);
     }
+    if (settings) setDepositFixed(String(num(settings['handouts.depositFixedCents'], 5000) / 100));
   }, [settings, baseline]);
 
   const set = (key: string, value: unknown) => setDraft((d) => ({ ...d, [key]: value }));
@@ -231,6 +234,7 @@ export function SettingsScreen() {
 
   const cancel = () => {
     setDraft(baseline);
+    setDepositFixed(String(num(baseline['handouts.depositFixedCents'], 5000) / 100));
     toast('info', 'تم إلغاء التغييرات غير المحفوظة');
   };
 
@@ -1051,12 +1055,59 @@ export function SettingsScreen() {
               )}
 
               {tab === 'handouts' && (
-                <Section title="المذكرات">
-                  <SwitchRow label="حجز قبل الدفع" checked={bool(draft['handouts.allowReserveBeforePay'], true)} onChange={(v) => set('handouts.allowReserveBeforePay', v)} />
-                  <SwitchRow label="منع التسليم بدون دفع" checked={bool(draft['handouts.blockDeliveryWithoutPayment'])} onChange={(v) => set('handouts.blockDeliveryWithoutPayment', v)} />
-                  <Input label="اعتبار الحجز متأخرًا بعد (يوم)" type="number" min={1} max={60} value={String(num(draft['handouts.reserveLateDays'], 7))} onChange={(e) => set('handouts.reserveLateDays', Number(e.target.value))} className="w-48 num" />
-                  <Button variant="secondary" onClick={() => navigate('handouts')}>فتح شاشة المذكرات</Button>
-                </Section>
+                <>
+                  <Section title="المذكرات">
+                    <SwitchRow label="حجز قبل الدفع" checked={bool(draft['handouts.allowReserveBeforePay'], true)} onChange={(v) => set('handouts.allowReserveBeforePay', v)} />
+                    <SwitchRow label="منع التسليم بدون دفع" checked={bool(draft['handouts.blockDeliveryWithoutPayment'])} onChange={(v) => set('handouts.blockDeliveryWithoutPayment', v)} />
+                    <Input label="اعتبار الحجز متأخرًا بعد (يوم)" type="number" min={1} max={60} value={String(num(draft['handouts.reserveLateDays'], 7))} onChange={(e) => set('handouts.reserveLateDays', Number(e.target.value))} className="w-48 num" />
+                    <Button variant="secondary" onClick={() => navigate('handouts')}>فتح شاشة المذكرات</Button>
+                  </Section>
+                  <Section title="العربون">
+                    {!canMoney ? (
+                      <Banner tone="info">إعدادات العربون تظهر لمن لديه صلاحية عرض المبالغ فقط.</Banner>
+                    ) : (
+                      <>
+                        <Select
+                          data-testid="handout-deposit-type"
+                          label="نوع العربون"
+                          value={str(draft['handouts.depositType'], 'percent')}
+                          onChange={(e) => set('handouts.depositType', e.target.value)}
+                          options={[
+                            { value: 'percent', label: 'نسبة من سعر المذكرة' },
+                            { value: 'fixed', label: 'مبلغ ثابت' },
+                          ]}
+                        />
+                        {str(draft['handouts.depositType'], 'percent') === 'percent' ? (
+                          <Input
+                            data-testid="handout-deposit-percent"
+                            label="نسبة العربون %"
+                            type="number"
+                            min={1}
+                            max={99}
+                            value={String(num(draft['handouts.depositPercent'], 25))}
+                            onChange={(e) => set('handouts.depositPercent', Number(e.target.value))}
+                            className="w-48 num"
+                          />
+                        ) : (
+                          <Input
+                            data-testid="handout-deposit-fixed"
+                            label="قيمة العربون (ج.م)"
+                            inputMode="decimal"
+                            value={depositFixed}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setDepositFixed(raw);
+                              const cents = parseMoneyToCents(raw);
+                              if (cents != null && cents >= 1) set('handouts.depositFixedCents', cents);
+                            }}
+                            className="w-48 num"
+                          />
+                        )}
+                        <Banner tone="info">العربون يُحصَّل مع الحجز، ويُسدَّد الباقي عند الدفع. نمط الحجز (بدون / عربون / دفع كامل) يُختار من تبويب «التحصيل».</Banner>
+                      </>
+                    )}
+                  </Section>
+                </>
               )}
 
               {tab === 'exams' && (

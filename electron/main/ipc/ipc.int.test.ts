@@ -260,6 +260,54 @@ describe('ipc — channel registry', () => {
     expect(fs.existsSync(backupPath)).toBe(true);
   });
 
+  it('redacts handout deposit configuration and money without money_view, and keeps cancellation admin-only', async () => {
+    const created = (await registry.invoke('handouts.create', {
+      name: 'مذكرة المراجعة',
+      gradeId: 1,
+      categoryId: 1,
+      priceCents: 15000,
+    })) as { data: { id: number } };
+    const handoutId = created.data.id;
+    const studentId = f.students[0]!.id;
+    f.settings.update({ 'collection.reservationMode': 'deposit' }, f.admin.id);
+
+    auth.current = f.secretary;
+    expect(await registry.invoke('handouts.mode', undefined)).toMatchObject({
+      ok: true,
+      data: { mode: 'deposit', depositType: null, depositPercent: null, depositFixedCents: null },
+    });
+    expect(await registry.invoke('handouts.state', { studentId, handoutId })).toMatchObject({
+      ok: true,
+      data: { state: 'none', priceCents: 0, paidCents: 0, remainingCents: 0, depositCents: 0 },
+    });
+    expect(await registry.invoke('handouts.reserve', { studentId, handoutId })).toMatchObject({
+      ok: true,
+      data: { amountCents: 0 },
+    });
+    expect(await registry.invoke('handouts.cancel', { studentId, handoutId, reason: 'محاولة إلغاء' })).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+
+    auth.current = f.admin;
+    expect(await registry.invoke('handouts.mode', undefined)).toMatchObject({
+      ok: true,
+      data: { mode: 'deposit', depositType: 'percent', depositPercent: 25, depositFixedCents: 5000 },
+    });
+    expect(await registry.invoke('handouts.state', { studentId, handoutId })).toMatchObject({
+      ok: true,
+      data: { state: 'reserved', priceCents: 15000, paidCents: 3750, remainingCents: 11250 },
+    });
+    expect(await registry.invoke('handouts.cancel', { studentId, handoutId, reason: 'إلغاء الحجز' })).toMatchObject({
+      ok: true,
+      data: { cancelledPayments: 1 },
+    });
+    expect(await registry.invoke('handouts.state', { studentId, handoutId })).toMatchObject({
+      ok: true,
+      data: { state: 'none', paidCents: 0, remainingCents: 15000 },
+    });
+  });
+
   it('wraps writes and their log row in one transaction', async () => {
     registry.add('test.rollback', {
       input: z.object({}),

@@ -2,7 +2,14 @@ import type { DB } from '../db/connection';
 import type { SettingsService } from './settings';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
-import { nextReceipt } from './payments';
+import { cancelPayment, nextReceipt } from './payments';
+import {
+  depositFor,
+  isValidDeposit,
+  remainingFor,
+  type DepositType,
+  type ReservationMode,
+} from '@shared/domain/handoutDeposit';
 
 export interface HandoutRow {
   id: number;
@@ -274,6 +281,15 @@ export function getHandoutOperation(db: DB, id: number): HandoutOperationRow & {
 }
 
 export function studentHandoutState(db: DB, studentId: number, handoutId: number): 'none' | 'reserved' | 'paid' | 'delivered' {
+  // Delivery is terminal: a later payment (allowed when delivery did not require
+  // prepayment) must not move a delivered handout back to «مدفوع».
+  const delivered = db
+    .prepare(
+      `SELECT 1 AS ok FROM handout_operations
+       WHERE student_id=? AND handout_id=? AND action='deliver' AND cancelled_at IS NULL LIMIT 1`,
+    )
+    .get(studentId, handoutId);
+  if (delivered) return 'delivered';
   const row = db
     .prepare(
       `SELECT action, status FROM handout_operations
@@ -282,7 +298,6 @@ export function studentHandoutState(db: DB, studentId: number, handoutId: number
     )
     .get(studentId, handoutId) as { action: string; status: string } | undefined;
   if (!row) return 'none';
-  if (row.action === 'deliver') return 'delivered';
   if (row.action === 'pay') return 'paid';
   return 'reserved';
 }
@@ -301,11 +316,144 @@ function assertHandoutForStudent(db: DB, studentId: number, handoutId: number): 
   return { price: handout.price_cents, name: handout.name, gradeId: handout.grade_id };
 }
 
-export function reserveHandout(db: DB, settings: SettingsService, actor: SessionUser, studentId: number, handoutId: number, now: Date): number {
-  assertHandoutForStudent(db, studentId, handoutId);
-  if (!settings.getBool('handouts.allowReserveBeforePay')) throw new Error('RESERVE_NOT_ALLOWED');
+export function reservationMode(settings: SettingsService): ReservationMode {
+  return settings.getString('collection.reservationMode') as ReservationMode;
+}
+
+/** THE single source of truth for the deposit amount of a handout (SPEC 5.4). */
+export function depositAmountCents(settings: SettingsService, priceCents: number): number {
+  const type = settings.getString('handouts.depositType') as DepositType;
+  return depositFor(
+    priceCents,
+    type,
+    settings.getNumber('handouts.depositPercent'),
+    settings.getNumber('handouts.depositFixedCents'),
+  );
+}
+
+/**
+ * Active handout money already collected for this student+handout. A deposit
+ * lives on the `reserve` operation, so every linked active payment counts —
+ * cancelled operations and cancelled payments never do.
+ */
+export function handoutPaidCents(db: DB, studentId: number, handoutId: number): number {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(SUM(p.amount_cents),0) AS n
+       FROM handout_operations o JOIN payments p ON p.id=o.payment_id
+       WHERE o.student_id=? AND o.handout_id=? AND o.payment_id IS NOT NULL
+         AND o.cancelled_at IS NULL AND p.status='active'`,
+    )
+    .get(studentId, handoutId) as { n: number };
+  return row.n;
+}
+
+export interface HandoutStateInfo {
+  state: 'none' | 'reserved' | 'paid' | 'delivered';
+  mode: ReservationMode;
+  priceCents: number;
+  paidCents: number;
+  remainingCents: number;
+  depositCents: number;
+}
+
+export function handoutStateInfo(db: DB, settings: SettingsService, studentId: number, handoutId: number): HandoutStateInfo {
+  const handout = db.prepare('SELECT price_cents FROM handouts WHERE id=?').get(handoutId) as
+    | { price_cents: number }
+    | undefined;
+  if (!handout) throw new Error('NOT_FOUND:handout');
+  const priceCents = handout.price_cents;
+  const paidCents = handoutPaidCents(db, studentId, handoutId);
+  return {
+    state: studentHandoutState(db, studentId, handoutId),
+    mode: reservationMode(settings),
+    priceCents,
+    paidCents,
+    remainingCents: remainingFor(priceCents, paidCents),
+    depositCents: depositAmountCents(settings, priceCents),
+  };
+}
+
+function insertHandoutPayment(
+  db: DB,
+  actor: SessionUser,
+  studentId: number,
+  info: { price: number; name: string },
+  amountCents: number,
+  isCustom: boolean,
+  at: string,
+): { paymentId: number; receipt: number } {
+  const receipt = nextReceipt(db);
+  const payment = db
+    .prepare(
+      `INSERT INTO payments (student_id, receipt_no, kind, unit_price_cents, amount_cents, is_custom, note, created_by, created_at, status)
+       VALUES (?,?, 'handout',?,?,?,?,?,?, 'active')`,
+    )
+    .run(studentId, receipt, info.price, amountCents, isCustom ? 1 : 0, info.name, actor.id, at);
+  return { paymentId: Number(payment.lastInsertRowid), receipt };
+}
+
+export interface ReserveResult {
+  operationId: number;
+  paymentId: number | null;
+  receiptNo: number | null;
+  amountCents: number;
+}
+
+/**
+ * Reserves a handout according to `collection.reservationMode` (SPEC 5.4):
+ * none = intention only, deposit = a partial payment is collected, full = the
+ * price must be paid before the reservation exists.
+ */
+export function reserveHandout(
+  db: DB,
+  settings: SettingsService,
+  actor: SessionUser,
+  studentId: number,
+  handoutId: number,
+  now: Date,
+): ReserveResult {
+  const info = assertHandoutForStudent(db, studentId, handoutId);
   const state = studentHandoutState(db, studentId, handoutId);
   if (state !== 'none') throw new Error('ALREADY_RESERVED');
+  const mode = reservationMode(settings);
+
+  if (mode === 'full') {
+    const paid = payHandout(db, actor, studentId, handoutId, now);
+    return { operationId: paid.operationId, paymentId: paid.paymentId, receiptNo: paid.receiptNo, amountCents: paid.amountCents };
+  }
+
+  if (mode === 'deposit') {
+    const deposit = depositAmountCents(settings, info.price);
+    if (!isValidDeposit(deposit, info.price)) throw new Error('INVALID_DEPOSIT');
+    const at = now.toISOString();
+    let operationId = 0;
+    let paymentId = 0;
+    let receipt = 0;
+    db.transaction(() => {
+      const payment = insertHandoutPayment(db, actor, studentId, info, deposit, false, at);
+      paymentId = payment.paymentId;
+      receipt = payment.receipt;
+      const op = db
+        .prepare(
+          `INSERT INTO handout_operations (student_id, handout_id, action, payment_id, status, amount_cents, user_id, at)
+           VALUES (?,?, 'reserve', ?, 'reserved', ?, ?, ?)`,
+        )
+        .run(studentId, handoutId, paymentId, deposit, actor.id, at);
+      operationId = Number(op.lastInsertRowid);
+      writeLog(db, {
+        action: 'handouts.reserve',
+        entity: 'handout_operations',
+        entityId: operationId,
+        details: { studentId, handoutId, mode, amount: deposit, paymentId, receipt },
+        userId: actor.id,
+        at,
+      });
+    })();
+    return { operationId, paymentId, receiptNo: receipt, amountCents: deposit };
+  }
+
+  if (!settings.getBool('handouts.allowReserveBeforePay')) throw new Error('RESERVE_NOT_ALLOWED');
   const at = now.toISOString();
   const result = db
     .prepare(
@@ -318,11 +466,11 @@ export function reserveHandout(db: DB, settings: SettingsService, actor: Session
     action: 'handouts.reserve',
     entity: 'handout_operations',
     entityId: id,
-    details: { studentId, handoutId },
+    details: { studentId, handoutId, mode: 'none' },
     userId: actor.id,
     at,
   });
-  return id;
+  return { operationId: id, paymentId: null, receiptNo: null, amountCents: 0 };
 }
 
 export function payHandout(
@@ -334,20 +482,19 @@ export function payHandout(
   customAmountCents?: number,
 ): { operationId: number; paymentId: number; receiptNo: number; amountCents: number } {
   const info = assertHandoutForStudent(db, studentId, handoutId);
-  const amount = customAmountCents ?? info.price;
-  if (!Number.isInteger(amount) || amount < 0) throw new Error('INVALID_AMOUNT');
+  const remaining = remainingFor(info.price, handoutPaidCents(db, studentId, handoutId));
+  if (remaining === 0) throw new Error('ALREADY_PAID');
+  const amount = customAmountCents ?? remaining;
+  if (!Number.isInteger(amount) || amount <= 0) throw new Error('INVALID_AMOUNT');
+  if (amount > remaining) throw new Error('AMOUNT_EXCEEDS_REMAINING');
   const at = now.toISOString();
-  const receipt = nextReceipt(db);
   let operationId = 0;
   let paymentId = 0;
+  let receipt = 0;
   db.transaction(() => {
-    const payment = db
-      .prepare(
-        `INSERT INTO payments (student_id, receipt_no, kind, unit_price_cents, amount_cents, is_custom, note, created_by, created_at, status)
-         VALUES (?,?, 'handout',?,?,?,?,?,?, 'active')`,
-      )
-      .run(studentId, receipt, info.price, amount, customAmountCents != null ? 1 : 0, info.name, actor.id, at);
-    paymentId = Number(payment.lastInsertRowid);
+    const payment = insertHandoutPayment(db, actor, studentId, info, amount, customAmountCents != null, at);
+    paymentId = payment.paymentId;
+    receipt = payment.receipt;
     const op = db
       .prepare(
         `INSERT INTO handout_operations (student_id, handout_id, action, payment_id, status, amount_cents, user_id, at)
@@ -373,11 +520,14 @@ export function payHandout(
 }
 
 export function deliverHandout(db: DB, settings: SettingsService, actor: SessionUser, studentId: number, handoutId: number, now: Date): number {
-  assertHandoutForStudent(db, studentId, handoutId);
+  const info = assertHandoutForStudent(db, studentId, handoutId);
   const state = studentHandoutState(db, studentId, handoutId);
   if (state === 'none') throw new Error('NOT_RESERVED');
   if (state === 'delivered') throw new Error('ALREADY_DELIVERED');
-  if (settings.getBool('handouts.blockDeliveryWithoutPayment') && state !== 'paid') throw new Error('PAYMENT_REQUIRED');
+  // A deposit is a partial payment: delivery without payment means the FULL price
+  // must be collected, not merely that a payment operation exists.
+  const remaining = remainingFor(info.price, handoutPaidCents(db, studentId, handoutId));
+  if (settings.getBool('handouts.blockDeliveryWithoutPayment') && remaining > 0) throw new Error('PAYMENT_REQUIRED');
   const at = now.toISOString();
   const result = db
     .prepare(
@@ -395,6 +545,59 @@ export function deliverHandout(db: DB, settings: SettingsService, actor: Session
     at,
   });
   return id;
+}
+
+/**
+ * Cancels a reservation (admin only, mandatory reason). Any deposit already
+ * collected is cancelled through `cancelPayment`, so it stops counting as
+ * revenue and the student returns to «لم يحجز» (SPEC 5.5).
+ */
+export function cancelHandoutReservation(
+  db: DB,
+  actor: SessionUser,
+  studentId: number,
+  handoutId: number,
+  reason: string,
+  now: Date,
+): { cancelledPayments: number } {
+  if (actor.role !== 'admin') throw new Error('FORBIDDEN');
+  const trimmed = reason.trim();
+  if (trimmed.length < 3) throw new Error('REASON_REQUIRED');
+  if (studentHandoutState(db, studentId, handoutId) === 'delivered') throw new Error('ALREADY_DELIVERED');
+  const ops = db
+    .prepare(
+      `SELECT id, payment_id AS paymentId FROM handout_operations
+       WHERE student_id=? AND handout_id=? AND cancelled_at IS NULL AND action IN ('reserve','pay')`,
+    )
+    .all(studentId, handoutId) as { id: number; paymentId: number | null }[];
+  if (ops.length === 0) throw new Error('NOT_FOUND:reservation');
+  const at = now.toISOString();
+  let cancelledPayments = 0;
+  db.transaction(() => {
+    for (const op of ops) {
+      if (!op.paymentId) continue;
+      const payment = db.prepare('SELECT status FROM payments WHERE id=?').get(op.paymentId) as
+        | { status: string }
+        | undefined;
+      if (payment?.status === 'active') {
+        cancelPayment(db, actor, op.paymentId, trimmed, now);
+        cancelledPayments += 1;
+      }
+    }
+    db.prepare(
+      `UPDATE handout_operations SET cancelled_at=?, cancelled_by=?, cancel_reason=?
+       WHERE student_id=? AND handout_id=? AND cancelled_at IS NULL AND action IN ('reserve','pay')`,
+    ).run(at, actor.id, trimmed, studentId, handoutId);
+    writeLog(db, {
+      action: 'handouts.cancel',
+      entity: 'handout_operations',
+      entityId: null,
+      details: { studentId, handoutId, reason: trimmed, cancelledPayments },
+      userId: actor.id,
+      at,
+    });
+  })();
+  return { cancelledPayments };
 }
 
 export function handoutStats(db: DB): { reserved: number; paid: number; delivered: number } {

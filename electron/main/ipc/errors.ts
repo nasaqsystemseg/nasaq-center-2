@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   NOT_FOUND: 'العنصر غير موجود',
   DUPLICATE: 'مسجل بالفعل',
   ALREADY_PAID: 'مدفوع بالفعل',
+  INVALID_DEPOSIT: 'قيمة العربون غير صحيحة',
+  AMOUNT_EXCEEDS_REMAINING: 'المبلغ أكبر من المتبقي',
   ALREADY_EXEMPT: 'الطالب معفي',
   OUTSIDE_GROUP: 'الطالب مش في المجموعة دي',
   SESSION_NOT_RUNNING: 'الحصة ليست شغالة',

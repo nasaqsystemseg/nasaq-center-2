@@ -27,6 +27,9 @@ import {
   payHandout,
   deliverHandout,
   handoutStats,
+  handoutStateInfo,
+  cancelHandoutReservation,
+  reservationMode,
 } from '../services/handouts';
 import { listExams, createExam, examRoster, enterExamScore, recentExamScores, examSummary, examStudentHistory, getExam } from '../services/exams';
 import { dateOnly, idInput, unknownOutput } from './shared';
@@ -286,7 +289,56 @@ export function registerOperationsHandlers(registry: IpcRegistry): void {
     output: unknownOutput,
     permission: 'handouts.reserve',
     write: true,
-    handler: (ctx, input) => ({ id: reserveHandout(ctx.db, ctx.settings, ctx.user!, input.studentId, input.handoutId, ctx.now()) }),
+    handler: (ctx, input) => {
+      const result = reserveHandout(ctx.db, ctx.settings, ctx.user!, input.studentId, input.handoutId, ctx.now());
+      const money = hasPermission(ctx.db, ctx.user, 'money_view');
+      return { ...result, amountCents: money ? result.amountCents : 0 };
+    },
+  });
+
+  registry.add('handouts.mode', {
+    input: z.unknown().optional(),
+    output: unknownOutput,
+    permission: 'page.handouts',
+    handler: (ctx) => {
+      const mode = reservationMode(ctx.settings);
+      // Deposit configuration is money configuration: never expose it without money_view.
+      if (!hasPermission(ctx.db, ctx.user, 'money_view')) {
+        return { mode, depositType: null, depositPercent: null, depositFixedCents: null };
+      }
+      return {
+        mode,
+        depositType: ctx.settings.getString('handouts.depositType'),
+        depositPercent: ctx.settings.getNumber('handouts.depositPercent'),
+        depositFixedCents: ctx.settings.getNumber('handouts.depositFixedCents'),
+      };
+    },
+  });
+
+  registry.add('handouts.state', {
+    input: z.object({ studentId: z.number().int().positive(), handoutId: z.number().int().positive() }),
+    output: unknownOutput,
+    permission: 'page.handouts',
+    handler: (ctx, input) => {
+      const info = handoutStateInfo(ctx.db, ctx.settings, input.studentId, input.handoutId);
+      const money = hasPermission(ctx.db, ctx.user, 'money_view');
+      return money
+        ? info
+        : { ...info, priceCents: 0, paidCents: 0, remainingCents: 0, depositCents: 0 };
+    },
+  });
+
+  registry.add('handouts.cancel', {
+    input: z.object({
+      studentId: z.number().int().positive(),
+      handoutId: z.number().int().positive(),
+      reason: z.string().min(3).max(500),
+    }),
+    output: unknownOutput,
+    permission: 'payments.cancel',
+    write: true,
+    handler: (ctx, input) =>
+      cancelHandoutReservation(ctx.db, ctx.user!, input.studentId, input.handoutId, input.reason, ctx.now()),
   });
 
   registry.add('handouts.pay', {

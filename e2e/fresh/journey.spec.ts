@@ -229,7 +229,61 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByTestId('handout-cat-toggle').first().click();
     await expect(page.getByText('تم تفعيل التصنيف')).toBeVisible();
 
-    // 19. Backups: create two snapshots and delete the older one from the list.
+    // 19. Reserve a handout with a 20% deposit, see the remaining balance and cancel the reservation.
+    await goTo(page, 'settings');
+    await page.getByTestId('settings-tab-collection').click();
+    await page.getByLabel('نمط حجز المذكرة').selectOption('deposit');
+    await page.getByTestId('settings-save').click();
+    await expect(page.getByText(/تم حفظ/)).toBeVisible();
+    await page.getByTestId('settings-tab-handouts').click();
+    await page.getByTestId('handout-deposit-type').selectOption('percent');
+    await page.getByTestId('handout-deposit-percent').fill('20');
+    await page.getByTestId('settings-save').click();
+    await expect(page.getByText(/تم حفظ/).first()).toBeVisible();
+
+    await goTo(page, 'handouts');
+    await page.getByRole('button', { name: 'إضافة مذكرة' }).click();
+    await page.getByLabel('اسم المذكرة *').fill('ملزمة الاختبار');
+    await page.getByLabel('الصف *').selectOption({ label: 'الأول الثانوي' });
+    await page.getByLabel('السعر *').fill('100');
+    await page.getByLabel('التصنيف *').selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'تسجيل', exact: true }).click();
+    await expect(page.getByText('تمت إضافة المذكرة')).toBeVisible();
+    await page.getByRole('button', { name: 'إدارة المذكرات' }).click();
+    await expect(page.getByText('ملزمة الاختبار').first()).toBeVisible();
+
+    await goTo(page, 'collection');
+    await page.getByLabel('الصف').selectOption({ label: 'الأول الثانوي' });
+    const depositCode = page.locator('input[inputmode="numeric"]').first();
+    await depositCode.fill('1001');
+    await depositCode.press('Enter');
+    await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
+    await page.getByRole('button', { name: 'عمليات أخرى' }).click();
+    await page.getByRole('button', { name: 'حجز مذكرة' }).click();
+    const handoutDialog = page.getByRole('dialog').filter({ hasText: 'حجز بعربون' });
+    const handoutSelect = handoutDialog.getByLabel('المذكرة');
+    const handoutValue = await handoutSelect.locator('option', { hasText: 'ملزمة الاختبار' }).getAttribute('value');
+    await handoutSelect.selectOption(handoutValue!);
+    await expect(handoutDialog.getByText(/يُحصَّل عربون/)).toBeVisible();
+    await expect(handoutDialog.getByText('20 ج.م').first()).toBeVisible();
+    await handoutDialog.getByRole('button', { name: 'حجز بعربون' }).click();
+    await expect(page.getByText('تم حجز المذكرة').first()).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'تم', exact: true }).click();
+
+    // The deposit is paid, so the pay dialog shows the remaining 80 ج.م and the admin can cancel.
+    await page.getByRole('button', { name: 'عمليات أخرى' }).click();
+    await page.getByRole('button', { name: 'دفع مذكرة' }).click();
+    const payDialog = page.getByRole('dialog').filter({ hasText: 'دفع مذكرة' });
+    const paySelect = payDialog.getByLabel('المذكرة');
+    const payValue = await paySelect.locator('option', { hasText: 'ملزمة الاختبار' }).getAttribute('value');
+    await paySelect.selectOption(payValue!);
+    await expect(payDialog.getByText('80 ج.م').first()).toBeVisible();
+    await payDialog.getByTestId('handout-cancel').click();
+    await page.getByLabel('سبب الإلغاء').fill('الطالب لم يعد يحتاجها');
+    await page.getByRole('dialog').last().getByRole('button', { name: 'إلغاء الحجز' }).click();
+    await expect(page.getByText('تم إلغاء الحجز')).toBeVisible();
+
+    // 20. Backups: create two snapshots and delete the older one from the list.
     await goTo(page, 'system');
     await page.getByRole('button', { name: 'إنشاء نسخة احتياطية الآن' }).click();
     await expect(page.getByText('تم إنشاء نسخة احتياطية')).toBeVisible();
