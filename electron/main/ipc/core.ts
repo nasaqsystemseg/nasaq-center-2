@@ -149,6 +149,21 @@ export function registerCoreHandlers(registry: IpcRegistry): void {
     },
   });
 
+  // A secretary outside the work window (general.preventWorkAfterClose) can
+  // unlock one action with an admin password; the unlock lives 15 minutes in
+  // memory and is never persisted.
+  registry.add('auth.unlockAfterHours', {
+    input: z.object({ password: z.string().min(1).max(200) }),
+    output: z.object({ unlocked: z.boolean() }),
+    // Any signed-in user can request the unlock; the admin password is the gate.
+    permission: 'page.dashboard',
+    handler: async (ctx, input) => {
+      const unlocked = await ctx.auth.unlockAfterHours(input.password);
+      if (!unlocked) throw new Error('INVALID_CREDENTIALS');
+      return { unlocked: true };
+    },
+  });
+
   registry.add('auth.lock', {
     input: emptyInput,
     output: z.unknown(),

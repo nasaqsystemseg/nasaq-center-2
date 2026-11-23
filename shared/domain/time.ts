@@ -160,6 +160,18 @@ export function minutesToTime(minutes: number): string {
   return `${pad2(h)}:${pad2(m)}`;
 }
 
+/**
+ * True when `minutes` falls inside the work window. A window whose end is
+ * earlier than its start is an overnight shift (e.g. 20:00 → 02:00); an empty
+ * window (start === end) means "always open".
+ */
+export function isWithinWorkWindow(minutes: number, start: string, end: string): boolean {
+  const from = timeToMinutes(start);
+  const to = timeToMinutes(end);
+  if (from === to) return true;
+  return from < to ? minutes >= from && minutes < to : minutes >= from || minutes < to;
+}
+
 export function isValidTime(value: string): boolean {
   const m = /^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/.exec(value);
   return !!m;

@@ -36,6 +36,8 @@ export interface PaymentContext {
   graceDays: number;
   debtSessions: number;
   startAfterDay: number;
+  /** `collection.exemptionEnabled` OFF ignores stored exemptions without deleting them. */
+  exemptionsEnabled: boolean;
   prices: Map<number, { subscription: number; session: number }>;
   payments: Map<number, PaymentRow[]>;
   exemptions: Map<number, ExemptionRow[]>;
@@ -91,6 +93,11 @@ export function loadPaymentContext(db: DB, settings: SettingsService, studentIds
     exemptions.set(row.student_id, list);
   }
 
+  // `collection.exemptionEnabled` OFF ignores every stored exemption (nothing is
+  // deleted) so status and discounted prices return to the plain price.
+  const exemptionsEnabled = settings.getBool('collection.exemptionEnabled');
+  if (!exemptionsEnabled) exemptions.clear();
+
   const attendanceRows =
     mode === 'per_session'
       ? (db
@@ -108,6 +115,7 @@ export function loadPaymentContext(db: DB, settings: SettingsService, studentIds
     graceDays: settings.getNumber('collection.graceDays'),
     debtSessions: settings.getNumber('collection.debtSessions'),
     startAfterDay: settings.getNumber('collection.startAfterDay'),
+    exemptionsEnabled,
     prices,
     payments,
     exemptions,

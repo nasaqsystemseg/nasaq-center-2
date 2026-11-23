@@ -75,7 +75,7 @@ Fill `Result` (PASS/FAIL/ACCEPTED), `Evidence` (test name or screenshot path) an
 | J11-03 | Analytics | Register attendance then open Performance | Numbers update without manual recompute | | |
 | J12-01 | Reports | Financial tab month vs month | Revenue = subscriptions + handouts only; expenses separate | | |
 | J12-02 | Reports | Other tabs and exports | Work; reconcile with raw data | | |
-| J13-01 | Settings | Change each setting in Matrix section A | Behavior changes without restart (see SETTINGS_MATRIX) | | |
+| J13-01 | Settings | Change each setting in Matrix section A | Behavior changes without restart (see SETTINGS_MATRIX) | PASS | `docs/review/EVIDENCE/T-107.md` — 18/18 keys with an automated ON/OFF case (service, IPC or component); `SETTINGS_MATRIX.md` section A marked implemented; no restart required (settings are read per call / via `useSettingBool`) |
 | J13-02 | Settings | Timezone/date/time formats | Applied in all screens and exports | | |
 | J13-03 | Settings | Export then import settings | Preview diff; applied; logged | | |
 | J13-04 | Settings | Upload logo | Used on cards and report headers | | |

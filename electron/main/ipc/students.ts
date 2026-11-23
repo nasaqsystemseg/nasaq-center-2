@@ -412,13 +412,37 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
       makeup: z.boolean().optional(),
       makesUpSessionId: z.number().int().positive().nullable().optional(),
       late: z.boolean().optional(),
+      /** One-off admin override for attendance.blockLatePayment. */
+      adminPassword: z.string().max(200).optional(),
     }),
     output: unknownOutput,
     permission: 'attendance.register',
     write: true,
-    handler: (ctx, input) => {
+    // Password verification is async, so the write cannot be wrapped by the
+    // registry; registerAttendance opens its own transaction for insert + log.
+    manualTransaction: true,
+    handler: async (ctx, input) => {
       if (input.makeup && !hasPermission(ctx.db, ctx.user, 'attendance.makeup')) throw new Error('FORBIDDEN:attendance.makeup');
-      const result = registerAttendance(ctx.db, ctx.settings, ctx.user!, input, ctx.now());
+      const card = getSessionStudentCard(ctx.db, ctx.settings, input.sessionId, input.code, ctx.now());
+      if (!card) throw new Error('INVALID_STUDENT');
+      // `attendance.outsideGroupWarning` OFF registers outsiders as makeup
+      // automatically; that still needs the makeup permission.
+      if (
+        !card.inSession &&
+        ctx.settings.getBool('attendance.makeupEnabled') &&
+        !ctx.settings.getBool('attendance.outsideGroupWarning') &&
+        !hasPermission(ctx.db, ctx.user, 'attendance.makeup')
+      ) {
+        throw new Error('FORBIDDEN:attendance.makeup');
+      }
+      let overrideLatePayment = false;
+      if (ctx.settings.getBool('attendance.blockLatePayment') && card.paymentState === 'late') {
+        if (!input.adminPassword) throw new Error('LATE_PAYMENT_BLOCKED');
+        if (!(await ctx.auth.verifyAnyAdminPassword(input.adminPassword))) throw new Error('INVALID_CREDENTIALS');
+        overrideLatePayment = true;
+      }
+      const { adminPassword: _password, ...rest } = input;
+      const result = registerAttendance(ctx.db, ctx.settings, ctx.user!, { ...rest, overrideLatePayment }, ctx.now());
       const money = hasPermission(ctx.db, ctx.user, 'money_view');
       return {
         ...result,

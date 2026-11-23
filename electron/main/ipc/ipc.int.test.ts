@@ -157,6 +157,7 @@ describe('ipc — channel registry', () => {
     const student = f.students[0]!;
     registerExemption(
       f.db,
+      f.settings,
       f.admin,
       { studentId: student.id, type: 'full', fromMonth: '2026-01', reason: 'حالة اجتماعية' },
       AT,
@@ -195,6 +196,41 @@ describe('ipc — channel registry', () => {
       state: 'paid',
       exemptionPercent: 0,
     });
+  });
+
+  it('refuses receipt printing when collection.printReceipt is OFF', async () => {
+    const student = f.students[0]!;
+    const paid = await registry.invoke('payments.register', { studentId: student.id, months: 1 });
+    expect(paid.ok).toBe(true);
+    const paymentId = (paid as { data: { paymentIds: number[] } }).data.paymentIds[0]!;
+
+    f.settings.update({ 'collection.printReceipt': false }, f.admin.id);
+    expect(await registry.invoke('payments.printReceipt', { paymentId })).toMatchObject({
+      ok: false,
+      error: { code: 'PRINT_RECEIPT_DISABLED' },
+    });
+  });
+
+  it('refuses secretary writes outside the work window and lets an admin through', async () => {
+    f.settings.update(
+      {
+        'general.preventWorkAfterClose': true,
+        'center.workStart': '12:00',
+        'center.workEnd': '13:00',
+      },
+      f.admin.id,
+    );
+
+    auth.current = f.secretary;
+    expect(await registry.invoke('attendance.register', { sessionId: f.sessionId, code: 1001 })).toMatchObject({
+      ok: false,
+      error: { code: 'AFTER_HOURS' },
+    });
+    // Reads are never blocked by the work window.
+    expect((await registry.invoke('students.list', { pageSize: 5 })).ok).toBe(true);
+
+    auth.current = f.admin;
+    expect((await registry.invoke('attendance.register', { sessionId: f.sessionId, code: 1001 })).ok).toBe(true);
   });
 
   it('guards the remaining admin actions: reasons, admin-only categories and the last backup', async () => {

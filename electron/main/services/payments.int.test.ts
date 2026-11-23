@@ -163,6 +163,7 @@ describe('exemptions — admin only, no hard deletes', () => {
   it('marks a full exemption as exempt and blocks payment until it is cancelled', () => {
     const id = registerExemption(
       f.db,
+      f.settings,
       f.admin,
       { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: 'حالة اجتماعية' },
       AT,
@@ -180,6 +181,7 @@ describe('exemptions — admin only, no hard deletes', () => {
   it('reduces the amount for a percent exemption', () => {
     registerExemption(
       f.db,
+      f.settings,
       f.admin,
       { studentId: student().id, type: 'percent', percent: 20, fromMonth: '2026-01', reason: 'خصم أخوة' },
       AT,
@@ -194,6 +196,7 @@ describe('exemptions — admin only, no hard deletes', () => {
   it('applies the exemption only inside its month range', () => {
     registerExemption(
       f.db,
+      f.settings,
       f.admin,
       { studentId: student().id, type: 'percent', percent: 50, fromMonth: '2026-02', toMonth: '2026-02', reason: 'إعفاء فبراير' },
       AT,
@@ -204,22 +207,23 @@ describe('exemptions — admin only, no hard deletes', () => {
 
   it('requires an admin, a valid percent and a reason', () => {
     expect(() =>
-      registerExemption(f.db, f.secretary, { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: 'حالة' }, AT),
+      registerExemption(f.db, f.settings, f.secretary, { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: 'حالة' }, AT),
     ).toThrow('FORBIDDEN');
     expect(() =>
-      registerExemption(f.db, f.admin, { studentId: student().id, type: 'percent', percent: 0, fromMonth: '2026-01', reason: 'حالة' }, AT),
+      registerExemption(f.db, f.settings, f.admin, { studentId: student().id, type: 'percent', percent: 0, fromMonth: '2026-01', reason: 'حالة' }, AT),
     ).toThrow('INVALID_INPUT');
     expect(() =>
-      registerExemption(f.db, f.admin, { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: '  ' }, AT),
+      registerExemption(f.db, f.settings, f.admin, { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: '  ' }, AT),
     ).toThrow('REASON_REQUIRED');
     expect(() =>
-      registerExemption(f.db, f.admin, { studentId: student().id, type: 'full', fromMonth: '2026-03', toMonth: '2026-02', reason: 'حالة' }, AT),
+      registerExemption(f.db, f.settings, f.admin, { studentId: student().id, type: 'full', fromMonth: '2026-03', toMonth: '2026-02', reason: 'حالة' }, AT),
     ).toThrow('INVALID_INPUT');
   });
 
   it('keeps the exemption row and logs who cancelled it and why', () => {
     const id = registerExemption(
       f.db,
+      f.settings,
       f.admin,
       { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: 'حالة اجتماعية' },
       AT,
@@ -241,6 +245,7 @@ describe('exemptions — admin only, no hard deletes', () => {
   it('lists exemptions for one student with camelCase fields and the creator name', () => {
     registerExemption(
       f.db,
+      f.settings,
       f.admin,
       { studentId: student().id, type: 'percent', percent: 30, fromMonth: '2026-01', toMonth: '2026-03', reason: 'خصم' },
       AT,
@@ -258,5 +263,64 @@ describe('exemptions — admin only, no hard deletes', () => {
       createdByName: 'مدير النظام',
     });
     expect(listExemptions(f.db, f.students[1]!.id)).toHaveLength(0);
+  });
+});
+
+describe('exemptions — settings enforcement (T-107)', () => {
+  const student = () => f.students[0]!;
+
+  it('refuses creation when collection.exemptionEnabled is OFF', () => {
+    f.settings.update({ 'collection.exemptionEnabled': false }, f.admin.id);
+    expect(() =>
+      registerExemption(
+        f.db,
+        f.settings,
+        f.admin,
+        { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: 'حالة' },
+        AT,
+      ),
+    ).toThrow('EXEMPTION_DISABLED');
+  });
+
+  it('restricts the exemption type to collection.exemptionType', () => {
+    f.settings.update({ 'collection.exemptionType': 'full' }, f.admin.id);
+    expect(() =>
+      registerExemption(
+        f.db,
+        f.settings,
+        f.admin,
+        { studentId: student().id, type: 'percent', percent: 20, fromMonth: '2026-01', reason: 'خصم' },
+        AT,
+      ),
+    ).toThrow('EXEMPTION_TYPE_DISABLED');
+    // The allowed type still works.
+    expect(
+      registerExemption(
+        f.db,
+        f.settings,
+        f.admin,
+        { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: 'حالة' },
+        AT,
+      ),
+    ).toBeGreaterThan(0);
+  });
+
+  it('ignores stored exemptions while the switch is OFF and restores them when ON', () => {
+    registerExemption(
+      f.db,
+      f.settings,
+      f.admin,
+      { studentId: student().id, type: 'full', fromMonth: '2026-01', reason: 'حالة' },
+      AT,
+    );
+    expect(paymentStatusForStudent(f.db, f.settings, student().id, AT).state).toBe('exempt');
+
+    f.settings.update({ 'collection.exemptionEnabled': false }, f.admin.id);
+    const off = paymentStatusForStudent(f.db, f.settings, student().id, AT);
+    expect(off.state).toBe('late');
+    expect(off.amountDueCents).toBe(50000);
+
+    f.settings.update({ 'collection.exemptionEnabled': true }, f.admin.id);
+    expect(paymentStatusForStudent(f.db, f.settings, student().id, AT).state).toBe('exempt');
   });
 });

@@ -13,6 +13,7 @@ import { Banner, EmptyState } from '@/components/ui/feedback';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateTime, formatMoney, parseMoneyToCents } from '@/lib/format';
+import { settingBool } from '@/lib/settings';
 import type { Grade, HandoutCategory, HandoutOperationRow, HandoutRow } from '@shared/types';
 
 const ACTION_LABEL = { reserve: 'حجز', pay: 'دفع', deliver: 'تسليم' } as const;
@@ -113,7 +114,7 @@ export function HandoutsScreen() {
       }
       setManageOpen(false);
       setEditing(null);
-      reloadHandouts();
+      if (settingBool('system.instantRefresh', true)) reloadHandouts();
     } catch (err) {
       setFormError(errorText(err));
     } finally {
@@ -124,7 +125,7 @@ export function HandoutsScreen() {
   const toggleHandout = async (row: HandoutRow) => {
     try {
       await invoke('handouts.setActive', { id: row.id, active: !row.active });
-      reloadHandouts();
+      if (settingBool('system.instantRefresh', true)) reloadHandouts();
       toast('success', row.active ? 'تم إيقاف المذكرة' : 'تم تفعيل المذكرة');
     } catch (err) {
       toast('error', errorText(err));
@@ -138,7 +139,7 @@ export function HandoutsScreen() {
       await invoke('handouts.createCategory', { name: categoryName.trim() });
       setCategoryName('');
       setCategoryOpen(false);
-      reloadCategories();
+      if (settingBool('system.instantRefresh', true)) reloadCategories();
       toast('success', 'تمت إضافة التصنيف');
     } catch (err) {
       toast('error', errorText(err));
@@ -151,8 +152,10 @@ export function HandoutsScreen() {
     setBusy(true);
     try {
       await invoke('handouts.setCategoryActive', { id: cat.id, active: !cat.active });
-      reloadCategories();
-      reloadHandouts();
+      if (settingBool('system.instantRefresh', true)) {
+        reloadCategories();
+        reloadHandouts();
+      }
       toast('success', cat.active ? 'تم إيقاف التصنيف ومذكراته' : 'تم تفعيل التصنيف');
     } catch (err) {
       toast('error', errorText(err));

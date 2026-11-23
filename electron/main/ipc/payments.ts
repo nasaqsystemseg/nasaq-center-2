@@ -18,6 +18,8 @@ import {
 } from '../services/payments';
 import { currentMonthKey } from '@shared/domain/time';
 import { dateOnly, monthKey, unknownOutput } from './shared';
+import { paymentReceiptHtml } from '../services/receipt';
+import { renderPdf } from './exports';
 
 function mapPaymentDetail(row: Record<string, unknown>): Record<string, unknown> {
   const field = (key: string) => row[key] ?? null;
@@ -70,6 +72,19 @@ export function registerPaymentHandlers(registry: IpcRegistry): void {
       );
       const money = hasPermission(ctx.db, ctx.user, 'money_view');
       return { ...result, amountCents: money ? result.amountCents : 0 };
+    },
+  });
+
+  registry.add('payments.printReceipt', {
+    input: z.object({ paymentId: z.number().int().positive() }),
+    output: z.object({ canceled: z.boolean(), path: z.string().nullable() }),
+    permission: 'collection.register_payment',
+    readOnlyAllowed: true,
+    handler: (ctx, input) => {
+      if (!ctx.settings.getBool('collection.printReceipt')) throw new Error('PRINT_RECEIPT_DISABLED');
+      const money = hasPermission(ctx.db, ctx.user, 'money_view');
+      const { html, fileName } = paymentReceiptHtml(ctx.db, ctx.settings, input.paymentId, money);
+      return renderPdf(ctx.paths, html, fileName, false);
     },
   });
 
@@ -214,7 +229,7 @@ export function registerPaymentHandlers(registry: IpcRegistry): void {
     output: unknownOutput,
     permission: 'exemptions.manage',
     write: true,
-    handler: (ctx, input) => ({ id: registerExemption(ctx.db, ctx.user!, input, ctx.now()) }),
+    handler: (ctx, input) => ({ id: registerExemption(ctx.db, ctx.settings, ctx.user!, input, ctx.now()) }),
   });
 
   registry.add('exemptions.cancel', {

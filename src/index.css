@@ -101,6 +101,14 @@ textarea {
   }
 }
 
+/* `theme.reduceMotion` — same effect as the OS preference, toggled in Settings. */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }

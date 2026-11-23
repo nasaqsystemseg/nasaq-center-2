@@ -6,6 +6,7 @@ import type { LicenseService } from '../license/service';
 import type { SessionUser } from '../services/permissions';
 import { hasPermission } from '../services/permissions';
 import type { PermissionKey } from '../../../shared/permissions';
+import { isWithinWorkWindow } from '../../../shared/domain/time';
 import { failure, success, type Envelope } from './errors';
 
 export interface AppPaths {
@@ -87,6 +88,24 @@ export class IpcRegistry {
     }
   }
 
+  /**
+   * `general.preventWorkAfterClose`: secretaries cannot write outside the
+   * center's work window. An admin keeps working, and a secretary can unlock a
+   * single action with an admin password through `auth.unlockAfterHours`.
+   */
+  private assertWorkWindow(def: AnyChannel): void {
+    if (!def.write) return;
+    if (!this.deps.settings.getBool('general.preventWorkAfterClose')) return;
+    const user = this.deps.auth.current;
+    if (!user || user.role === 'admin') return;
+    if (this.deps.auth.isAfterHoursUnlocked()) return;
+    const now = this.deps.now();
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    const start = this.deps.settings.getString('center.workStart');
+    const end = this.deps.settings.getString('center.workEnd');
+    if (!isWithinWorkWindow(minutes, start, end)) throw new Error('AFTER_HOURS');
+  }
+
   async invoke(name: string, raw: unknown): Promise<Envelope<unknown>> {
     const def = this.channels.get(name);
     if (!def) return failure('INVALID_CHANNEL');
@@ -117,6 +136,7 @@ export class IpcRegistry {
 
     try {
       this.assertGlobalGates(name, def);
+      this.assertWorkWindow(def);
       const ctx: HandlerCtx = { ...this.deps, user: auth.current };
       const run = () => def.handler(ctx, parsed.data);
       const data = def.write && !def.manualTransaction ? this.deps.db.transaction(run)() : await run();

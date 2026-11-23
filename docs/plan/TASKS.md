@@ -497,9 +497,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-107 — Settings enforcement A: behavior switches
 - Pts: 8 | Gate: G5 | Deps: T-104, T-106 | Spec: 5.2, 5.6, 8.5, 8.13 | Image: s13, s05
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
 - Defect F-08. Implement every behavior setting listed in `docs/review/SETTINGS_MATRIX.md` section A with the exact behavior described, enforced in main where it is a rule (not only hidden in the UI), and one ON/OFF test per setting. Sounds: a single `playTone(kind)` gated by system.sounds and attendance.soundsEnabled; remove direct beep calls.
+- Delivered 2026-11-23: all 18 section-A switches implemented and each has an automated ON/OFF case (`docs/review/EVIDENCE/T-107.md`). Main-enforced: late/makeup/outside-group/block-late-payment, exemption enable/type, after-hours write gate with a 15-minute admin unlock, receipt gate. UI-enforced: keypad/barcode/quick-pay/sounds/hints/reduce-motion/live-alerts/instant-refresh/confirm-sensitive. `src/lib/sound.ts` deleted in favour of one `playTone`. `system.instantRefresh` drives a global `dataVersion`; `system.confirmSensitive` skips only plain confirmations (session-end popup is the confirmation). Tests: 6 attendance cases, 3 exemption cases, 1 receipt case, 2 IPC cases, 1 auth unlock case, plus `settings.test.ts`, `api.test.ts`, `PageHeader.test.tsx`, `AppShell.test.tsx`, `AttendanceScreen.test.tsx`, `big-code-input.test.tsx`. Fresh e2e 2/2, attendance visual 5.93 %.
 
 ### T-108 — Settings enforcement B and locked settings
 - Pts: 8 | Gate: G5 | Deps: T-107 | Spec: 5.9, 8.13, 8.15, 8.12 | Image: s13, s15, s12

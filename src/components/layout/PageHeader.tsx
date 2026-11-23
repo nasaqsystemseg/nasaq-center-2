@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Bell, BookMarked, CalendarDays, ChevronLeft, CreditCard, Info, Users2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AlertTriangle, Bell, BookMarked, CalendarDays, ChevronLeft, CreditCard, Info, RefreshCw, Users2 } from 'lucide-react';
 import { useAppStore } from '@/store/app';
+import { useSettingBool } from '@/lib/settings';
 import { ROUTE_TITLES } from '@/lib/nav';
 import { useQuery } from '@/services/api';
 import { formatDateLong, today } from '@/lib/format';
@@ -34,10 +35,35 @@ const ACTION_ROUTE: Record<string, string> = {
 export function AlertsBell() {
   const [open, setOpen] = useState(false);
   const navigate = useAppStore((s) => s.navigate);
+  const toast = useAppStore((s) => s.toast);
+  const bumpData = useAppStore((s) => s.bumpData);
   const canSee = useAppStore((s) => s.bootstrap?.permissions.includes('page.dashboard') ?? false);
+  const liveAlerts = useSettingBool('general.liveAlerts', false);
+  const instantRefresh = useSettingBool('system.instantRefresh', true);
   const { data } = useQuery<{ items: AlertRow[]; total: number }>('alerts.list', { limit: 8 }, [canSee]);
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
+  const seen = useRef<Set<string>>(new Set());
+
+  // `general.liveAlerts` ON: poll the alert feed (≤60 s) and toast new
+  // high-priority items. OFF: the bell badge only, refreshed with other data.
+  useEffect(() => {
+    if (!liveAlerts || !instantRefresh) return;
+    const timer = window.setInterval(() => bumpData(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [liveAlerts, instantRefresh, bumpData]);
+
+  useEffect(() => {
+    if (!liveAlerts) return;
+    const high = items.filter((alert) => alert.priority === 'high');
+    // Do not burst a toast for the alerts that already existed at login.
+    const firstLoad = seen.current.size === 0;
+    for (const alert of high) {
+      if (seen.current.has(alert.id)) continue;
+      if (!firstLoad) toast('warning', `${alert.studentName} — ${alert.message}`);
+      seen.current.add(alert.id);
+    }
+  }, [items, liveAlerts, toast]);
 
   if (!canSee) return null;
 
@@ -127,6 +153,7 @@ export function PageHeader({
   hideDate?: boolean;
 }) {
   const route = useAppStore((s) => s.route);
+  const bumpData = useAppStore((s) => s.bumpData);
   const meta = ROUTE_TITLES[route];
   return (
     <div className="mb-4">
@@ -146,6 +173,15 @@ export function PageHeader({
             </div>
           )}
           <AlertsBell />
+          <button
+            type="button"
+            aria-label="تحديث البيانات"
+            title="تحديث البيانات"
+            onClick={bumpData}
+            className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-line bg-surface text-ink-muted transition-colors hover:text-primary-700"
+          >
+            <RefreshCw size={17} />
+          </button>
         </div>
       </div>
       {children}

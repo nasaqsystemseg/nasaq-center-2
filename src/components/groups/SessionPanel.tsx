@@ -11,6 +11,7 @@ import { ReasonPopup } from '@/components/common/ReasonPopup';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateLong, formatDateTime, formatTime12, GROUP_DAY_LABELS } from '@/lib/format';
+import { settingBool } from '@/lib/settings';
 import type { Group, SessionDetail } from '@shared/types';
 
 const TABS = [
@@ -81,7 +82,7 @@ export function SessionPanel({
       toast('success', 'تم تنفيذ الإجراء بنجاح');
       setEndOpen(false);
       setCancelOpen(false);
-      reload();
+      if (settingBool('system.instantRefresh', true)) reload();
       onChanged();
     } catch (err) {
       toast('error', errorText(err));
@@ -168,7 +169,16 @@ export function SessionPanel({
                   </Button>
                 )}
                 {data.status === 'running' && canRegister && (
-                  <Button variant="secondary" onClick={() => setEndOpen(true)} icon={<Square size={15} />}>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      // The popup itself is the confirmation; `system.confirmSensitive`
+                      // OFF skips it, but the action is always logged.
+                      if (settingBool('system.confirmSensitive', true)) setEndOpen(true);
+                      else void action('sessions.end');
+                    }}
+                    icon={<Square size={15} />}
+                  >
                     إنهاء الحصة
                   </Button>
                 )}

@@ -24,7 +24,7 @@ import { HandoutDialog } from '@/components/handouts/HandoutDialog';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatMoney, formatTime12, monthLabel } from '@/lib/format';
-import { successTone } from '@/lib/sound';
+import { playTone, useSettingBool } from '@/lib/settings';
 import type { Exemption, Grade, PaymentOperation, StudentDetail, StudentListItem } from '@shared/types';
 import { subscriptionCharges } from '@shared/domain/paymentStatus';
 
@@ -65,6 +65,8 @@ export function CollectionScreen() {
   const canMoney = usePerm('money_view');
   const canPay = usePerm('collection.register_payment');
   const canHandout = usePerm('handouts.reserve');
+  const keypadEnabled = useSettingBool('attendance.keypadEnabled', true);
+  const exemptionEnabled = useSettingBool('collection.exemptionEnabled', true);
   const settings = useAppStore((s) => s.bootstrap?.settings ?? {});
   const mode = settings['collection.mode'] === 'per_session' ? 'per_session' : 'monthly';
 
@@ -105,7 +107,7 @@ export function CollectionScreen() {
     'exemptions.list',
     { studentId: student?.id ?? 0 },
     [student?.id],
-    Boolean(student && canMoney),
+    Boolean(student && canMoney && exemptionEnabled),
   );
 
   const resetFocus = useCallback(() => {
@@ -119,8 +121,8 @@ export function CollectionScreen() {
   const unpaid = months?.unpaid ?? [];
   const selectedMonths = useMemo(() => unpaid.slice(0, monthsCount), [unpaid, monthsCount]);
   const charges = useMemo(
-    () => (price ? subscriptionCharges(price.subscription, selectedMonths, exemptions ?? []) : []),
-    [price, selectedMonths, exemptions],
+    () => (price ? subscriptionCharges(price.subscription, selectedMonths, exemptionEnabled ? (exemptions ?? []) : []) : []),
+    [price, selectedMonths, exemptions, exemptionEnabled],
   );
   const estimated = useMemo(() => {
     if (!price) return 0;
@@ -174,7 +176,7 @@ export function CollectionScreen() {
       if (mode === 'per_session') payload.sessions = sessionsCount;
       else payload.months = Math.max(1, selectedMonths.length);
       const result = await invoke<PayResult>('payments.register', payload);
-      successTone();
+      playTone('success');
       setLastReceipt(result);
       setStudent(null);
       setCode('');
@@ -363,17 +365,19 @@ export function CollectionScreen() {
           </div>
 
           <div className="flex items-start gap-3">
-            <div className="mx-auto w-[335px] rounded-card border border-line bg-surface p-3 shadow-card">
-              <Keypad
-                value={code}
-                onChange={(next) => {
-                  setCode(next);
-                  setLookupError(null);
-                }}
-                onSubmit={submitCode}
-                disabled={!gradeId}
-              />
-            </div>
+            {keypadEnabled && (
+              <div className="mx-auto w-[335px] rounded-card border border-line bg-surface p-3 shadow-card">
+                <Keypad
+                  value={code}
+                  onChange={(next) => {
+                    setCode(next);
+                    setLookupError(null);
+                  }}
+                  onSubmit={submitCode}
+                  disabled={!gradeId}
+                />
+              </div>
+            )}
             <div className="flex flex-1 flex-col gap-2">
               <Card className="p-3">
                 <div className="mb-2 flex items-center justify-between">

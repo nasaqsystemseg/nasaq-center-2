@@ -28,6 +28,7 @@ import { HandoutDialog } from '@/components/handouts/HandoutDialog';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateLong, formatMoney, formatTime12, percent, today } from '@/lib/format';
+import { askAdminPassword, playTone, settingBool, useSettingBool } from '@/lib/settings';
 import { AddAttendanceDialog, EditAttendanceDialog } from '@/components/attendance/AttendanceEditDialogs';
 import type { AttendanceRow, SessionDetail, SessionListItem } from '@shared/types';
 
@@ -73,26 +74,6 @@ interface RegisterResult {
 
 type HandoutAction = 'reserve' | 'pay' | 'deliver';
 
-function beep() {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const oscillator = ctx.createOscillator();
-    const gain = ctx.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.value = 880;
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
-    oscillator.connect(gain).connect(ctx.destination);
-    oscillator.start();
-    oscillator.stop(ctx.currentTime + 0.17);
-    window.setTimeout(() => void ctx.close(), 300);
-  } catch {
-    // audio is a nicety, never block registration
-  }
-}
-
 export function AttendanceScreen() {
   const todayDate = today();
   const toast = useAppStore((s) => s.toast);
@@ -103,8 +84,13 @@ export function AttendanceScreen() {
   const canHandout = usePerm('handouts.reserve');
   const canMoney = usePerm('money_view');
   const canEditAfterEnd = usePerm('attendance.edit_after_end');
-  const bootstrap = useAppStore((s) => s.bootstrap);
-  const allowLate = bootstrap?.settings['attendance.allowLate'] === true;
+  const allowLate = useSettingBool('attendance.allowLate', false);
+  const makeupEnabled = useSettingBool('attendance.makeupEnabled', true);
+  const outsideWarning = useSettingBool('attendance.outsideGroupWarning', true);
+  const barcodeEnabled = useSettingBool('attendance.barcodeEnabled', true);
+  const keypadEnabled = useSettingBool('attendance.keypadEnabled', true);
+  const payFromAttendance = useSettingBool('collection.payFromAttendance', true);
+  const blockLatePayment = useSettingBool('attendance.blockLatePayment', false);
 
   const { data: sessions, loading: sessionsLoading, reload: reloadSessions } = useQuery<SessionListItem[]>('sessions.list', { date: todayDate }, [todayDate]);
   const [sessionId, setSessionId] = useState<number | null>(null);
@@ -156,6 +142,8 @@ export function AttendanceScreen() {
   }, []);
 
   const refreshAll = useCallback(() => {
+    // `system.instantRefresh` OFF: lists only reload from the header button.
+    if (!settingBool('system.instantRefresh', true)) return;
     reloadDetail();
     reloadSessions();
   }, [reloadDetail, reloadSessions]);
@@ -186,49 +174,105 @@ export function AttendanceScreen() {
     };
   }, [code, sessionId]);
 
-  const register = async (makeup = false) => {
+  const register = async (options: { makeup?: boolean; late?: boolean } = {}) => {
     if (!sessionId || !card || busy) return;
+    const makeup = options.makeup ?? false;
+    if (makeup && !makeupEnabled) {
+      toast('warning', 'التعويض غير مفعّل — الطالب غير مسجل في هذه المجموعة');
+      return;
+    }
+    if (options.late && !allowLate) return;
+    // `attendance.blockLatePayment`: main refuses the write; an admin password
+    // unlocks this single registration.
+    let adminPassword: string | undefined;
+    if (blockLatePayment && card.paymentState === 'late') {
+      const password = await askAdminPassword(
+        'الطالب متأخر في الدفع',
+        'تسجيل حضور الطالب المتأخر في الدفع يحتاج كلمة مرور المدير. لن تُحفظ كلمة المرور.',
+      );
+      if (!password) {
+        toast('warning', 'أُلغي التسجيل — الطالب متأخر في الدفع');
+        resetFocus();
+        return;
+      }
+      adminPassword = password;
+    }
     setBusy(true);
     try {
       if (editMode) {
         await invoke('attendance.add', {
           sessionId,
           code: card.code,
-          status: 'present',
+          status: options.late ? 'late' : 'present',
           type: makeup ? 'makeup' : 'regular',
           reason: 'إضافة تسجيل بعد نهاية الحصة',
         });
-        toast('success', `تمت إضافة ${makeup ? 'تعويض' : 'حضور'} ${card.name}`);
+        toast('success', `تمت إضافة ${options.late ? 'تأخير' : makeup ? 'تعويض' : 'حضور'} ${card.name}`);
       } else {
         const result = await invoke<RegisterResult>('attendance.register', {
           sessionId,
           code: card.code,
           makeup: makeup || undefined,
+          late: options.late || undefined,
+          adminPassword,
         });
-        setLast({ name: result.card.name, code: result.card.code, status: makeup ? 'تعويض' : 'حضر', at: new Date().toISOString() });
-        toast('success', `تم تسجيل ${makeup ? 'تعويض' : 'حضور'} ${result.card.name}`);
+        setLast({
+          name: result.card.name,
+          code: result.card.code,
+          status: options.late ? 'متأخر' : makeup ? 'تعويض' : 'حضر',
+          at: new Date().toISOString(),
+        });
+        toast('success', `تم تسجيل ${options.late ? 'تأخير' : makeup ? 'تعويض' : 'حضور'} ${result.card.name}`);
       }
-      beep();
+      playTone('attendance');
       setCode('');
       setCard(null);
       setCardError(null);
       refreshAll();
       resetFocus();
     } catch (err) {
+      playTone('error');
       toast('error', errorText(err));
     } finally {
       setBusy(false);
     }
   };
 
+  const registerFromCard = () => {
+    if (!card) {
+      submit();
+      return;
+    }
+    const outsider = !card.inGroup && !card.inSession && selected?.kind !== 'extra_open';
+    if (!outsider) {
+      void register();
+      return;
+    }
+    if (!makeupEnabled) {
+      toast('warning', 'الطالب غير مسجل في هذه المجموعة');
+      return;
+    }
+    if (!canMakeup) {
+      toast('warning', 'الطالب خارج المجموعة — يحتاج صلاحية تسجيل تعويض');
+      return;
+    }
+    // ON: the warning card asks for confirmation; OFF: main auto-registers.
+    if (outsideWarning) {
+      toast('info', 'الطالب خارج المجموعة — أكّد «تسجيل تعويض» من الكارت');
+      return;
+    }
+    void register({ makeup: true });
+  };
+
   const submit = () => {
     if (!code.trim()) return;
+    const outsider = !!card && !card.inGroup && !card.inSession && selected?.kind !== 'extra_open';
     if (card && String(card.code) === code.trim()) {
-      if (!card.inGroup && !card.inSession && selected?.kind !== 'extra_open' && !canMakeup) {
-        toast('warning', 'الطالب خارج المجموعة — يحتاج صلاحية تسجيل تعويض');
+      if (outsider) {
+        registerFromCard();
         return;
       }
-      void register(!card.inGroup && !card.inSession && selected?.kind !== 'extra_open');
+      void register();
       return;
     }
     // First Enter resolves the card; the second one registers.
@@ -499,7 +543,7 @@ export function AttendanceScreen() {
                             <AlertTriangle size={14} />
                             متأخر في الدفع {canMoney && card.amountDueCents > 0 ? `— المتبقي ${formatMoney(card.amountDueCents)}` : '— يمكنك المتابعة'}
                           </span>
-                          {canPay && (
+                          {canPay && payFromAttendance && (
                             <button type="button" className="rounded-md border border-danger-border bg-surface px-2 py-1 text-[10px] font-bold" onClick={openPay}>
                               دفع سريع
                             </button>
@@ -508,7 +552,30 @@ export function AttendanceScreen() {
                       )}
                       {!card.inGroup && !card.inSession && selected?.kind !== 'extra_open' && (
                         <div className="mt-3 rounded-[9px] border border-warning-border bg-warning-bg px-3 py-2 text-[11px] font-semibold text-warning">
-                          الطالب مش في المجموعة دي — سجّله كتعويض إذا كان مسموحًا.
+                          {makeupEnabled
+                            ? outsideWarning
+                              ? 'الطالب مش في المجموعة دي — أكّد تسجيله كتعويض.'
+                              : 'الطالب مش في المجموعة دي — سيُسجل كتعويض تلقائيًا.'
+                            : 'الطالب غير مسجل في هذه المجموعة — التعويض غير مفعّل في الإعدادات.'}
+                          {makeupEnabled && outsideWarning && (
+                            <span className="mt-2 flex gap-2">
+                              <Button size="sm" onClick={() => void register({ makeup: true })} disabled={!canMakeup || busy} data-testid="attendance-makeup-confirm">
+                                تسجيل تعويض
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                  setCode('');
+                                  setCard(null);
+                                  setCardError(null);
+                                  resetFocus();
+                                }}
+                              >
+                                إلغاء
+                              </Button>
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
@@ -533,6 +600,7 @@ export function AttendanceScreen() {
                       onSubmit={submit}
                       disabled={entryLocked}
                       error={Boolean(cardError)}
+                      showBarcode={barcodeEnabled}
                       hint={
                         cardError ??
                         (selected?.status === 'finished'
@@ -551,28 +619,41 @@ export function AttendanceScreen() {
                       size="xl"
                       className="h-code rounded-control"
                       icon={<CheckCircle2 size={20} />}
-                      onClick={() => (card ? void register(!card.inGroup && !card.inSession && selected?.kind !== 'extra_open') : submit())}
+                      onClick={registerFromCard}
                       loading={busy}
                       disabled={entryLocked || !sessionId}
                     >
                       تسجيل حضور
                     </Button>
+                    {allowLate && card && !card.alreadyRegistered && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        data-testid="attendance-late"
+                        onClick={() => void register({ late: true })}
+                        disabled={entryLocked || busy}
+                      >
+                        حضر متأخرًا
+                      </Button>
+                    )}
                     <span className="text-center text-[10px] text-ink-muted">Enter</span>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <div className="mx-auto w-[335px] rounded-card border border-line bg-surface p-3 shadow-card">
-                    <Keypad
-                      value={code}
-                      onChange={(next) => {
-                        setCode(next);
-                        setCardError(null);
-                      }}
-                      onSubmit={submit}
-                      disabled={entryLocked}
-                    />
-                  </div>
+                  {keypadEnabled && (
+                    <div className="mx-auto w-[335px] rounded-card border border-line bg-surface p-3 shadow-card">
+                      <Keypad
+                        value={code}
+                        onChange={(next) => {
+                          setCode(next);
+                          setCardError(null);
+                        }}
+                        onSubmit={submit}
+                        disabled={entryLocked}
+                      />
+                    </div>
+                  )}
                   <div className="flex flex-1 flex-col gap-2">
                     {last && (
                       <div className="rounded-[10px] border border-success-border bg-success-bg/60 px-3 py-2">
@@ -595,7 +676,7 @@ export function AttendanceScreen() {
                         <>
                           <div className="fixed inset-0 z-30" onClick={() => setShowOps(false)} />
                           <div className="absolute start-0 top-11 z-40 w-full overflow-hidden rounded-[10px] border border-line bg-surface py-1 shadow-popup">
-                            {canPay && (
+                            {canPay && payFromAttendance && (
                               <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-right text-[11px] text-ink-body hover:bg-primary-50" onClick={openPay}>
                                 <Wallet size={14} className="text-primary-700" />
                                 دفع اشتراك

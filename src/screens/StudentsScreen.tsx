@@ -16,6 +16,7 @@ import { ReasonPopup } from '@/components/common/ReasonPopup';
 import { invoke, useQuery, ApiError } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText } from '@/lib/format';
+import { settingBool } from '@/lib/settings';
 import type { Grade, Group, StudentDetail, StudentListItem } from '@shared/types';
 
 interface ListResponse {
@@ -104,6 +105,10 @@ export function StudentsScreen() {
   );
 
   const { data, loading, error, reload } = useQuery<ListResponse>('students.list', payload, [payload]);
+  // `system.instantRefresh` OFF: the list reloads only from the header button.
+  const reloadAfterWrite = () => {
+    if (settingBool('system.instantRefresh', true)) reload();
+  };
   const rows = data?.items ?? [];
   const total = data?.total ?? 0;
 
@@ -139,7 +144,7 @@ export function StudentsScreen() {
       toast('success', 'تم أرشفة الطالب');
       setArchiveStudent(null);
       closePanel();
-      reload();
+      reloadAfterWrite();
     } catch (err) {
       toast('error', errorText(err));
     }
@@ -151,7 +156,7 @@ export function StudentsScreen() {
       await invoke('students.setStatus', { id: statusTarget.student.id, status: statusTarget.status, reason });
       toast('success', statusTarget.status === 'paused' ? 'تم إيقاف الطالب' : 'تم تفعيل الطالب');
       setStatusTarget(null);
-      reload();
+      reloadAfterWrite();
     } catch (err) {
       toast('error', errorText(err));
     }
@@ -190,7 +195,7 @@ export function StudentsScreen() {
       setSelected(new Set());
       setMoveGroupId('');
       setCapacityBlocked(false);
-      reload();
+      reloadAfterWrite();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'CAPACITY_FULL') setCapacityBlocked(true);
       else toast('error', errorText(err));
@@ -467,7 +472,7 @@ export function StudentsScreen() {
           setFormOpen(false);
           setEditing(null);
           toast('success', 'تم حفظ بيانات الطالب');
-          reload();
+          reloadAfterWrite();
           setSelectedId(student.id);
         }}
       />
@@ -477,7 +482,7 @@ export function StudentsScreen() {
         student={payStudent}
         onClose={() => setPayStudent(null)}
         onPaid={() => {
-          reload();
+          reloadAfterWrite();
           toast('success', 'تم تسجيل الدفعة');
         }}
       />

@@ -79,6 +79,11 @@ export interface RegisterInput {
   makeup?: boolean;
   makesUpSessionId?: number | null;
   late?: boolean;
+  /**
+   * Set by the IPC layer only after an admin password was verified, so
+   * `attendance.blockLatePayment` can be overridden for one registration.
+   */
+  overrideLatePayment?: boolean;
 }
 
 export interface RegisterResult {
@@ -94,6 +99,10 @@ export function registerAttendance(
   input: RegisterInput,
   now: Date,
 ): RegisterResult {
+  const allowLate = settings.getBool('attendance.allowLate');
+  const makeupEnabled = settings.getBool('attendance.makeupEnabled');
+  if (input.late && !allowLate) throw new Error('LATE_NOT_ALLOWED');
+  if (input.makeup && !makeupEnabled) throw new Error('MAKEUP_DISABLED');
   const student = findStudentByCode(db, input.code);
   if (!student) throw new Error('INVALID_STUDENT');
   if (student.status === 'archived') throw new Error('NOT_FOUND:student');
@@ -104,21 +113,28 @@ export function registerAttendance(
   if (session.status === 'finished') throw new Error('SESSION_FINISHED');
   if (session.status === 'cancelled') throw new Error('SESSION_CANCELLED');
 
-  // First scan on an upcoming session starts it and snapshots the roster (SPEC 5.6).
-  if (session.status === 'upcoming') startSession(db, actor, input.sessionId, now);
-
   const roster = db.prepare('SELECT 1 FROM session_roster WHERE session_id=? AND student_id=?').get(input.sessionId, student.id);
   const inGroup = session.group_id != null && student.group_id === session.group_id;
   const outside = session.kind !== 'extra_open' && !roster && !inGroup;
-  if (outside && !input.makeup) throw new Error('OUTSIDE_GROUP');
-  if (input.makeup && !input.makesUpSessionId) {
-    // Optional link is allowed, but if provided it must exist and belong to this student.
-    input.makesUpSessionId = null;
+  // `attendance.outsideGroupWarning` OFF registers an outsider as a makeup
+  // immediately (still type=makeup, still logged). It needs makeupEnabled.
+  const autoMakeup = outside && makeupEnabled && !settings.getBool('attendance.outsideGroupWarning');
+  const makeup = !!input.makeup || autoMakeup;
+  if (outside && !makeup) throw new Error('OUTSIDE_GROUP');
+
+  if (settings.getBool('attendance.blockLatePayment') && !input.overrideLatePayment) {
+    const payment = paymentStatusForStudent(db, settings, student.id, now);
+    if (payment.state === 'late') throw new Error('LATE_PAYMENT_BLOCKED');
   }
-  if (input.makesUpSessionId != null) {
+
+  // First scan on an upcoming session starts it and snapshots the roster (SPEC 5.6).
+  if (session.status === 'upcoming') startSession(db, actor, input.sessionId, now);
+
+  const makesUpSessionId = input.makesUpSessionId ?? null;
+  if (makesUpSessionId != null) {
     const missed = db
       .prepare("SELECT 1 FROM attendances WHERE id=? AND student_id=? AND status='absent' AND cancelled_at IS NULL")
-      .get(input.makesUpSessionId, student.id);
+      .get(makesUpSessionId, student.id);
     if (!missed) throw new Error('NOT_FOUND:attendance');
   }
 
@@ -139,8 +155,8 @@ export function registerAttendance(
         student.id,
         input.sessionId,
         input.late ? 'late' : 'present',
-        input.makeup ? 'makeup' : 'regular',
-        input.makesUpSessionId ?? null,
+        makeup ? 'makeup' : 'regular',
+        makesUpSessionId,
         actor.id,
         at,
       );
@@ -149,7 +165,7 @@ export function registerAttendance(
       action: 'attendance.register',
       entity: 'attendances',
       entityId: attendanceId,
-      details: { sessionId: input.sessionId, studentId: student.id, code: student.code, makeup: !!input.makeup },
+      details: { sessionId: input.sessionId, studentId: student.id, code: student.code, makeup, autoMakeup },
       userId: actor.id,
       at: iso,
     });
@@ -186,6 +202,8 @@ export function updateAttendance(
     | undefined;
   if (!row) throw new Error('NOT_FOUND:attendance');
   if (changes.type === 'makeup' && !row.session_id) throw new Error('INVALID_INPUT');
+  if (changes.status === 'late' && !settings.getBool('attendance.allowLate')) throw new Error('LATE_NOT_ALLOWED');
+  if (changes.type === 'makeup' && !settings.getBool('attendance.makeupEnabled')) throw new Error('MAKEUP_DISABLED');
   const at = now.toISOString();
   db.transaction(() => {
     db.prepare('UPDATE attendances SET status=COALESCE(?,status), type=COALESCE(?,type) WHERE id=?').run(
@@ -223,6 +241,8 @@ export function addAttendanceToFinished(
     | undefined;
   if (!session) throw new Error('NOT_FOUND:session');
   if (session.status !== 'finished' && session.status !== 'running') throw new Error('SESSION_NOT_RUNNING');
+  if (input.status === 'late' && !settings.getBool('attendance.allowLate')) throw new Error('LATE_NOT_ALLOWED');
+  if (input.type === 'makeup' && !settings.getBool('attendance.makeupEnabled')) throw new Error('MAKEUP_DISABLED');
   const student = findStudentByCode(db, input.code);
   if (!student) throw new Error('INVALID_STUDENT');
   const existing = db

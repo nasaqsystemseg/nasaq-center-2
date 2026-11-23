@@ -13,6 +13,7 @@ import { GroupManager } from '@/components/groups/GroupManager';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { addDays, errorText, formatDateLong, today } from '@/lib/format';
+import { settingBool } from '@/lib/settings';
 import type { Group, SessionListItem } from '@shared/types';
 
 interface SectionProps {
@@ -89,6 +90,13 @@ export function GroupsScreen() {
   const { data, loading, error, reload } = useQuery<SessionListItem[]>('sessions.list', { date }, [date]);
   const { data: groups, loading: groupsLoading, reload: reloadGroups } = useQuery<Group[]>('groups.list', { includeArchived: true });
 
+  // `system.instantRefresh` OFF: lists reload only from the header button.
+  const refreshLists = () => {
+    if (!settingBool('system.instantRefresh', true)) return;
+    reload();
+    reloadGroups();
+  };
+
   const sections = useMemo(() => {
     const list = data ?? [];
     return {
@@ -114,7 +122,7 @@ export function GroupsScreen() {
       });
       toast('success', 'تمت إضافة الحصة');
       setAddOpen(false);
-      reload();
+      refreshLists();
     } catch (err) {
       toast('error', errorText(err));
     } finally {
@@ -234,8 +242,7 @@ export function GroupsScreen() {
         open={selectedId != null}
         onClose={() => setSelectedId(null)}
         onChanged={() => {
-          reload();
-          reloadGroups();
+          refreshLists();
         }}
         canEditGroup={canManage}
         onEditGroup={(groupId) => {
@@ -255,8 +262,7 @@ export function GroupsScreen() {
           setFormOpen(false);
           setEditingGroup(null);
           setManagerOpen(true);
-          reload();
-          reloadGroups();
+          refreshLists();
         }}
       />
 
@@ -270,8 +276,7 @@ export function GroupsScreen() {
           setFormOpen(true);
         }}
         onChanged={() => {
-          reload();
-          reloadGroups();
+          refreshLists();
         }}
       />
 

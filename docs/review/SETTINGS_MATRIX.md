@@ -2,7 +2,9 @@
 
 Found by scanning `electron/main/services/settings.ts` keys against all non-settings code: the keys below are written by `SettingsScreen.tsx` and stored, but nothing reads them. Decision per key; implement exactly the behavior described; add the ON/OFF test.
 
-## A. Implement (behavior settings) — task T-100
+## A. Implement (behavior settings)
+
+**Status (T-107, 2026-11-23): implemented — 18/18 keys have the described behaviour and an automated ON/OFF case.** Evidence and the per-key test map: `docs/review/EVIDENCE/T-107.md`. Keys 1–4 and 10–13 are enforced in main (service/IPC tests); keys 5–9 and 14–18 are UI gates backed by component tests, with `system.sounds`, `attendance.soundsEnabled`, `system.confirmSensitive` and `system.instantRefresh` covered in `src/lib/settings.test.ts` and `src/services/api.test.ts`. — task T-100
 
 | Key | UI label | Required behavior |
 | --- | --- | --- |

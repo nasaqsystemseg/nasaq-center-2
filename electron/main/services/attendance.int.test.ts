@@ -84,6 +84,7 @@ describe('attendance — registration', () => {
   });
 
   it('accepts any code in an open extra session and records a late status', () => {
+    f.settings.update({ 'attendance.allowLate': true }, f.admin.id);
     const open = f.insertSession({ groupId: null, date: '2026-01-20', status: 'upcoming', kind: 'extra_open' });
     const result = registerAttendance(f.db, f.settings, f.admin, { sessionId: open, code: 1003, late: true }, AT);
     expect(result.card.inSession).toBe(true);
@@ -236,5 +237,67 @@ describe('attendance — edits on a finished session', () => {
     expect(sessionCounters(f.db, f.sessionId)).toMatchObject({ present: 1, absent: 1, notYet: 0 });
     const row = f.db.prepare('SELECT status FROM attendances WHERE id=?').get(absence.id) as { status: string };
     expect(row.status).toBe('present');
+  });
+});
+
+describe('attendance — settings enforcement (T-107)', () => {
+  it('rejects late when attendance.allowLate is OFF and accepts it when ON', () => {
+    expect(() => register(1001, { late: true })).toThrow('LATE_NOT_ALLOWED');
+    f.settings.update({ 'attendance.allowLate': true }, f.admin.id);
+    const result = register(1001, { late: true });
+    const row = f.db.prepare('SELECT status FROM attendances WHERE id=?').get(result.attendanceId) as { status: string };
+    expect(row.status).toBe('late');
+  });
+
+  it('rejects makeup when attendance.makeupEnabled is OFF', () => {
+    f.settings.update({ 'attendance.makeupEnabled': false }, f.admin.id);
+    expect(() => register(1003, { makeup: true })).toThrow('MAKEUP_DISABLED');
+  });
+
+  it('registers an outsider as makeup automatically when the warning is OFF', () => {
+    expect(() => register(1003)).toThrow('OUTSIDE_GROUP');
+    f.settings.update({ 'attendance.outsideGroupWarning': false }, f.admin.id);
+    const result = register(1003);
+    const row = f.db.prepare('SELECT type, status FROM attendances WHERE id=?').get(result.attendanceId) as {
+      type: string;
+      status: string;
+    };
+    expect(row).toEqual({ type: 'makeup', status: 'present' });
+  });
+
+  it('blocks a late-paying student only when attendance.blockLatePayment is ON', () => {
+    f.settings.update({ 'attendance.blockLatePayment': true }, f.admin.id);
+    expect(() => register(1002)).toThrow('LATE_PAYMENT_BLOCKED');
+    const result = registerAttendance(
+      f.db,
+      f.settings,
+      f.admin,
+      { sessionId: f.sessionId, code: 1002, overrideLatePayment: true },
+      AT,
+    );
+    expect(result.attendanceId).toBeGreaterThan(0);
+  });
+
+  it('refuses late and makeup edits while the matching setting is OFF', () => {
+    const result = register(1001);
+    expect(() =>
+      updateAttendance(f.db, f.settings, f.admin, result.attendanceId, { status: 'late', reason: 'تعديل' }, AT),
+    ).toThrow('LATE_NOT_ALLOWED');
+    f.settings.update({ 'attendance.makeupEnabled': false }, f.admin.id);
+    expect(() =>
+      updateAttendance(f.db, f.settings, f.admin, result.attendanceId, { type: 'makeup', reason: 'تعديل' }, AT),
+    ).toThrow('MAKEUP_DISABLED');
+  });
+
+  it('refuses late and makeup additions after the session ends while the setting is OFF', () => {
+    startSession(f.db, f.admin, f.sessionId, AT);
+    endSession(f.db, f.admin, f.sessionId, AT);
+    expect(() =>
+      addAttendanceToFinished(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001, status: 'late' }, AT),
+    ).toThrow('LATE_NOT_ALLOWED');
+    f.settings.update({ 'attendance.makeupEnabled': false }, f.admin.id);
+    expect(() =>
+      addAttendanceToFinished(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001, type: 'makeup' }, AT),
+    ).toThrow('MAKEUP_DISABLED');
   });
 });

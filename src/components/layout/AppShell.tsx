@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Sidebar } from './Sidebar';
 import { GlobalSearch } from './GlobalSearch';
 import { useAppStore } from '@/store/app';
+import { useSettingBool } from '@/lib/settings';
 import { DashboardScreen } from '@/screens/DashboardScreen';
 import { StudentsScreen } from '@/screens/StudentsScreen';
 import { GroupsScreen } from '@/screens/GroupsScreen';
@@ -20,6 +21,7 @@ import { SystemScreen } from '@/screens/SystemScreen';
 import { AlertsScreen } from '@/screens/AlertsScreen';
 import { GalleryScreen } from '@/screens/GalleryScreen';
 import { NoPermission } from '@/components/ui/feedback';
+import { AdminPasswordPopup } from '@/components/ui/admin-password-popup';
 import { PAGE_PERMISSIONS } from '@shared/permissions';
 
 function CurrentScreen() {
@@ -73,6 +75,7 @@ export function AppShell() {
   const navigate = useAppStore((s) => s.navigate);
   const setGlobalSearchOpen = useAppStore((s) => s.setGlobalSearchOpen);
   const [collapsed, setCollapsed] = useState(Boolean(bootstrap?.settings['ui.sidebarCollapsed']));
+  const reduceMotion = useSettingBool('theme.reduceMotion', false);
   const license = bootstrap?.license;
 
   // Layout constants are exposed as CSS variables so a SidePanel can reserve
@@ -104,7 +107,7 @@ export function AppShell() {
   }, [navigate, setGlobalSearchOpen]);
 
   return (
-    <div className="fixed inset-x-0 bottom-0 top-titlebar bg-app">
+    <div className={`fixed inset-x-0 bottom-0 top-titlebar bg-app ${reduceMotion ? 'reduce-motion' : ''}`}>
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
       <main
         className="h-full overflow-y-auto transition-[margin] duration-200"
@@ -127,6 +130,7 @@ export function AppShell() {
         </div>
       </main>
       <GlobalSearch />
+      <AdminPasswordPopup />
     </div>
   );
 }

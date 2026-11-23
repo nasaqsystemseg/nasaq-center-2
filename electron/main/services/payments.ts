@@ -437,11 +437,15 @@ export function unpaidMonthsFor(db: DB, settings: SettingsService, studentId: nu
 
 export function registerExemption(
   db: DB,
+  settings: SettingsService,
   actor: SessionUser,
   input: { studentId: number; type: 'full' | 'percent'; percent?: number | null; fromMonth: string; toMonth?: string | null; reason: string },
   now: Date,
 ): number {
   if (actor.role !== 'admin') throw new Error('FORBIDDEN');
+  if (!settings.getBool('collection.exemptionEnabled')) throw new Error('EXEMPTION_DISABLED');
+  const allowedType = settings.getString('collection.exemptionType');
+  if (allowedType !== 'both' && allowedType !== input.type) throw new Error('EXEMPTION_TYPE_DISABLED');
   if (!isValidMonth(input.fromMonth)) throw new Error('INVALID_INPUT');
   if (input.toMonth && (!isValidMonth(input.toMonth) || input.toMonth < input.fromMonth)) throw new Error('INVALID_INPUT');
   if (input.type === 'percent' && (input.percent == null || input.percent <= 0 || input.percent >= 100)) throw new Error('INVALID_INPUT');

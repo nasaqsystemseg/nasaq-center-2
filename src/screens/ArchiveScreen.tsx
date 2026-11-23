@@ -27,6 +27,7 @@ import { useQuery } from '@/services/api';
 import { buildTableHtml, exportPdf, exportTable } from '@/services/export';
 import { useAppStore, usePerm } from '@/store/app';
 import { formatDateLong, formatTime12, monthLabel, today, weekdayName, errorText } from '@/lib/format';
+import { settingBool } from '@/lib/settings';
 import { AddAttendanceDialog, CancelAttendanceDialog, EditAttendanceDialog } from '@/components/attendance/AttendanceEditDialogs';
 import type { AttendanceRow, SessionListItem } from '@shared/types';
 
@@ -104,6 +105,8 @@ export function ArchiveScreen() {
   const { data: day, loading: dayLoading, reload: reloadDay } = useQuery<DayDetail>('archive.day', { date }, [date]);
 
   const refreshDay = () => {
+    // `system.instantRefresh` OFF: panels reload only from the header button.
+    if (!settingBool('system.instantRefresh', true)) return;
     reloadDay();
     reloadMonth();
   };

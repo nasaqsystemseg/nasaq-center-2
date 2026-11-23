@@ -12,6 +12,7 @@ import { Banner, EmptyState } from '@/components/ui/feedback';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateTime, formatMoney, parseMoneyToCents, today } from '@/lib/format';
+import { settingBool } from '@/lib/settings';
 import type { ExpenseCategory, ExpenseRow, ExpenseSummary } from '@shared/types';
 
 const ICONS: Record<string, React.ReactNode> = {
@@ -118,6 +119,8 @@ export function ExpensesScreen() {
   }, [formOpen, editing]);
 
   const refresh = () => {
+    // `system.instantRefresh` OFF: lists reload only from the header button.
+    if (!settingBool('system.instantRefresh', true)) return;
     reload();
     reloadSummary();
   };
@@ -174,6 +177,7 @@ export function ExpensesScreen() {
   };
 
   const refreshCategories = () => {
+    if (!settingBool('system.instantRefresh', true)) return;
     reloadAllCategories();
     reloadCategories();
     reload();

@@ -22,6 +22,7 @@ import { BarChartBox } from '@/components/ui/charts';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateShort, formatDateTime, formatMoney, monthLabel, percent } from '@/lib/format';
+import { settingBool } from '@/lib/settings';
 import type { Exemption, StudentDetail } from '@shared/types';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
 import { ExemptionDialog } from '@/components/payments/ExemptionDialog';
@@ -84,7 +85,7 @@ export function StudentPanel({
     'exemptions.list',
     { studentId: studentId ?? 0 },
     [studentId, open, tab],
-    canManageExemptions && tab === 'payments',
+    canManageExemptions && exemptionEnabled && tab === 'payments',
   );
   const { data: examHistory } = useQuery<StudentDetail['exams']>(
     'exams.studentHistory',
@@ -92,6 +93,14 @@ export function StudentPanel({
     [studentId, open, tab],
     canViewExams && tab === 'exams',
   );
+
+  // `system.instantRefresh` OFF: panels reload only from the header button.
+  const reloadAfterWrite = () => {
+    if (settingBool('system.instantRefresh', true)) reload();
+  };
+  const reloadExemptionsAfterWrite = () => {
+    if (settingBool('system.instantRefresh', true)) reloadExemptions();
+  };
 
   useEffect(() => {
     if (open) {
@@ -111,7 +120,7 @@ export function StudentPanel({
       await invoke('students.update', { id: data.id, notes: notes.trim() || null });
       toast('success', 'تم حفظ الملاحظات');
       setEditingNotes(false);
-      reload();
+      reloadAfterWrite();
       onChanged?.();
     } catch (err) {
       toast('error', errorText(err));
@@ -287,7 +296,7 @@ export function StudentPanel({
                 </div>
               )}
 
-              {canManageExemptions && (exemptions ?? []).length > 0 && (
+              {canManageExemptions && exemptionEnabled && (exemptions ?? []).length > 0 && (
                 <Card>
                   <CardHeader title="الإعفاءات" subtitle={`${(exemptions ?? []).filter((e) => e.status === 'active').length} نشط`} />
                   <div className="max-h-[260px] overflow-y-auto">
@@ -453,7 +462,7 @@ export function StudentPanel({
             .then(() => {
               toast('success', 'تم إلغاء عملية الدفع');
               setReasonOpen(false);
-              reload();
+              reloadAfterWrite();
               onChanged?.();
             })
             .catch((err) => toast('error', errorText(err)));
@@ -477,7 +486,7 @@ export function StudentPanel({
             .then(() => {
               toast('success', data.status === 'paused' ? 'تم تفعيل الطالب' : 'تم إيقاف الطالب');
               setStatusOpen(false);
-              reload();
+              reloadAfterWrite();
               onChanged?.();
             })
             .catch((err) => toast('error', errorText(err)));
@@ -489,8 +498,8 @@ export function StudentPanel({
         onClose={() => setExemptionOpen(false)}
         student={data ? { id: data.id, name: data.name, code: data.code } : null}
         onCreated={() => {
-          reload();
-          reloadExemptions();
+          reloadAfterWrite();
+          reloadExemptionsAfterWrite();
           onChanged?.();
         }}
       />
@@ -506,8 +515,8 @@ export function StudentPanel({
             .then(() => {
               toast('success', 'تم إلغاء الإعفاء');
               setCancelExemptionOpen(false);
-              reload();
-              reloadExemptions();
+              reloadAfterWrite();
+              reloadExemptionsAfterWrite();
               onChanged?.();
             })
             .catch((err) => toast('error', errorText(err)));

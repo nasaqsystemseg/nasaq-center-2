@@ -24,7 +24,7 @@ import { Keypad } from '@/components/ui/keypad';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatTime12, percent, today } from '@/lib/format';
-import { successTone } from '@/lib/sound';
+import { playTone, useSettingBool } from '@/lib/settings';
 import type { ExamRosterRow, ExamRow, Grade, Group } from '@shared/types';
 
 interface ExamSummary {
@@ -52,6 +52,7 @@ export function ExamsScreen() {
   const toast = useAppStore((s) => s.toast);
   const canCreate = usePerm('settings.manage');
   const canEnter = usePerm('exams.enter');
+  const keypadEnabled = useSettingBool('attendance.keypadEnabled', true);
 
   const [examId, setExamId] = useState('');
   const [code, setCode] = useState('');
@@ -172,7 +173,7 @@ export function ExamsScreen() {
     setBusy(true);
     try {
       await invoke('exams.enterScore', { examId: exam.id, studentId: target.studentId, degree: degreeValue });
-      successTone();
+      playTone('success');
       toast('success', `تم تسجيل درجة ${target.name}`);
       resetEntry();
       reloadRoster();
@@ -433,29 +434,31 @@ export function ExamsScreen() {
             </div>
 
             <div className="flex flex-col gap-3">
-              <Card className="p-3">
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink-strong">
-                    <Keyboard size={15} className="text-primary-700" />
-                    لوحة المفاتيح
-                  </h3>
-                  <span className="text-[10px] text-ink-muted">كود الطالب</span>
-                </div>
-                <Keypad
-                  value={code}
-                  onChange={(next) => { setCode(next); setStudent(null); setMessage(null); }}
-                  onSubmit={() => (student ? void saveScore() : lookup(code))}
-                  disabled={!canEnter}
-                />
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Button variant="secondary" onClick={resetEntry}>
-                    مسح
-                  </Button>
-                  <Button icon={<Save size={16} />} onClick={() => (student ? void saveScore() : lookup(code))} loading={busy} disabled={!canEnter}>
-                    {student ? 'تسجيل' : 'جلب'}
-                  </Button>
-                </div>
-              </Card>
+              {keypadEnabled && (
+                <Card className="p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink-strong">
+                      <Keyboard size={15} className="text-primary-700" />
+                      لوحة المفاتيح
+                    </h3>
+                    <span className="text-[10px] text-ink-muted">كود الطالب</span>
+                  </div>
+                  <Keypad
+                    value={code}
+                    onChange={(next) => { setCode(next); setStudent(null); setMessage(null); }}
+                    onSubmit={() => (student ? void saveScore() : lookup(code))}
+                    disabled={!canEnter}
+                  />
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Button variant="secondary" onClick={resetEntry}>
+                      مسح
+                    </Button>
+                    <Button icon={<Save size={16} />} onClick={() => (student ? void saveScore() : lookup(code))} loading={busy} disabled={!canEnter}>
+                      {student ? 'تسجيل' : 'جلب'}
+                    </Button>
+                  </div>
+                </Card>
+              )}
 
               <Card className="overflow-hidden">
                 <div className="flex items-center justify-between border-b border-line px-3 py-2.5">

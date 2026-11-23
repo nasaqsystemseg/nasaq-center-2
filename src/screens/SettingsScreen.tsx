@@ -32,6 +32,7 @@ import { Banner, EmptyState, Skeleton } from '@/components/ui/feedback';
 import { ApiError, invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateTime, formatMoney, parseMoneyToCents, today, addDays } from '@/lib/format';
+import { askSensitive, settingBool } from '@/lib/settings';
 import { ADMIN_ONLY_KEYS, PERMISSION_LABELS, SECRETARY_DEFAULTS, type PermissionKey } from '@shared/permissions';
 import type { Grade, Group } from '@shared/types';
 
@@ -427,7 +428,7 @@ export function SettingsScreen() {
         toast('success', 'تم تحديث المستخدم');
       }
       setUserPanel(null);
-      reloadUsers();
+      if (settingBool('system.instantRefresh', true)) reloadUsers();
     } catch (err) {
       setUserError(errorText(err));
     } finally {
@@ -436,9 +437,10 @@ export function SettingsScreen() {
   };
 
   const toggleUserStatus = async (user: UserRow) => {
+    if (user.status === 'active' && !askSensitive(`إيقاف المستخدم «${user.displayName}»؟ لن يستطيع الدخول حتى تعيد تفعيله.`)) return;
     try {
       await invoke('users.update', { id: user.id, status: user.status === 'active' ? 'disabled' : 'active' });
-      reloadUsers();
+      if (settingBool('system.instantRefresh', true)) reloadUsers();
       toast('success', user.status === 'active' ? 'تم إيقاف المستخدم' : 'تم تفعيل المستخدم');
     } catch (err) {
       toast('error', errorText(err));
@@ -457,7 +459,7 @@ export function SettingsScreen() {
       toast('success', 'تم تعيين رمز دخول جديد');
       setPinTarget(null);
       setPinValue('');
-      reloadUsers();
+      if (settingBool('system.instantRefresh', true)) reloadUsers();
     } catch (err) {
       toast('error', errorText(err));
     } finally {

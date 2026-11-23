@@ -3,10 +3,12 @@ import { act, createRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import { BigCodeInput } from './big-code-input';
+import { useAppStore, type Bootstrap } from '@/store/app';
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  useAppStore.setState({ bootstrap: null });
 });
 
 describe('BigCodeInput', () => {
@@ -62,6 +64,29 @@ describe('BigCodeInput', () => {
     const input = screen.getByRole('textbox');
     expect(ref.current).toBe(input);
     expect(input.className).toContain('border-danger');
+  });
+
+  it('hides the barcode icon and its inset when attendance.barcodeEnabled is OFF', () => {
+    const { container, rerender } = render(<BigCodeInput value="" onChange={() => {}} onSubmit={() => {}} showBarcode />);
+    expect(container.querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('textbox').className).toContain('ps-11');
+
+    rerender(<BigCodeInput value="" onChange={() => {}} onSubmit={() => {}} showBarcode={false} />);
+    expect(container.querySelector('svg')).toBeNull();
+    expect(screen.getByRole('textbox').className).toContain('px-3');
+    // Typing still works with the icon hidden.
+    expect(screen.getByRole('textbox')).toBeTruthy();
+  });
+
+  it('hides hints when system.showHints is OFF', () => {
+    useAppStore.setState({ bootstrap: { settings: { 'system.showHints': false } } as unknown as Bootstrap });
+    render(<BigCodeInput value="" onChange={() => {}} onSubmit={() => {}} hint="امسح الباركود" />);
+    expect(screen.queryByText('امسح الباركود')).toBeNull();
+
+    cleanup();
+    useAppStore.setState({ bootstrap: { settings: { 'system.showHints': true } } as unknown as Bootstrap });
+    render(<BigCodeInput value="" onChange={() => {}} onSubmit={() => {}} hint="امسح الباركود" />);
+    expect(screen.getByText('امسح الباركود')).toBeTruthy();
   });
 
   it('registers 50 consecutive wedge scans at 5 ms/key without loss or double submission', async () => {

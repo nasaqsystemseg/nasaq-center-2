@@ -57,7 +57,7 @@ async function savePath(defaultPath: string, extension: 'xlsx' | 'pdf'): Promise
   return result.canceled || !result.filePath ? null : result.filePath;
 }
 
-async function renderPdf(
+export async function renderPdf(
   paths: { tempDir: string; exportsDir: string },
   html: string,
   fileName: string,

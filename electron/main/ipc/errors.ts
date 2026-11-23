@@ -61,6 +61,13 @@ const MESSAGES: Record<string, string> = {
   BACKUP_NOT_FOUND: 'النسخة الاحتياطية غير موجودة',
   WRONG_PASSWORD: 'كلمة المرور غير صحيحة',
   DEMO_ONLY: 'هذه العملية متاحة في نسخة العرض فقط',
+  LATE_NOT_ALLOWED: 'تسجيل «متأخر» غير مفعّل في الإعدادات',
+  MAKEUP_DISABLED: 'التعويض غير مفعّل في الإعدادات',
+  LATE_PAYMENT_BLOCKED: 'الطالب متأخر في الدفع — سجّل حضوره بعد سداد المستحق أو بكلمة سر الأدمن',
+  AFTER_HOURS: 'العمل بعد وقت الإغلاق غير مسموح — اطلب من الأدمن فتح العملية بكلمة المرور',
+  EXEMPTION_DISABLED: 'الإعفاء غير مفعّل في الإعدادات',
+  EXEMPTION_TYPE_DISABLED: 'نوع الإعفاء غير مسموح حسب الإعدادات',
+  PRINT_RECEIPT_DISABLED: 'طباعة الإيصال غير مفعّلة في الإعدادات',
 };
 
 export interface EnvelopeOk<T> {

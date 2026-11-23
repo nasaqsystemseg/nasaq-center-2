@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { invoke, useQuery } from '@/services/api';
 import { errorText, formatMoney, monthLabel, parseMoneyToCents } from '@/lib/format';
+import { settingBool, useSettingBool } from '@/lib/settings';
 import { useAppStore, usePerm } from '@/store/app';
 import { subscriptionCharges } from '@shared/domain/paymentStatus';
 import type { Exemption } from '@shared/types';
@@ -43,6 +44,9 @@ export function PaymentDialog({
 }) {
   const canMoney = usePerm('money_view');
   const canCustom = usePerm('custom_amount');
+  const toast = useAppStore((s) => s.toast);
+  const receiptEnabled = useSettingBool('collection.printReceipt', false);
+  const exemptionEnabled = useSettingBool('collection.exemptionEnabled', true);
   const settings = useAppStore((s) => s.bootstrap?.settings ?? {});
   const mode = settings['collection.mode'] === 'per_session' ? 'per_session' : 'monthly';
   const [monthsCount, setMonthsCount] = useState(1);
@@ -51,6 +55,7 @@ export function PaymentDialog({
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [result, setResult] = useState<PayResult | null>(null);
 
   const { data: months, reload } = useQuery<MonthsData>('payments.months', student ? { studentId: student.id, count: 12 } : undefined, [
@@ -62,7 +67,7 @@ export function PaymentDialog({
     'exemptions.list',
     { studentId: student?.id ?? 0 },
     [open, student?.id],
-    Boolean(open && student && canMoney),
+    Boolean(open && student && canMoney && exemptionEnabled),
   );
 
   useEffect(() => {
@@ -78,8 +83,8 @@ export function PaymentDialog({
   const unpaid = months?.unpaid ?? [];
   const selectedMonths = useMemo(() => unpaid.slice(0, monthsCount), [unpaid, monthsCount]);
   const charges = useMemo(
-    () => (price ? subscriptionCharges(price.subscription, selectedMonths, exemptions ?? []) : []),
-    [price, selectedMonths, exemptions],
+    () => (price ? subscriptionCharges(price.subscription, selectedMonths, exemptionEnabled ? (exemptions ?? []) : []) : []),
+    [price, selectedMonths, exemptions, exemptionEnabled],
   );
   const estimated = useMemo(() => {
     if (!price) return 0;
@@ -103,12 +108,27 @@ export function PaymentDialog({
       if (canCustom && customCents != null) payload.customAmountCents = customCents;
       const response = (await invoke<PayResult>('payments.register', payload)) as PayResult;
       setResult(response);
-      reload();
+      if (settingBool('system.instantRefresh', true)) reload();
       onPaid?.(response);
     } catch (err) {
       setError(errorText(err));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const printReceipt = async () => {
+    if (!result || result.paymentIds.length === 0) return;
+    setPrinting(true);
+    try {
+      const printed = await invoke<{ canceled: boolean; path: string | null }>('payments.printReceipt', {
+        paymentId: result.paymentIds[0],
+      });
+      if (!printed.canceled) toast('success', 'تم حفظ الإيصال للطباعة');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setPrinting(false);
     }
   };
 
@@ -143,6 +163,11 @@ export function PaymentDialog({
           {canMoney && <div className="text-lg font-extrabold text-success">{formatMoney(result.amountCents)}</div>}
           {result.months.length > 0 && <div className="text-xs text-ink-muted">الأشهر: {result.months.map(monthLabel).join(' · ')}</div>}
           {result.sessionsCount > 0 && mode === 'per_session' && <div className="text-xs text-ink-muted">{result.sessionsCount} حصة</div>}
+          {receiptEnabled && (
+            <Button className="mt-2" variant="secondary" loading={printing} onClick={() => void printReceipt()} data-testid="payment-print-receipt">
+              طباعة الإيصال
+            </Button>
+          )}
           <Button className="mt-2" variant="secondary" onClick={onClose}>
             إغلاق
           </Button>

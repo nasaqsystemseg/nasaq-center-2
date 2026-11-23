@@ -65,6 +65,40 @@ export class AuthService {
     return verifySecret(row.password_hash, password);
   }
 
+  /**
+   * Verifies the password of any active admin. Used where a secretary needs a
+   * one-off unlock (after-hours write, late-payment attendance override) and no
+   * admin is logged in on this device.
+   */
+  async verifyAnyAdminPassword(password: string): Promise<boolean> {
+    if (!password) return false;
+    const rows = this.db
+      .prepare("SELECT password_hash FROM users WHERE role='admin' AND status='active' AND password_hash IS NOT NULL")
+      .all() as { password_hash: string }[];
+    for (const row of rows) {
+      if (await verifySecret(row.password_hash, password)) return true;
+    }
+    return false;
+  }
+
+  private afterHoursUntil: number | null = null;
+
+  /** In-memory unlock granted with an admin password for the after-hours rule. */
+  async unlockAfterHours(password: string): Promise<boolean> {
+    if (!(await this.verifyAnyAdminPassword(password))) return false;
+    // A 15-minute window is enough for one action and avoids a permanent bypass.
+    this.afterHoursUntil = this.now().getTime() + 15 * 60_000;
+    return true;
+  }
+
+  isAfterHoursUnlocked(): boolean {
+    return this.afterHoursUntil != null && this.now().getTime() < this.afterHoursUntil;
+  }
+
+  clearAfterHoursUnlock(): void {
+    this.afterHoursUntil = null;
+  }
+
   private getMeta(key: string): string | null {
     const row = this.db.prepare('SELECT value FROM meta WHERE key=?').get(key) as { value: string } | undefined;
     return row?.value ?? null;

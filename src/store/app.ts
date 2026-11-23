@@ -48,6 +48,11 @@ export interface ToastItem {
   message: string;
 }
 
+export interface AdminPrompt {
+  title: string;
+  description: string;
+}
+
 export type RouteName =
   | 'dashboard'
   | 'students'
@@ -78,7 +83,16 @@ interface AppState {
   dismissToast: (id: number) => void;
   globalSearchOpen: boolean;
   setGlobalSearchOpen: (open: boolean) => void;
+  /** Bumped after a write (when instantRefresh is ON) or by a manual refresh. */
+  dataVersion: number;
+  bumpData: () => void;
+  /** One-off admin password prompt (late-payment block, after-hours unlock). */
+  adminPrompt: AdminPrompt | null;
+  askAdminPassword: (title: string, description: string) => Promise<string | null>;
+  resolveAdminPrompt: (password: string | null) => void;
 }
+
+let adminPromptResolver: ((value: string | null) => void) | null = null;
 
 function parseHash(): { route: RouteName; param: string | null } {
   const raw = window.location.hash.replace(/^#\/?/, '');
@@ -128,6 +142,19 @@ export const useAppStore = create<AppState>((set, get) => ({
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
   globalSearchOpen: false,
   setGlobalSearchOpen: (globalSearchOpen) => set({ globalSearchOpen }),
+  dataVersion: 0,
+  bumpData: () => set({ dataVersion: get().dataVersion + 1 }),
+  adminPrompt: null,
+  askAdminPassword: (title, description) =>
+    new Promise<string | null>((resolve) => {
+      adminPromptResolver = resolve;
+      set({ adminPrompt: { title, description } });
+    }),
+  resolveAdminPrompt: (password) => {
+    set({ adminPrompt: null });
+    adminPromptResolver?.(password);
+    adminPromptResolver = null;
+  },
 }));
 
 if (typeof window !== 'undefined') {

@@ -153,3 +153,20 @@ describe('auth — lockout and idle lock', () => {
     expect(auth.shouldAutoLock()).toBe(false);
   });
 });
+
+describe('auth — after-hours unlock (T-107)', () => {
+  it('verifies any active admin password and grants a 15-minute window', async () => {
+    expect(await auth.verifyAnyAdminPassword('admin123')).toBe(true);
+    expect(await auth.verifyAnyAdminPassword('wrong')).toBe(false);
+    expect(auth.isAfterHoursUnlocked()).toBe(false);
+
+    expect(await auth.unlockAfterHours('wrong')).toBe(false);
+    expect(auth.isAfterHoursUnlocked()).toBe(false);
+
+    expect(await auth.unlockAfterHours('admin123')).toBe(true);
+    expect(auth.isAfterHoursUnlocked()).toBe(true);
+
+    clock = new Date(AT.getTime() + 16 * 60_000);
+    expect(auth.isAfterHoursUnlocked()).toBe(false);
+  });
+});

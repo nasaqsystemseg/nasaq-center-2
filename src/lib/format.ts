@@ -118,6 +118,13 @@ export function errorText(error: unknown): string {
       ALREADY_ACTIVE: 'الطالب نشط بالفعل',
       ALREADY_PAUSED: 'الطالب موقوف بالفعل',
       INVALID_SORT: 'الترتيب غير صحيح',
+      LATE_NOT_ALLOWED: 'تسجيل «متأخر» غير مفعّل في الإعدادات',
+      MAKEUP_DISABLED: 'التعويض غير مفعّل في الإعدادات',
+      LATE_PAYMENT_BLOCKED: 'الطالب متأخر في الدفع — سجّل حضوره بعد سداد المستحق أو بكلمة سر الأدمن',
+      AFTER_HOURS: 'العمل بعد وقت الإغلاق غير مسموح — اطلب من الأدمن فتح العملية بكلمة المرور',
+      EXEMPTION_DISABLED: 'الإعفاء غير مفعّل في الإعدادات',
+      EXEMPTION_TYPE_DISABLED: 'نوع الإعفاء غير مسموح حسب الإعدادات',
+      PRINT_RECEIPT_DISABLED: 'طباعة الإيصال غير مفعّلة في الإعدادات',
     };
     const base = error.code.split(':')[0] ?? error.code;
     return map[base] ?? error.message ?? 'حدث خطأ غير متوقع';

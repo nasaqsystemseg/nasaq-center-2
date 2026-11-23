@@ -209,3 +209,24 @@ consistency.
 
 Reviewer: building agent (C-011 — design-checker unavailable). Independent
 re-score required in T-117.
+
+## T-107 — Settings enforcement A (2026-11-23)
+
+No new surface: the task changes behaviour behind existing controls, so the
+default screenshots must not move.
+
+| Capture | Reference | Diff | Result | Score (L/S/C/T/D) | Avg |
+| --- | --- | --- | --- | --- | --- |
+| `attendance.png` | s05 | 5.93 % | PASS | 4/4/5/5/4 | 4.4 |
+
+The attendance screen under default settings is unchanged (late hidden,
+keypad and barcode visible, quick pay available for a late payer). The OFF
+states are covered by component tests rather than captures: keypad and quick
+pay hidden (`AttendanceScreen.test.tsx`), barcode icon and hint hidden
+(`big-code-input.test.tsx`), reduce-motion class on the shell
+(`AppShell.test.tsx`). No colour, size, shadow or font was added.
+
+Accepted differences: none new; the reference has no OFF-state screenshot.
+
+Reviewer: building agent (C-011 — design-checker unavailable). Independent
+re-score required in T-117.

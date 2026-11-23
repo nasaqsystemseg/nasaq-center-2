@@ -1,5 +1,6 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { useSettingBool } from '@/lib/settings';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -10,6 +11,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ label, error, icon, hint, className = '', id, ...rest }, ref) {
   const inputId = id ?? `in-${Math.random().toString(36).slice(2, 8)}`;
+  const hintsEnabled = useSettingBool('system.showHints', true);
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
@@ -26,7 +28,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ l
           {...rest}
         />
       </div>
-      {hint && !error && <span className="text-helper text-ink-muted">{hint}</span>}
+      {hint && hintsEnabled && !error && <span className="text-helper text-ink-muted">{hint}</span>}
       {error && <span className="text-helper text-danger">{error}</span>}
     </div>
   );

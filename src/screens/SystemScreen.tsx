@@ -33,6 +33,7 @@ import { Sparkline } from '@/components/ui/charts';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateTime, formatTime12, percent } from '@/lib/format';
+import { settingBool } from '@/lib/settings';
 
 interface LogRow {
   id: number;
@@ -193,9 +194,12 @@ export function SystemScreen() {
     try {
       await invoke(channel, payload);
       toast('success', success);
-      if (channel.startsWith('backup.')) reloadBackups();
-      reload();
-      reloadLogs();
+      // `system.instantRefresh` OFF: panels reload only from the header button.
+      if (settingBool('system.instantRefresh', true)) {
+        if (channel.startsWith('backup.')) reloadBackups();
+        reload();
+        reloadLogs();
+      }
     } catch (err) {
       toast('error', errorText(err));
     } finally {
@@ -210,9 +214,11 @@ export function SystemScreen() {
       await invoke('backup.delete', { path: deleteTarget.path });
       toast('success', 'تم حذف النسخة الاحتياطية');
       setDeleteTarget(null);
-      reloadBackups();
-      reload();
-      reloadLogs();
+      if (settingBool('system.instantRefresh', true)) {
+        reloadBackups();
+        reload();
+        reloadLogs();
+      }
     } catch (err) {
       toast('error', errorText(err));
     } finally {
