@@ -525,9 +525,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-111 — Analytics background refresh
 - Pts: 3 | Gate: G5 | Deps: T-103 | Spec: 5.8, 9.1 | Image: s11
-- Status: TODO
-- Stages: L=0 D=- T=0 R=0
+- Status: DONE
+- Stages: L=1 D=- T=1 R=1
 - Defect F-11. Debounced incremental refresh of analytics tables a few seconds after attendance/payment/exam/session-end/edit changes (including T-103 edits), full recompute still available; consistency test against the live domain functions after random write sequences; budgets incremental < 300 ms, full < 20 s.
+- Delivered 2026-11-24: `AnalyticsRefreshScheduler` merges writes into one run after 3 s, and `resolveAnalyticsScope` maps successful write channels to the affected students (code lookup, attendance row, session roster, explicit ids) or falls back to a full recompute when the scope is unknown. `refreshAnalytics` recomputes those students plus their groups in one transaction and shares `groupRows` with the live screen; the registry notifies through `afterWrite` only on successful writes and the quit path flushes. `performance.data.analytics` + the Performance header now show «تحديث تلقائي للتحليلات» so the refresh is visible. 8-case `analyticsRefresh.int.test.ts` (scope, debounce, flush, failure isolation, 40-write consistency against `performanceData`); perf budgets incremental 103 ms (<300) and full 343 ms (<20 s) on 5k/100k/30k; fresh e2e 2/2 with the new Performance step. Evidence: `docs/review/EVIDENCE/T-111.md`; FVM J11-03 PASS.
 
 ### T-066 — Excel import of students (REOPENED)
 - Pts: 3 | Gate: G5 | Deps: T-025, T-111 | Spec: 8.3, DECISIONS D-003 | Image: s03

@@ -12,7 +12,7 @@ import { SettingsService } from '../electron/main/services/settings';
 import { listStudents } from '../electron/main/services/students';
 import { archiveDays } from '../electron/main/services/archive';
 import { registerAttendance } from '../electron/main/services/attendance';
-import { recomputeAnalytics } from '../electron/main/services/analytics';
+import { recomputeAnalytics, refreshAnalytics } from '../electron/main/services/analytics';
 import type { SessionUser } from '../electron/main/services/permissions';
 import { normalizeArabic } from '../shared/domain/arabic';
 import { addDays } from '../shared/domain/time';
@@ -167,8 +167,17 @@ describe('load budgets — 5k students / 100k attendances / 30k payments', () =>
     expect(timings['analytics.full']!).toBeLessThan(20_000);
   });
 
+  it('refreshes the students touched by one write within 300 ms', () => {
+    const result = measure('analytics.incremental', () =>
+      refreshAnalytics(db, settings, AT, { studentIds: [1, 2, 3, 4, 5] }, 1),
+    );
+    expect(result.mode).toBe('incremental');
+    expect(result.students).toBe(5);
+    expect(timings['analytics.incremental']!).toBeLessThan(300);
+  });
+
   it('prints the measured budgets', () => {
     console.log('PERF_TIMINGS:' + JSON.stringify(timings));
-    expect(Object.keys(timings)).toHaveLength(6);
+    expect(Object.keys(timings)).toHaveLength(7);
   });
 });

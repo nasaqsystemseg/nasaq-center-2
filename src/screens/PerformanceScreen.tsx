@@ -27,7 +27,7 @@ import { EmptyState, ErrorState, ProgressRing, Skeleton } from '@/components/ui/
 import { StudentPanel } from '@/components/students/StudentPanel';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatCode, formatDateShort, formatMoney, percent } from '@/lib/format';
+import { errorText, formatCode, formatDateShort, formatDateTime, formatMoney, percent } from '@/lib/format';
 import type { ExamRow, Grade, Group } from '@shared/types';
 
 type Risk = 'green' | 'yellow' | 'red';
@@ -89,6 +89,7 @@ interface PerformanceData {
   }[];
   exams: { examId: number; name: string; date: string; avgPercent: number | null; passRate: number | null; difficulty: 'easy' | 'medium' | 'hard' }[];
   students: StudentMetric[];
+  analytics: { updatedAt: string | null; students: number; groups: number };
   snapshot: {
     atRisk: { studentId: number; name: string; risk: Risk }[];
     excellent: { studentId: number; name: string; score: number | null }[];
@@ -249,6 +250,13 @@ export function PerformanceScreen() {
         subtitle="تحليلات شاملة لاتخاذ قرارات أفضل"
         actions={
           <div className="flex items-center gap-2">
+            {data && (
+              <span className="text-helper text-ink-muted" data-testid="analytics-updated-at">
+                {data.analytics.updatedAt
+                  ? `تحديث تلقائي للتحليلات: ${formatDateTime(data.analytics.updatedAt)}`
+                  : 'التحليلات تُحدَّث تلقائيًا بعد أول عملية'}
+              </span>
+            )}
             <Button variant="secondary" icon={<RefreshCw size={16} />} onClick={reload}>
               تحديث البيانات
             </Button>

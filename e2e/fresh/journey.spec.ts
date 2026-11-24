@@ -295,6 +295,13 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByRole('button', { name: 'حذف النسخة' }).click();
     await expect(page.getByText('تم حذف النسخة الاحتياطية')).toBeVisible();
     await expect(page.getByTestId('backup-row')).toHaveCount(backupRows - 1);
+
+    // 21. Analytics (T-111): the debounced refresh has already written the
+    // stored tables after this day's writes, so the screen shows its automatic
+    // update stamp without pressing «إعادة حساب».
+    await goTo(page, 'performance');
+    await expect(page.getByRole('heading', { name: 'الأداء', exact: true })).toBeVisible();
+    await expect(page.getByTestId('analytics-updated-at')).toContainText('تحديث تلقائي للتحليلات');
   } finally {
     await app.close();
   }

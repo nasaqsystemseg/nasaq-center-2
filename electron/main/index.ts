@@ -13,6 +13,7 @@ import { IpcRegistry, type AppDeps, type AppPaths } from './ipc/registry';
 import { registerHandlers } from './ipc/handlers';
 import { zonedNow } from '../../shared/domain/timezone';
 import { LICENSE_PUBLIC_KEY_B64 } from './license/publicKey';
+import { AnalyticsRefreshScheduler } from './services/analyticsRefresh';
 import { integrityMessage, verifyIntegrity, type IntegrityFailure } from './services/integrity';
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url));
@@ -28,6 +29,7 @@ let registry: IpcRegistry | null = null;
 let auth: AuthService | null = null;
 let autoLockTimer: NodeJS.Timeout | null = null;
 let backupTimer: NodeJS.Timeout | null = null;
+let analyticsRefresh: AnalyticsRefreshScheduler | null = null;
 let backupRunning = false;
 
 function buildPaths(): AppPaths {
@@ -188,6 +190,10 @@ async function bootstrap(): Promise<void> {
     return zonedNow(settings.getString('general.timezone'));
   }
 
+  // Debounced analytics refresh: writes mark the affected students and the
+  // tables are recomputed a few seconds later, never on the entry path.
+  analyticsRefresh = new AnalyticsRefreshScheduler({ db, settings, now: () => centerNow() });
+
   // Mutable so the soak run can simulate an app restart by swapping db/services.
   const deps: AppDeps = {
     db,
@@ -200,6 +206,7 @@ async function bootstrap(): Promise<void> {
     broadcast,
     version: app.getVersion(),
     recoveryKey: key.recoveryKey,
+    afterWrite: (channel, input) => analyticsRefresh?.notifyFromWrite(channel, input),
   };
   registry = new IpcRegistry(deps);
   registerHandlers(registry);
@@ -340,6 +347,13 @@ if (!gotLock) {
   app.on('before-quit', () => {
     if (autoLockTimer) clearInterval(autoLockTimer);
     if (backupTimer) clearInterval(backupTimer);
+    try {
+      // Do not lose a refresh that was waiting for its debounce window.
+      analyticsRefresh?.flush();
+    } catch (error) {
+      console.error('analytics flush on quit failed', error);
+    }
+    analyticsRefresh?.dispose();
     try {
       db?.close();
     } catch {

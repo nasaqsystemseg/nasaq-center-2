@@ -33,6 +33,8 @@ export interface AppDeps {
   version: string;
   /** Present only on the first run, so the setup screen can show it exactly once. */
   recoveryKey: string | null;
+  /** Observes successful writes (analytics refresh, broadcasts); never fails the write. */
+  afterWrite?: (channel: string, input: unknown) => void;
 }
 
 export interface HandlerCtx extends AppDeps {
@@ -144,6 +146,13 @@ export class IpcRegistry {
       if (!checked.success) {
         console.error(`[ipc] invalid output for ${name}:`, checked.error.issues?.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
         return failure('INTERNAL');
+      }
+      if (def.write) {
+        try {
+          this.deps.afterWrite?.(name, parsed.data);
+        } catch (hookError) {
+          console.error(`[ipc] afterWrite hook failed for ${name}:`, hookError);
+        }
       }
       auth.touch();
       return success(checked.data);

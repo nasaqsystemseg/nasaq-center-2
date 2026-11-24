@@ -19,6 +19,10 @@ export interface PerformanceFilters {
   examId?: number;
   studentStatus?: 'active' | 'paused' | 'all';
   risk?: RiskLevel | 'all';
+  /** Internal scope for incremental refresh; never accepted from IPC. */
+  studentIds?: number[];
+  /** Internal: stored rows do not contain the payment state, so the refresh skips that query. */
+  skipPaymentState?: boolean;
 }
 
 interface StudentMetric {
@@ -70,6 +74,10 @@ function loadMetrics(db: DB, settings: SettingsService, filters: PerformanceFilt
   if (filters.groupId) {
     where.push('sga.group_id=?');
     params.push(filters.groupId);
+  }
+  if (filters.studentIds && filters.studentIds.length > 0) {
+    where.push(`s.id IN (${filters.studentIds.map(() => '?').join(',')})`);
+    params.push(...filters.studentIds);
   }
   const students = db
     .prepare(
@@ -130,7 +138,7 @@ function loadMetrics(db: DB, settings: SettingsService, filters: PerformanceFilt
     examMap.set(r.studentId, list);
   }
 
-  const ctx = loadPaymentContext(db, settings);
+  const ctx = filters.skipPaymentState ? null : loadPaymentContext(db, settings);
   const highAbsenceThreshold = settings.getNumber('attendance.absenceThreshold');
   const config = {
     degreeWeight: settings.getNumber('analytics.degreeWeight') / 100,
@@ -150,7 +158,7 @@ function loadMetrics(db: DB, settings: SettingsService, filters: PerformanceFilt
       highAbsence,
       config,
     });
-    const payment = statusForStudent(ctx, { id: s.id, registeredAt: s.registeredAt, gradeId: s.gradeId }, now);
+    const payment = ctx ? statusForStudent(ctx, { id: s.id, registeredAt: s.registeredAt, gradeId: s.gradeId }, now) : null;
     const stddev =
       percents.length < 2
         ? 0
@@ -174,7 +182,7 @@ function loadMetrics(db: DB, settings: SettingsService, filters: PerformanceFilt
       examCount: percents.length,
       examPercents: percents,
       highAbsence,
-      paymentState: payment.state,
+      paymentState: payment?.state ?? '',
       score: score.score,
       risk: score.risk,
       riskReasons: score.riskReasons,
@@ -293,6 +301,8 @@ export interface PerformanceData {
   }[];
   exams: { examId: number; name: string; date: string; avgPercent: number | null; passRate: number | null; difficulty: 'easy' | 'medium' | 'hard' }[];
   students: StudentMetric[];
+  /** When the background refresh last wrote the stored tables (T-111). */
+  analytics: { updatedAt: string | null; students: number; groups: number };
   snapshot: {
     atRisk: { studentId: number; name: string; risk: RiskLevel }[];
     excellent: { studentId: number; name: string; score: number | null }[];
@@ -306,32 +316,13 @@ export interface PerformanceData {
   };
 }
 
-export function performanceData(
-  db: DB,
-  settings: SettingsService,
-  now: Date,
-  filters: PerformanceFilters,
-  canMoney: boolean,
-): PerformanceData {
-  const { from, to } = rangeOf(filters, now);
-  const metrics = loadMetrics(db, settings, filters, now);
-  const current = aggregate(metrics, settings);
-  const prevRange = previousRange(from, to);
-  const previous = aggregate(loadMetrics(db, settings, { ...filters, from: prevRange.from, to: prevRange.to }, now), settings);
-  const revenue = canMoney ? revenueIn(db, from, to) : null;
-  const previousRevenue = canMoney ? revenueIn(db, prevRange.from, prevRange.to) : null;
-
+/**
+ * Group aggregates derived from student metrics. One implementation feeds both
+ * `performanceData` and the incremental refresh, so a stored row can never
+ * disagree with the live screen.
+ */
+function groupRows(metrics: StudentMetric[], settings: SettingsService): PerformanceData['groups'] {
   const passPercent = settings.getNumber('exams.passPercent');
-  const bandCount = (min: number, max: number) =>
-    metrics.filter((m) => m.avgDegree != null && m.avgDegree >= min && m.avgDegree < max).length;
-  const distribution = [
-    { band: 'ممتاز', count: bandCount(90, 101) },
-    { band: 'جيد جدًا', count: bandCount(75, 90) },
-    { band: 'جيد', count: bandCount(60, 75) },
-    { band: 'مقبول', count: bandCount(passPercent, 60) },
-    { band: 'ضعيف', count: metrics.filter((m) => m.avgDegree != null && m.avgDegree < passPercent).length },
-  ];
-
   const groupMap = new Map<
     number,
     { name: string; gradeName: string; metrics: StudentMetric[]; trends: Trend[]; stddevs: number[] }
@@ -344,7 +335,7 @@ export function performanceData(
     entry.stddevs.push(m.stddev);
     groupMap.set(m.groupId, entry);
   }
-  const groups = [...groupMap.entries()]
+  return [...groupMap.entries()]
     .map(([groupId, entry]) => {
       const agg = aggregate(entry.metrics, settings);
       const percents = entry.metrics.flatMap((m) => m.examPercents);
@@ -376,6 +367,35 @@ export function performanceData(
       };
     })
     .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+}
+
+export function performanceData(
+  db: DB,
+  settings: SettingsService,
+  now: Date,
+  filters: PerformanceFilters,
+  canMoney: boolean,
+): PerformanceData {
+  const { from, to } = rangeOf(filters, now);
+  const metrics = loadMetrics(db, settings, filters, now);
+  const current = aggregate(metrics, settings);
+  const prevRange = previousRange(from, to);
+  const previous = aggregate(loadMetrics(db, settings, { ...filters, from: prevRange.from, to: prevRange.to }, now), settings);
+  const revenue = canMoney ? revenueIn(db, from, to) : null;
+  const previousRevenue = canMoney ? revenueIn(db, prevRange.from, prevRange.to) : null;
+
+  const passPercent = settings.getNumber('exams.passPercent');
+  const bandCount = (min: number, max: number) =>
+    metrics.filter((m) => m.avgDegree != null && m.avgDegree >= min && m.avgDegree < max).length;
+  const distribution = [
+    { band: 'ممتاز', count: bandCount(90, 101) },
+    { band: 'جيد جدًا', count: bandCount(75, 90) },
+    { band: 'جيد', count: bandCount(60, 75) },
+    { band: 'مقبول', count: bandCount(passPercent, 60) },
+    { band: 'ضعيف', count: metrics.filter((m) => m.avgDegree != null && m.avgDegree < passPercent).length },
+  ];
+
+  const groups = groupRows(metrics, settings);
 
   const examRows = db
     .prepare(
@@ -428,10 +448,21 @@ export function performanceData(
   const improving = metrics.filter((m) => m.trend === 'up');
   const quickWins = metrics.filter((m) => m.risk !== 'green' && (m.attendanceRate ?? 0) >= 80 && (m.avgDegree ?? 0) < passPercent);
 
+  const storedStudents = db.prepare('SELECT COUNT(*) AS n, MAX(updated_at) AS at FROM analytics_students').get() as {
+    n: number;
+    at: string | null;
+  };
+  const storedGroups = db.prepare('SELECT COUNT(*) AS n, MAX(updated_at) AS at FROM analytics_groups').get() as {
+    n: number;
+    at: string | null;
+  };
+  const analyticsUpdatedAt = [storedStudents.at, storedGroups.at].filter((value): value is string => !!value).sort().at(-1) ?? null;
+
   return {
     from,
     to,
     generatedAt: now.toISOString(),
+    analytics: { updatedAt: analyticsUpdatedAt, students: storedStudents.n, groups: storedGroups.n },
     kpis: {
       avgDegree: current.avgDegree,
       passRate: current.passRate,
@@ -543,8 +574,21 @@ export function compareGroups(
   };
 }
 
-export function recomputeAnalytics(db: DB, settings: SettingsService, actor: SessionUser, now: Date): { students: number; groups: number } {
-  const data = performanceData(db, settings, now, { from: addDays(todayDateOnly(now), -90) }, false);
+/** The analytics tables always describe this window, so live and stored rows use the same range. */
+export const ANALYTICS_WINDOW_DAYS = 90;
+
+function analyticsFrom(now: Date): string {
+  return addDays(todayDateOnly(now), -ANALYTICS_WINDOW_DAYS);
+}
+
+function writeAnalyticsRows(
+  db: DB,
+  data: { students: StudentMetric[]; groups: PerformanceData['groups'] },
+  now: Date,
+  actorId: number | null,
+  action: 'analytics.recompute' | 'analytics.refresh',
+  mode: 'full' | 'incremental',
+): void {
   const upsertStudent = db.prepare(
     `INSERT INTO analytics_students (student_id, avg_degree_pct, attendance_rate, score, risk, risk_reasons, updated_at)
      VALUES (?,?,?,?,?,?,?)
@@ -567,13 +611,84 @@ export function recomputeAnalytics(db: DB, settings: SettingsService, actor: Ses
       upsertGroup.run(g.groupId, g.avgDegree, g.attendanceRate, g.score, g.risk, JSON.stringify([]), g.studentsCount, g.stddev, g.trend, at);
     }
     writeLog(db, {
-      action: 'analytics.recompute',
+      action,
       entity: 'analytics',
       entityId: null,
-      details: { students: data.students.length, groups: data.groups.length },
-      userId: actor.id,
+      details: { mode, students: data.students.length, groups: data.groups.length },
+      userId: actorId,
       at,
     });
   })();
+}
+
+/** Full recompute, used by the UI button, the demo seed and the soak run. */
+export function recomputeAnalytics(
+  db: DB,
+  settings: SettingsService,
+  actor: SessionUser | null,
+  now: Date,
+): { students: number; groups: number } {
+  const data = performanceData(db, settings, now, { from: analyticsFrom(now) }, false);
+  writeAnalyticsRows(db, data, now, actor?.id ?? null, 'analytics.recompute', 'full');
   return { students: data.students.length, groups: data.groups.length };
+}
+
+export interface AnalyticsScope {
+  /** Recompute every student (unknown scope, settings change, restore). */
+  all?: boolean;
+  studentIds?: number[];
+  groupIds?: number[];
+}
+
+export interface AnalyticsRefreshResult {
+  mode: 'full' | 'incremental';
+  students: number;
+  groups: number;
+  durationMs: number;
+}
+
+/**
+ * Refresh the analytics tables. With a known scope only the affected students
+ * and the groups that contain them are recomputed (the background path); an
+ * unknown or empty scope falls back to the same full recompute the button uses.
+ */
+export function refreshAnalytics(
+  db: DB,
+  settings: SettingsService,
+  now: Date,
+  scope: AnalyticsScope,
+  actorId: number | null = null,
+): AnalyticsRefreshResult {
+  const started = performance.now();
+  const from = analyticsFrom(now);
+  const ids = [...new Set(scope.studentIds ?? [])].filter((id) => Number.isInteger(id) && id > 0);
+  const explicitGroups = [...new Set(scope.groupIds ?? [])].filter((id) => Number.isInteger(id) && id > 0);
+
+  if (scope.all || (ids.length === 0 && explicitGroups.length === 0)) {
+    const data = performanceData(db, settings, now, { from }, false);
+    writeAnalyticsRows(db, data, now, actorId, 'analytics.refresh', 'full');
+    return {
+      mode: 'full',
+      students: data.students.length,
+      groups: data.groups.length,
+      durationMs: Math.round(performance.now() - started),
+    };
+  }
+
+  // Stored rows never include the payment state, so neither query loads it.
+  const students = ids.length > 0 ? loadMetrics(db, settings, { from, studentIds: ids, skipPaymentState: true }, now) : [];
+  const groupIds = new Set<number>(explicitGroups);
+  for (const m of students) if (m.groupId != null) groupIds.add(m.groupId);
+  const groupMetrics = [...groupIds].flatMap((groupId) =>
+    loadMetrics(db, settings, { from, groupId, skipPaymentState: true }, now),
+  );
+  const groups = groupRows(groupMetrics, settings);
+
+  writeAnalyticsRows(db, { students, groups }, now, actorId, 'analytics.refresh', 'incremental');
+  return {
+    mode: 'incremental',
+    students: students.length,
+    groups: groups.length,
+    durationMs: Math.round(performance.now() - started),
+  };
 }

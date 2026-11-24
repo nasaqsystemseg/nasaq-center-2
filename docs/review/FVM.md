@@ -72,7 +72,7 @@ Fill `Result` (PASS/FAIL/ACCEPTED), `Evidence` (test name or screenshot path) an
 | J10-03 | Barcode | Pick grade, print and PDF | Cards decode at small/medium/large | | |
 | J11-01 | Performance | Overview with data | Cards, charts, tables render; money card only with permission | | |
 | J11-02 | Performance | Groups, Students, Indicators, Comparisons tabs | All render; filters work | | |
-| J11-03 | Analytics | Register attendance then open Performance | Numbers update without manual recompute | | |
+| J11-03 | Analytics | Register attendance then open Performance | Numbers update without manual recompute | PASS | `docs/review/EVIDENCE/T-111.md`; `analyticsRefresh.int.test.ts` (debounce, incremental, 40-write consistency); `journey.spec.ts` step 21 asserts «تحديث تلقائي للتحليلات» on an empty profile without pressing «إعادة حساب» |
 | J12-01 | Reports | Financial tab month vs month | Revenue = subscriptions + handouts only; expenses separate | | |
 | J12-02 | Reports | Other tabs and exports | Work; reconcile with raw data | | |
 | J13-01 | Settings | Change each setting in Matrix section A | Behavior changes without restart (see SETTINGS_MATRIX) | PASS | `docs/review/EVIDENCE/T-107.md` — 18/18 keys with an automated ON/OFF case (service, IPC or component); `SETTINGS_MATRIX.md` section A marked implemented; no restart required (settings are read per call / via `useSettingBool`) |

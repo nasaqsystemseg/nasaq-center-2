@@ -104,6 +104,10 @@ describe('BigCodeInput', () => {
         />
       );
     }
+    // Fake timers keep the 5 ms/key wedge deterministic: real timers on Windows
+    // round each 5 ms sleep up to the system tick and the test timed out on a
+    // loaded machine even though the behaviour was correct.
+    vi.useFakeTimers();
     render(<Harness />);
     const input = screen.getByRole('textbox');
     input.focus();
@@ -113,10 +117,15 @@ describe('BigCodeInput', () => {
       for (const char of code) {
         typed += char;
         fireEvent.change(input, { target: { value: typed } });
-        await new Promise((resolve) => setTimeout(resolve, 5));
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5);
+        });
       }
       fireEvent.keyDown(input, { key: 'Enter' });
-      // Focus must stay in the field after every registration.
+      // Focus returns to the field after the post-submit focus timer.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60);
+      });
       expect(document.activeElement).toBe(input);
     }
     expect(submitted).toHaveLength(50);
