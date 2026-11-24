@@ -12,6 +12,8 @@ import { LicenseService } from './license/service';
 import { IpcRegistry, type AppDeps, type AppPaths } from './ipc/registry';
 import { registerHandlers } from './ipc/handlers';
 import { zonedNow } from '../../shared/domain/timezone';
+import { LICENSE_PUBLIC_KEY_B64 } from './license/publicKey';
+import { integrityMessage, verifyIntegrity, type IntegrityFailure } from './services/integrity';
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url));
 const isDev = !app.isPackaged;
@@ -107,7 +109,61 @@ function registerWindowIpc(): void {
   }));
 }
 
+/**
+ * Shown instead of the app when the packaged files do not match the build
+ * manifest (T-109). It is a plain data-URL page on purpose: the renderer bundle
+ * is one of the files under suspicion, so nothing from `out/renderer` is loaded.
+ */
+function showIntegrityFailure(failure: IntegrityFailure): void {
+  console.error('[integrity] startup refused:', failure);
+  const message = integrityMessage(failure);
+  const code = failure.code + ('file' in failure ? `:${failure.file}` : '');
+  const escape = (value: string): string =>
+    value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+  <title>تعذر تشغيل نسق سنتر</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #FEF2F2; color: #7F1D1D;
+           display: flex; align-items: center; justify-content: center; }
+    .box { max-width: 520px; padding: 28px 32px; background: #fff; border: 1px solid #FECACA;
+           border-radius: 12px; text-align: center; }
+    h1 { margin: 0 0 12px; font-size: 20px; }
+    p { margin: 0 0 10px; font-size: 14px; line-height: 1.7; color: #991B1B; }
+    .hint { color: #475569; }
+    code { display: inline-block; margin-top: 6px; padding: 6px 10px; border-radius: 6px;
+           background: #F1F5F9; color: #334155; font-size: 12px; direction: ltr; }
+  </style></head><body><div class="box">
+    <h1>تعذر تشغيل نسق سنتر</h1>
+    <p>${escape(message)}</p>
+    <p class="hint">أعد تثبيت التطبيق من ملف التثبيت الرسمي، ولا تشغّله من نسخة معدّلة.</p>
+    <code>${escape(code)}</code>
+  </div></body></html>`;
+  const failureWindow = new BrowserWindow({
+    width: 620,
+    height: 380,
+    resizable: false,
+    frame: false,
+    show: false,
+    backgroundColor: '#FEF2F2',
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  failureWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+  failureWindow.once('ready-to-show', () => failureWindow.show());
+  failureWindow.on('closed', () => app.quit());
+}
+
 async function bootstrap(): Promise<void> {
+  // Packaged builds must match the build manifest before any user data is touched.
+  // Development runs from `out/` and has no manifest.
+  if (app.isPackaged) {
+    const integrity = verifyIntegrity({ appDir: app.getAppPath(), publicKeyB64: LICENSE_PUBLIC_KEY_B64 });
+    if (!integrity.ok) {
+      showIntegrityFailure(integrity.failure);
+      return;
+    }
+  }
+
   const paths = buildPaths();
   fs.mkdirSync(paths.userData, { recursive: true });
   fs.mkdirSync(paths.backupsDir, { recursive: true });

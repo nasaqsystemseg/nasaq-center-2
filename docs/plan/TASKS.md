@@ -511,9 +511,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-109 — Integrity protection
 - Pts: 5 | Gate: G5 | Deps: T-077 | Spec: 4.2, 4.3 | Image: —
-- Status: TODO
-- Stages: L=0 D=- T=0 R=0
+- Status: DONE
+- Stages: L=1 D=- T=1 R=1
 - Defect F-09. Enable embedded ASAR integrity validation (fuse + builder digest), keep only-load-app-from-asar; add a build-time SHA-256 manifest of critical files (main bundle, preload, license verifier, public key) verified at startup with a clear Arabic failure screen; tamper tests against `release/win-unpacked` (modified app.asar, public key, preload). Record in CHECKLISTS §4.
+- Delivered 2026-11-24: `enableEmbeddedAsarIntegrityValidation` + `onlyLoadAppFromAsar` fuses; `scripts/make-integrity.mjs` writes `out/main/integrity.json` (SHA-256 of main bundle, preload, renderer entry and the license public key fingerprint) as part of `npm run package`; packaged startup verifies it before the profile/database opens and shows a self-contained Arabic failure screen. Tamper script flips a byte in `app.asar` (refused by Electron's asar integrity, no database) and installs an unpacked `resources/app` (never runs). `integrity.test.ts` covers hash/key/missing/corrupt paths (7 cases), packaged smoke `PACKAGED_SMOKE_OK`, fresh e2e 2/2. Evidence: `docs/review/EVIDENCE/T-109.md`. Limitation recorded: the manifest is a build-consistency check, not a signature (DECISIONS C-027).
 
 ### T-110 — License key rotation and secret hygiene
 - Pts: 3 | Gate: G5 | Deps: T-109 | Spec: 9.3 | Image: keygen

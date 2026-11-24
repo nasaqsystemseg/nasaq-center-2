@@ -31,6 +31,9 @@ electronFuses:
   enableCookieEncryption: true
   enableNodeOptionsEnvironmentVariable: false
   enableNodeCliInspectArguments: false
+  # Refuse an app.asar whose header digest does not match the one embedded in
+  # the executable, and never fall back to an unpacked app folder (T-109).
+  enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
 
 win:
