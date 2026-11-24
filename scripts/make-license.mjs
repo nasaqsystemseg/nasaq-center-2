@@ -5,7 +5,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-const passphrase = process.env.NASAQ_KEY_PASSPHRASE || 'nasaq-dev-passphrase-2026';
+// No key material or passphrase is stored in the tree (T-110). Point these at a
+// development key created with `node scripts/make-keypair.mjs`.
+const keyFileArg = process.env.NASAQ_KEY_FILE || 'artifacts/dev-keys/dev-key.enc.json';
+const passphrase = process.env.NASAQ_KEY_PASSPHRASE;
 
 function base32Encode(bytes) {
   let bits = 0;
@@ -31,7 +34,15 @@ if (!deviceArg || !/^[0-9a-fA-F]{24}$/.test(deviceArg.replace(/[\s-]/g, ''))) {
 const deviceId = deviceArg.replace(/[\s-]/g, '').toLowerCase();
 const days = Number(daysArg ?? 365);
 
-const keyFile = JSON.parse(fs.readFileSync('tools/keygen/keys/private-key.enc.json', 'utf8'));
+if (!passphrase) {
+  console.error('NASAQ_KEY_PASSPHRASE is required (create a development key with scripts/make-keypair.mjs)');
+  process.exit(2);
+}
+if (!fs.existsSync(keyFileArg)) {
+  console.error(`missing key file ${keyFileArg} — run: node scripts/make-keypair.mjs`);
+  process.exit(2);
+}
+const keyFile = JSON.parse(fs.readFileSync(keyFileArg, 'utf8'));
 const salt = Buffer.from(keyFile.salt, 'base64');
 const iv = Buffer.from(keyFile.iv, 'base64');
 const tag = Buffer.from(keyFile.tag, 'base64');

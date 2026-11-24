@@ -1,42 +1,46 @@
+#!/usr/bin/env node
+// Development helper: create a throwaway licence key pair.
+//
+// Writes the encrypted private key under the gitignored `artifacts/` folder and
+// prints the matching public key. It never touches
+// `electron/main/license/publicKey.ts` — that file changes only through
+// `scripts/rotate-license-key.mjs` with the production key (T-110).
+//
+//   NASAQ_KEY_PASSPHRASE='<>=16 chars>' node scripts/make-keypair.mjs [outPath]
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
+import { createEncryptedKeyFile } from './lib/key-file.ts';
 
-const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
-const pubDer = publicKey.export({ type: 'spki', format: 'der' });
-const privDer = privateKey.export({ type: 'pkcs8', format: 'der' });
+const ROOT = path.resolve(import.meta.dirname, '..');
+const out = path.resolve(process.argv[2] ?? path.join(ROOT, 'artifacts', 'dev-keys', 'dev-key.enc.json'));
 
-// Encrypt private key with scrypt+AES-256-GCM using the dev passphrase.
-const passphrase = 'nasaq-dev-passphrase-2026';
-const salt = crypto.randomBytes(16);
-const iv = crypto.randomBytes(12);
-const key = crypto.scryptSync(passphrase, salt, 32);
-const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-const ciphertext = Buffer.concat([cipher.update(privDer), cipher.final()]);
-const tag = cipher.getAuthTag();
+const relative = path.relative(ROOT, out);
+if (relative.startsWith('..') || path.isAbsolute(relative)) {
+  console.error('MAKE_KEYPAIR_FAIL: write the development key inside the repository artifacts folder');
+  process.exit(2);
+}
+if (relative.startsWith(path.join('electron', 'main'))) {
+  console.error('MAKE_KEYPAIR_FAIL: refusing to write key material next to the app source');
+  process.exit(2);
+}
 
-fs.mkdirSync('electron/main/license', { recursive: true });
-fs.mkdirSync('tools/keygen/keys', { recursive: true });
-fs.writeFileSync(
-  'electron/main/license/publicKey.ts',
-  `/** Ed25519 public key (SPKI DER, base64). Generated at T-021; the private key exists only in tools/keygen. */\nexport const LICENSE_PUBLIC_KEY_B64 = '${pubDer.toString('base64')}';\n`,
-);
-fs.writeFileSync(
-  'tools/keygen/keys/private-key.enc.json',
-  JSON.stringify(
-    {
-      version: 1,
-      algorithm: 'ed25519',
-      kdf: 'scrypt',
-      salt: salt.toString('base64'),
-      iv: iv.toString('base64'),
-      tag: tag.toString('base64'),
-      ciphertext: ciphertext.toString('base64'),
-      publicKey: pubDer.toString('base64'),
-      hint: 'dev passphrase is documented in docs/ENVIRONMENT.md; replace in production',
-    },
-    null,
-    2,
-  ),
-);
-console.log('public key bytes:', pubDer.length, 'private key bytes:', privDer.length);
-console.log('wrote electron/main/license/publicKey.ts and tools/keygen/keys/private-key.enc.json');
+const passphrase = process.env.NASAQ_KEY_PASSPHRASE ?? crypto.randomBytes(18).toString('base64url');
+if (passphrase.length < 16) {
+  console.error('MAKE_KEYPAIR_FAIL: passphrase must be at least 16 characters');
+  process.exit(2);
+}
+
+if (fs.existsSync(out)) {
+  console.error(`MAKE_KEYPAIR_FAIL: ${out} already exists; delete it deliberately to replace the development key`);
+  process.exit(2);
+}
+
+const { file, publicKeyB64 } = createEncryptedKeyFile(passphrase);
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, JSON.stringify(file, null, 2) + '\n', { mode: 0o600 });
+
+console.log(`MAKE_KEYPAIR_OK: ${out}`);
+console.log(`  public key: ${publicKeyB64}`);
+console.log(`  passphrase: ${process.env.NASAQ_KEY_PASSPHRASE ? '(from NASAQ_KEY_PASSPHRASE)' : passphrase}`);
+console.log('  use it with: NASAQ_KEY_FILE=... NASAQ_KEY_PASSPHRASE=... node scripts/make-license.mjs <deviceId>');

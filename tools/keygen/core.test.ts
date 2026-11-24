@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkLicenseKey } from '../../electron/main/license/verify';
-import { LICENSE_PUBLIC_KEY_B64 } from '../../electron/main/license/publicKey';
+import { createEncryptedKeyFile as createScriptKeyFile } from '../../scripts/lib/key-file';
 import {
   createEncryptedKeyFile,
   dateFromDay,
@@ -14,7 +14,6 @@ import {
   keyStatus,
   normalizeDeviceId,
   verifyActivationKey,
-  type EncryptedKeyFile,
 } from './core';
 
 const DEVICE = '0123456789abcdef01234567';
@@ -29,12 +28,18 @@ describe('keygen core — encryption', () => {
     expect(() => decryptKeyFile(file, 'wrong-passphrase')).toThrow('WRONG_PASSPHRASE');
   });
 
-  it('decrypts the shipped key with the documented dev passphrase', () => {
-    const filePath = path.join(process.cwd(), 'tools/keygen/keys/private-key.enc.json');
-    const file = JSON.parse(fs.readFileSync(filePath, 'utf8')) as EncryptedKeyFile;
-    const material = decryptKeyFile(file, 'nasaq-dev-passphrase-2026');
-    expect(material.publicKeyB64).toBe(LICENSE_PUBLIC_KEY_B64);
-    expect(file.publicKey).toBe(LICENSE_PUBLIC_KEY_B64);
+  it('reads a key file produced by the offline scripts (T-110)', () => {
+    const { file, publicKeyB64 } = createScriptKeyFile('a-strong-passphrase');
+    const material = decryptKeyFile(file, 'a-strong-passphrase');
+    expect(material.publicKeyB64).toBe(publicKeyB64);
+  });
+
+  it('ships no private key or key folder in the repository (T-110)', () => {
+    const keyFile = path.join(process.cwd(), 'tools/keygen/keys/private-key.enc.json');
+    expect(fs.existsSync(keyFile)).toBe(false);
+    const keyDir = path.join(process.cwd(), 'tools/keygen/keys');
+    const leftovers = fs.existsSync(keyDir) ? fs.readdirSync(keyDir).filter((name) => name.endsWith('.json')) : [];
+    expect(leftovers).toEqual([]);
   });
 });
 

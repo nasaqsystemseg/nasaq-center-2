@@ -1,15 +1,24 @@
 #!/usr/bin/env node
-// Launches the standalone keygen, unlocks it with the dev passphrase, generates
-// one key and captures screenshots. Used for T-064 visual/functional smoke.
+// Launches the standalone keygen, unlocks it with a throwaway key created here,
+// generates one key and captures screenshots. Used for T-064 visual/functional
+// smoke. No key material is read from the repository (T-110).
 import { _electron as electron } from '@playwright/test';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createEncryptedKeyFile } from './lib/key-file.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'nasaq-keygen-'));
 const shots = path.join(ROOT, 'artifacts', 'keygen');
 fs.mkdirSync(shots, { recursive: true });
+
+// The keygen reads its key from the profile, exactly like an operator import.
+const passphrase = crypto.randomBytes(18).toString('base64url');
+const { file } = createEncryptedKeyFile(passphrase);
+fs.mkdirSync(path.join(profile, 'keys'), { recursive: true });
+fs.writeFileSync(path.join(profile, 'keys', 'private-key.enc.json'), JSON.stringify(file, null, 2));
 
 const app = await electron.launch({
   args: [path.join(ROOT, 'tools/keygen/out/main/main.js')],
@@ -23,7 +32,7 @@ try {
   await page.waitForSelector('#lockView:not(.hidden)', { timeout: 30_000 });
   await page.screenshot({ path: path.join(shots, 'keygen-lock.png') });
 
-  await page.fill('#unlockPassphrase', 'nasaq-dev-passphrase-2026');
+  await page.fill('#unlockPassphrase', passphrase);
   await page.click('#unlockBtn');
   await page.waitForSelector('#mainView:not(.hidden)', { timeout: 30_000 });
 

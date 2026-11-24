@@ -40,7 +40,7 @@ Pass: each axis ≥4 and average ≥4.3. Record score and differences in `docs/r
 - [ ] Encryption at rest verified (wrong key fails, plain viewer shows ciphertext); recovery key flow tested.
 - [ ] Argon2id parameters set; lockout works; no secrets in logs; no keys in screenshots/exports.
 - [ ] License: wrong device, tampered signature, expired, backward clock, grace period, read-only mode behaviors tested.
-- [ ] Private license key only in `tools/keygen`, passphrase protected, never bundled.
+- [x] Private license key only in `tools/keygen`, passphrase protected, never bundled. — T-110: no key material or passphrase in the tree (`scripts/scan-secrets.mjs` runs in `npm run verify`); the keygen creates/imports an encrypted key per machine and `tools/keygen/electron-builder.yml` no longer copies a key into the package; `package:release` refuses the development public key. See `docs/RELEASE_KEY_ROTATION.md`.
 - [x] Tamper tests: edit DB file, replace app files (ASAR integrity), copy install to another device. — T-109: `enableEmbeddedAsarIntegrityValidation` + `onlyLoadAppFromAsar`; `node scripts/integrity-tamper.mjs` flips a byte inside `app.asar` (refused by Electron: «ASAR Integrity Violation», no database created) and installs an unpacked `resources/app` (never runs). Startup also verifies a SHA-256 manifest of the main bundle, preload, renderer entry and the license public key fingerprint (`docs/review/EVIDENCE/T-109.md`).
 - [ ] Dependency audit (`npm audit --omit=dev`) reviewed; no unlicensed/abandoned packages.
 

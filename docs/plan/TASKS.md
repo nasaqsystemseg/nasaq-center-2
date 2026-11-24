@@ -518,9 +518,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-110 — License key rotation and secret hygiene
 - Pts: 3 | Gate: G5 | Deps: T-109 | Spec: 9.3 | Image: keygen
-- Status: TODO
-- Stages: L=0 D=- T=0 R=0
+- Status: DONE
+- Stages: L=1 D=- T=1 R=1
 - Defect F-10 (release blocker). Provide `scripts/rotate-license-key.mjs` and `docs/RELEASE_KEY_ROTATION.md`: generate the production Ed25519 pair offline OUTSIDE the repo, write only the new public key into `electron/main/license/publicKey.ts`, rebuild both installers, fail release builds that embed the development public key fingerprint. Remove the development private key file and every occurrence of its passphrase from the tree (docs, scripts, tests generate a throw-away key at test time), add `scripts/scan-secrets.mjs` to `verify`, document that already-distributed builds require rotation. The agent never creates or stores the production private key.
+- Delivered 2026-11-24: the development private key was removed from git and disk (`tools/keygen/keys/` gitignored) and the old passphrase no longer appears in any tracked file. The keygen creates/imports an encrypted key per machine and no longer bundles a key (`extraResources` dropped); `scripts/lib/key-file.ts` is shared by the offline scripts and compatibility-tested against the keygen crypto. `rotate-license-key.mjs` (operator-only, refuses repo paths/overwrites, `--dry-run`) and `docs/RELEASE_KEY_ROTATION.md` are in place, and `package:release` refuses the development public key (`check-release-key.mjs` exits 1 today). `scan-secrets.mjs` runs first in `npm run verify` and reports 330 tracked files clean. No production key was created or stored. Verification: `npm run verify` PASS (127 unit / 231 int), keygen smoke PASS with a throwaway key, keygen installer built without a `keys/` folder. Evidence: `docs/review/EVIDENCE/T-110.md`.
 
 ### T-111 — Analytics background refresh
 - Pts: 3 | Gate: G5 | Deps: T-103 | Spec: 5.8, 9.1 | Image: s11

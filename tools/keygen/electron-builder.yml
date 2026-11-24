@@ -18,9 +18,8 @@ files:
 asarUnpack:
   - node_modules/better-sqlite3-multiple-ciphers/**/*
 
-extraResources:
-  - from: tools/keygen/keys
-    to: keys
+# No key material is bundled (T-110): the operator imports the encrypted key
+# into the tool's profile, or creates one on first run.
 
 extraMetadata:
   name: nasaq-keygen

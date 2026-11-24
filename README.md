@@ -56,4 +56,4 @@ e2e/ perf/ scripts/ docs/ reference/ build/
 
 ## License and secrets
 
-The committed keygen private key is a **development** key (passphrase-protected, documented in `tools/keygen/README.md`). A commercial release must generate a new Ed25519 keypair, keep the private key offline, and rebuild the app with the new public key. See `docs/user-guide/ADMIN_GUIDE_AR.md` §6.
+No licence private key or passphrase is stored in this repository. The keygen creates an encrypted key in its own profile on first run (or imports one via `NASAQ_KEY_FILE`), and `scripts/scan-secrets.mjs` fails `npm run verify` if key material ever appears in the tree. A commercial release rotates the pair offline with `scripts/rotate-license-key.mjs` and builds through `npm run package:release`, which refuses the development public key. See `docs/RELEASE_KEY_ROTATION.md`.

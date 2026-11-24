@@ -12,3 +12,4 @@ artifacts/
 coverage/
 playwright-report/
 test-results/
+tools/keygen/keys/

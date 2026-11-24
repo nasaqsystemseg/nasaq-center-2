@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "scan:secrets": "node scripts/scan-secrets.mjs",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run --config vitest.unit.config.ts",
@@ -21,10 +22,11 @@
     "soak": "node scripts/run-soak.mjs",
     "visual": "node scripts/visual.mjs",
     "seed:demo": "electron-vite build && electron . --seed-demo",
-    "verify": "npm run lint && npm run typecheck && npm run test && npm run test:int",
+    "verify": "npm run scan:secrets && npm run lint && npm run typecheck && npm run test && npm run test:int",
     "package": "electron-vite build && node scripts/make-integrity.mjs && electron-builder --win nsis --x64",
     "keygen:dev": "electron-vite dev -c tools/keygen/electron.vite.config.ts",
     "package:keygen": "electron-vite build -c tools/keygen/electron.vite.config.ts && electron-builder --win nsis --x64 -c tools/keygen/electron-builder.yml",
+    "package:release": "node scripts/check-release-key.mjs && npm run package",
     "gen:tokens": "node scripts/gen-tokens.mjs"
   },
   "dependencies": {
