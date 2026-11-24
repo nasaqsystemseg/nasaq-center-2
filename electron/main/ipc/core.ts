@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { IpcRegistry, HandlerCtx } from './registry';
 import { listLogs } from '../services/logs';
+import { readLogoDataUrl } from '../services/logo';
 import { effectivePermissions, hasPermission } from '../services/permissions';
 import type { LicenseState } from '../license/service';
 
@@ -49,6 +50,9 @@ export function buildBootstrap(ctx: HandlerCtx): Record<string, unknown> {
     auth,
     license,
     settings: safeSettings,
+    // Printed cards and report/export headers use this; the stored value is
+    // only a file name inside the profile folder.
+    logoDataUrl: readLogoDataUrl(ctx.paths.userData, String(safeSettings['center.logoPath'] ?? '')),
     permissions,
     deviceId: license.deviceIdFormatted,
     needsSetup: auth.needsSetup,

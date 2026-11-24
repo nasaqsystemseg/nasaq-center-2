@@ -27,7 +27,9 @@ Found by scanning `electron/main/services/settings.ts` keys against all non-sett
 | system.instantRefresh | التحديث الفوري | ON (default): lists/panels refresh after each write and alerts poll; OFF: manual refresh buttons only. |
 | theme.reduceMotion | تقليل الحركة | Adds a root class that disables transitions/animations (panels, popups, toasts, rings). Also honors the OS `prefers-reduced-motion`. |
 
-## B. Implement (formats and identity) — task T-101
+## B. Implement (formats and identity) — task T-108
+
+**Status (T-108, 2026-11-24): implemented — all seven keys drive real behaviour in main and in the renderer.** Evidence: `docs/review/EVIDENCE/T-108.md`. Timezone is the single source of “now/today” (`zonedNow` → `deps.now`), the two format keys reach lists, receipts and exports, `codeDigits` is display-only through `formatCode`, `greenAtLeastPct`/`passPercent` feed one `scoreChipColor`, and the logo is a real upload copied into the profile that appears on printed barcode cards, the receipt and every export header.
 
 | Key | Required behavior |
 | --- | --- |
@@ -39,7 +41,9 @@ Found by scanning `electron/main/services/settings.ts` keys against all non-sett
 | center.schoolYear | Shown in report/export/printed headers; default range helper for reports. |
 | center.logoPath | Replace the text field with a real upload (PNG/SVG ≤1 MB), preview, copied into the profile folder; used on printed barcode cards («إظهار الشعار») and report/export headers. |
 
-## C. Lock or remove (must not be configurable) — task T-101
+## C. Lock or remove (must not be configurable) — task T-108
+
+**Status (T-108, 2026-11-24): locked — `LOCKED_SETTINGS` in `electron/main/services/settings.ts` carries the reason for each key, `update()` refuses it with `LOCKED_SETTING:<key>`, and the screen shows the value read-only.** Covered by `settings.int.test.ts` and `settings.contract.test.ts`; the reasons are also visible in the UI.
 
 | Key | Decision | Reason |
 | --- | --- | --- |

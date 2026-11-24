@@ -27,7 +27,7 @@ import { PaymentDialog } from '@/components/payments/PaymentDialog';
 import { HandoutDialog } from '@/components/handouts/HandoutDialog';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatDateLong, formatMoney, formatTime12, percent, today } from '@/lib/format';
+import { errorText, formatCode, formatDateLong, formatMoney, formatTime12, percent, today } from '@/lib/format';
 import { askAdminPassword, playTone, settingBool, useSettingBool } from '@/lib/settings';
 import { AddAttendanceDialog, EditAttendanceDialog } from '@/components/attendance/AttendanceEditDialogs';
 import type { AttendanceRow, SessionDetail, SessionListItem } from '@shared/types';
@@ -530,7 +530,7 @@ export function AttendanceScreen() {
                             {card.alreadyRegistered && <Chip color="primary" size="sm">مسجل مسبقًا</Chip>}
                           </div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-ink-muted">
-                            <span>الكود: <b className="num text-ink-strong">{card.code}</b></span>
+                            <span>الكود: <b className="num text-ink-strong">{formatCode(card.code)}</b></span>
                             <span>{card.gradeName ?? '—'}</span>
                             <span>المجموعة الأساسية: {card.groupName ?? '—'}</span>
                           </div>
@@ -665,7 +665,7 @@ export function AttendanceScreen() {
                           <span className="num">{formatTime12(last.at)}</span>
                         </div>
                         <div className="mt-1 text-xs font-bold text-ink-strong">{last.name}</div>
-                        <div className="text-[10px] text-ink-muted">كود {last.code} · {last.status}</div>
+                        <div className="text-[10px] text-ink-muted">كود {formatCode(last.code)} · {last.status}</div>
                       </div>
                     )}
                     <div className="relative">
@@ -774,7 +774,8 @@ export function AttendanceScreen() {
                       className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pe-2 text-right"
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="num flex h-7 w-9 shrink-0 items-center justify-center rounded-md bg-neutral-bg text-[10px] font-bold text-ink-muted">{student.code}</span>
+                        <span className="num flex h-7 w-9 shrink-0 items-center justify-center rounded-md bg-neutral-bg text-[10px] font-bold text-ink-muted">{formatCode(student.code)}
+                        </span>
                         <span className="min-w-0">
                           <span className="block truncate text-xs font-semibold text-ink-body">{student.name}</span>
                           {student.hasReservedHandout && <span className="text-[9px] font-semibold text-warning">حاجز مذكرة</span>}
@@ -821,7 +822,7 @@ export function AttendanceScreen() {
                         <span className="min-w-0 flex-1 text-right">
                           <span className={`block truncate text-xs font-semibold ${row.cancelledAt ? 'text-ink-faint line-through' : 'text-ink-body'}`}>{row.name}</span>
                           <span className="num block text-[9px] text-ink-faint">
-                            ({row.code})
+                            ({formatCode(row.code)})
                             {row.cancelledAt && row.cancelReason ? ` · ألغاه ${row.cancelledByName ?? '—'}: ${row.cancelReason}` : ''}
                           </span>
                         </span>

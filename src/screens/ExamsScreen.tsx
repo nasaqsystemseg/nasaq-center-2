@@ -23,7 +23,7 @@ import { EmptyState, Banner } from '@/components/ui/feedback';
 import { Keypad } from '@/components/ui/keypad';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatTime12, percent, today } from '@/lib/format';
+import { errorText, formatCode, formatTime12, percent, scoreChipColor, today } from '@/lib/format';
 import { playTone, useSettingBool } from '@/lib/settings';
 import type { ExamRosterRow, ExamRow, Grade, Group } from '@shared/types';
 
@@ -224,7 +224,7 @@ export function ExamsScreen() {
       width: '58px',
       align: 'center',
       render: (row) => (
-        <Chip size="sm" color={row.percent >= 85 ? 'success' : row.percent >= 50 ? 'warning' : 'danger'}>
+        <Chip size="sm" color={scoreChipColor(row.percent)}>
           {row.degree}
         </Chip>
       ),
@@ -302,7 +302,7 @@ export function ExamsScreen() {
                         </Chip>
                       </div>
                       <div className="mt-1 text-[11px] text-ink-muted">
-                        الكود: <b className="num text-ink-strong">{student.code}</b> · {exam.gradeName}
+                        الكود: <b className="num text-ink-strong">{formatCode(student.code)}</b> · {exam.gradeName}
                         {student.groupName ? ` · ${student.groupName}` : ''}
                       </div>
                     </div>
@@ -516,12 +516,12 @@ export function ExamsScreen() {
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-[11px] font-semibold text-ink-body">{row.name}</span>
-                        <span className="num block text-[9px] text-ink-faint">{row.code}</span>
+                        <span className="num block text-[9px] text-ink-faint">{formatCode(row.code)}</span>
                       </span>
                       {row.degree == null ? (
                         <span className="text-[10px] text-ink-faint">—</span>
                       ) : (
-                        <Chip size="sm" color={(row.percent ?? 0) >= 85 ? 'success' : (row.percent ?? 0) >= 50 ? 'warning' : 'danger'}>
+                        <Chip size="sm" color={scoreChipColor(row.percent)}>
                           {row.degree}
                         </Chip>
                       )}

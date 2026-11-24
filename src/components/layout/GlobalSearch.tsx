@@ -3,7 +3,7 @@ import { Search, X } from 'lucide-react';
 import { invoke } from '@/services/api';
 import { useAppStore } from '@/store/app';
 import { PaymentChip } from '@/components/ui/chip';
-import { formatMoney } from '@/lib/format';
+import { formatCode, formatMoney } from '@/lib/format';
 import type { StudentListItem } from '@shared/types';
 
 export function GlobalSearch() {
@@ -104,7 +104,8 @@ export function GlobalSearch() {
               onClick={() => go(student)}
               className={`flex w-full items-center gap-3 border-b border-line/50 px-4 py-2.5 text-right last:border-0 ${i === index ? 'bg-primary-50' : 'hover:bg-primary-50/50'}`}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 num">{student.code}</span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 num">{formatCode(student.code)}
+</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-bold text-ink-strong">{student.name}</span>
                 <span className="block text-[10px] text-ink-muted">

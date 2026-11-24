@@ -6,6 +6,7 @@ import { registerPaymentHandlers } from './payments';
 import { registerOperationsHandlers } from './operations';
 import { registerAnalyticsHandlers } from './analytics';
 import { registerExportHandlers } from './exports';
+import { registerLogoHandlers } from './logo';
 
 /**
  * Single registration point. Every IPC channel must live in one of these
@@ -19,4 +20,5 @@ export function registerHandlers(registry: IpcRegistry): void {
   registerOperationsHandlers(registry);
   registerAnalyticsHandlers(registry);
   registerExportHandlers(registry);
+  registerLogoHandlers(registry);
 }

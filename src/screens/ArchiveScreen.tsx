@@ -26,7 +26,7 @@ import { EmptyState, Banner, Skeleton } from '@/components/ui/feedback';
 import { useQuery } from '@/services/api';
 import { buildTableHtml, exportPdf, exportTable } from '@/services/export';
 import { useAppStore, usePerm } from '@/store/app';
-import { formatDateLong, formatTime12, monthLabel, today, weekdayName, errorText } from '@/lib/format';
+import { formatCode, formatDateLong, formatTime12, monthLabel, today, weekdayName, errorText } from '@/lib/format';
 import { settingBool } from '@/lib/settings';
 import { AddAttendanceDialog, CancelAttendanceDialog, EditAttendanceDialog } from '@/components/attendance/AttendanceEditDialogs';
 import type { AttendanceRow, SessionListItem } from '@shared/types';
@@ -401,7 +401,7 @@ export function ArchiveScreen() {
                         <tr key={row.id} className={`h-11 border-b border-line/50 text-[12px] ${row.cancelledAt ? 'bg-neutral-bg/30' : ''}`}>
                           <td className="num px-3 text-ink-muted">{index + 1}</td>
                           <td className={`px-3 font-semibold ${row.cancelledAt ? 'text-ink-faint line-through' : 'text-ink-strong'}`}>{row.name}</td>
-                          <td className="num px-3 text-ink-muted">{row.code}</td>
+                          <td className="num px-3 text-ink-muted">{formatCode(row.code)}</td>
                           <td className="px-3">
                             {row.cancelledAt ? (
                               <Chip size="sm" color="neutral">ملغي</Chip>

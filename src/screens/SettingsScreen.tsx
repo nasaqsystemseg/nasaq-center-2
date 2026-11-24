@@ -180,6 +180,7 @@ export function SettingsScreen() {
   const [cancelDate, setCancelDate] = useState(today());
   const [cancelReason, setCancelReason] = useState('');
   const [groupsBusy, setGroupsBusy] = useState(false);
+  const [logoBusy, setLogoBusy] = useState(false);
   const [gradeForm, setGradeForm] = useState<GradeFormState | null>(null);
   const [gradeBusy, setGradeBusy] = useState(false);
   // Deposit money is stored in piasters; the field keeps the raw text so typing "12." is not reverted.
@@ -191,6 +192,7 @@ export function SettingsScreen() {
   const { data: backupInfo, reload: reloadBackupInfo } = useQuery<BackupInfo>('backup.info', undefined, [], canBackup);
   const { data: groups } = useQuery<Group[]>('groups.list', undefined, [], tab === 'groups');
   const canMoney = usePerm('money_view');
+  const logoDataUrl = bootstrap?.logoDataUrl ?? null;
   const { data: grades, reload: reloadGrades } = useQuery<Grade[]>(
     'grades.list',
     { includeInactive: true },
@@ -237,6 +239,45 @@ export function SettingsScreen() {
     setDraft(baseline);
     setDepositFixed(String(num(baseline['handouts.depositFixedCents'], 5000) / 100));
     toast('info', 'تم إلغاء التغييرات غير المحفوظة');
+  };
+
+  const uploadLogo = async () => {
+    setLogoBusy(true);
+    try {
+      const result = await invoke<{ canceled: boolean; fileName: string | null; dataUrl: string | null }>('settings.uploadLogo');
+      if (result.canceled) return;
+      if (bootstrap) {
+        setBootstrap({
+          ...bootstrap,
+          logoDataUrl: result.dataUrl,
+          settings: { ...bootstrap.settings, 'center.logoPath': result.fileName ?? '' },
+        });
+      }
+      setDraft((d) => ({ ...d, 'center.logoPath': result.fileName ?? '' }));
+      setBaseline((b) => ({ ...b, 'center.logoPath': result.fileName ?? '' }));
+      toast('success', 'تم رفع الشعار وحفظه في مجلد البرنامج');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setLogoBusy(false);
+    }
+  };
+
+  const removeLogo = async () => {
+    setLogoBusy(true);
+    try {
+      await invoke('settings.removeLogo');
+      if (bootstrap) {
+        setBootstrap({ ...bootstrap, logoDataUrl: null, settings: { ...bootstrap.settings, 'center.logoPath': '' } });
+      }
+      setDraft((d) => ({ ...d, 'center.logoPath': '' }));
+      setBaseline((b) => ({ ...b, 'center.logoPath': '' }));
+      toast('success', 'تمت إزالة الشعار');
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setLogoBusy(false);
+    }
   };
 
   const addSpecialSession = async () => {
@@ -620,8 +661,27 @@ export function SettingsScreen() {
                   <Section title="معلومات السنتر">
                     <div className="grid grid-cols-2 gap-3">
                       <Input label="اسم السنتر" value={str(draft['center.name'])} onChange={(e) => set('center.name', e.target.value)} />
-                      <Input label="الشعار (مسار)" value={str(draft['center.logoPath'])} onChange={(e) => set('center.logoPath', e.target.value)} placeholder="اتركه فارغًا للشعار الافتراضي" />
-                      <Input label="العملة" value={str(draft['center.currency'])} onChange={(e) => set('center.currency', e.target.value)} />
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-xs font-semibold text-ink-body">شعار السنتر</span>
+                        <div className="flex h-field items-center justify-center rounded-control border border-line bg-surface px-3">
+                          {logoDataUrl ? (
+                            <img src={logoDataUrl} alt="شعار السنتر" className="h-9 max-w-[70%] object-contain" />
+                          ) : (
+                            <span className="text-helper text-ink-muted">لا يوجد شعار — يُستخدم الشعار الافتراضي</span>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <Button variant="secondary" size="sm" onClick={() => void uploadLogo()} loading={logoBusy} disabled={!canManage}>
+                            رفع شعار (PNG/JPG/SVG حتى 1 ميجا)
+                          </Button>
+                          {logoDataUrl && (
+                            <Button variant="secondary" size="sm" onClick={() => void removeLogo()} disabled={!canManage || logoBusy}>
+                              إزالة الشعار
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                      <Input label="العملة" value="جنيه مصري (ج.م)" disabled hint="ثابت حسب قرار النظام — المبالغ تُخزَّن بالقروش" />
                       <Input label="السنة الدراسية" value={str(draft['center.schoolYear'])} onChange={(e) => set('center.schoolYear', e.target.value)} />
                     </div>
                     <div>
@@ -653,7 +713,7 @@ export function SettingsScreen() {
 
                   <Section title="الإعدادات العامة">
                     <div className="grid grid-cols-2 gap-3">
-                      <Select label="اللغة" value={str(draft['general.language'], 'ar')} onChange={(e) => set('general.language', e.target.value)} options={[{ value: 'ar', label: 'العربية' }]} />
+                      <Select label="اللغة" value="ar" onChange={() => undefined} disabled options={[{ value: 'ar', label: 'العربية' }]} />
                       <Select
                         label="المنطقة الزمنية"
                         value={str(draft['general.timezone'])}
@@ -696,7 +756,10 @@ export function SettingsScreen() {
                   </Section>
 
                   <Section title="إعدادات النظام">
-                    <SwitchRow label="تسجيل العمليات في السجل" checked={bool(draft['system.logActions'])} onChange={(v) => set('system.logActions', v)} />
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[12px] text-ink-body">تسجيل العمليات في السجل</span>
+                      <Chip size="sm" color="success">مفعّل دائمًا</Chip>
+                    </div>
                     <SwitchRow label="تأكيد العمليات الحساسة" checked={bool(draft['system.confirmSensitive'])} onChange={(v) => set('system.confirmSensitive', v)} />
                     <SwitchRow label="إظهار التلميحات" checked={bool(draft['system.showHints'])} onChange={(v) => set('system.showHints', v)} />
                     <SwitchRow label="تشغيل الأصوات" checked={bool(draft['system.sounds'])} onChange={(v) => set('system.sounds', v)} />
@@ -816,7 +879,10 @@ export function SettingsScreen() {
                     <Input label="رقم بداية الكود" type="number" value={String(num(draft['students.codeStart'], 1001))} onChange={(e) => set('students.codeStart', Number(e.target.value))} className="num" />
                     <Input label="عدد أرقام الكود" type="number" min={1} max={8} value={String(num(draft['students.codeDigits'], 4))} onChange={(e) => set('students.codeDigits', Number(e.target.value))} className="num" />
                   </div>
-                  <SwitchRow label="منع تكرار الكود (دائم)" checked={bool(draft['students.duplicatePrevention'], true)} onChange={(v) => set('students.duplicatePrevention', v)} />
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[12px] text-ink-body">منع تكرار الكود</span>
+                    <Chip size="sm" color="success">مفعّل دائمًا</Chip>
+                  </div>
                   <Banner tone="info">الكود يُولَّد تلقائيًا عند إضافة الطالب ويبدأ من رقم البداية. لا يمكن أن يتكرر كود طالبين.</Banner>
                 </Section>
               )}
@@ -1143,8 +1209,8 @@ export function SettingsScreen() {
 
               {tab === 'archive' && (
                 <Section title="الأرشيف">
-                  <Input label="مدة الاحتفاظ (يوم، 0 = دائم)" type="number" min={0} max={36500} value={String(num(draft['archive.retentionDays'], 0))} onChange={(e) => set('archive.retentionDays', Number(e.target.value))} className="w-56 num" />
-                  <Banner tone="info">لا تُحذف السجلات تلقائيًا عندما تكون المدة 0. أرشفة الطلاب لا تحذف حضورهم أو مدفوعاتهم.</Banner>
+                  <InfoLine label="مدة الاحتفاظ" value="دائم" />
+                  <Banner tone="info">لا تُحذف سجلات العمل نهائيًا — أرشفة الطلاب لا تحذف حضورهم أو مدفوعاتهم.</Banner>
                   <Button variant="secondary" onClick={() => navigate('archive')}>فتح الأرشيف</Button>
                 </Section>
               )}
@@ -1198,7 +1264,10 @@ export function SettingsScreen() {
                   </Section>
                   <Section title="الأمان">
                     <SwitchRow label="تأكيد العمليات الحساسة" checked={bool(draft['system.confirmSensitive'], true)} onChange={(v) => set('system.confirmSensitive', v)} />
-                    <SwitchRow label="تسجيل العمليات" checked={bool(draft['system.logActions'], true)} onChange={(v) => set('system.logActions', v)} />
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[12px] text-ink-body">تسجيل العمليات</span>
+                      <Chip size="sm" color="success">مفعّل دائمًا</Chip>
+                    </div>
                     <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[11px] leading-5 text-primary-700">
                       قاعدة البيانات مشفّرة بـ SQLCipher. كلمات المرور محفوظة بـ Argon2id. لا توجد اتصالات شبكة أثناء التشغيل.
                     </div>

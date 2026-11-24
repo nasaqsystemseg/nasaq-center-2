@@ -27,7 +27,7 @@ import { EmptyState, ErrorState, ProgressRing, Skeleton } from '@/components/ui/
 import { StudentPanel } from '@/components/students/StudentPanel';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatDateShort, formatMoney, percent } from '@/lib/format';
+import { errorText, formatCode, formatDateShort, formatMoney, percent } from '@/lib/format';
 import type { ExamRow, Grade, Group } from '@shared/types';
 
 type Risk = 'green' | 'yellow' | 'red';
@@ -594,7 +594,7 @@ export function PerformanceScreen() {
                 {filteredStudents.map((s) => (
                   <tr key={s.studentId} className="h-11 cursor-pointer border-b border-line/50 text-xs hover:bg-primary-50/50" onClick={() => setStudentPanelId(s.studentId)}>
                     <td className="px-3 font-semibold text-ink-strong">{s.name}</td>
-                    <td className="num px-3 text-ink-muted">{s.code}</td>
+                    <td className="num px-3 text-ink-muted">{formatCode(s.code)}</td>
                     <td className="px-3 text-ink-muted">{s.groupName ?? '—'}</td>
                     <td className="num px-3 font-bold">{s.score ?? '—'}</td>
                     <td className="num px-3">{percent(s.avgDegree, 1)}</td>

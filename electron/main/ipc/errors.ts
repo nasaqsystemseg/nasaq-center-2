@@ -68,6 +68,10 @@ const MESSAGES: Record<string, string> = {
   EXEMPTION_DISABLED: 'الإعفاء غير مفعّل في الإعدادات',
   EXEMPTION_TYPE_DISABLED: 'نوع الإعفاء غير مسموح حسب الإعدادات',
   PRINT_RECEIPT_DISABLED: 'طباعة الإيصال غير مفعّلة في الإعدادات',
+  LOCKED_SETTING: 'هذا الإعداد مقفول بقرار من النظام ولا يمكن تغييره',
+  INVALID_LOGO_TYPE: 'صيغة الشعار غير مدعومة — استخدم PNG أو JPG أو SVG',
+  INVALID_LOGO_FILE: 'ملف الشعار غير صالح أو تالف',
+  LOGO_TOO_LARGE: 'حجم الشعار أكبر من 1 ميجابايت',
 };
 
 export interface EnvelopeOk<T> {

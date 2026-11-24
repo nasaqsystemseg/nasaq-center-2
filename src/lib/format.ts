@@ -3,15 +3,17 @@ import {
   ARABIC_WEEKDAYS,
   addDays,
   formatDateLong,
-  formatDateShort,
-  formatDateTime,
-  formatTime12,
+  formatDateShort as sharedFormatDateShort,
+  formatDateTime as sharedFormatDateTime,
+  formatTime as sharedFormatTime,
   monthLabel,
   todayDateOnly,
   weekdayKey,
   weekdayName,
 } from '@shared/domain/time';
+import { zonedDateOnly } from '@shared/domain/timezone';
 import { formatMoney, formatNumber, parseMoneyToCents } from '@shared/domain/money';
+import { settingNumber, settingString } from '@/lib/settings';
 import { ApiError } from '@/services/api';
 
 export {
@@ -19,12 +21,8 @@ export {
   ARABIC_WEEKDAYS,
   addDays,
   formatDateLong,
-  formatDateShort,
-  formatDateTime,
-  formatTime12,
   formatMoney,
   formatNumber,
-  formatTime12 as time12,
   monthLabel,
   parseMoneyToCents,
   todayDateOnly,
@@ -32,8 +30,48 @@ export {
   weekdayName,
 };
 
+/** `general.dateFormat`: `YYYY/MM/DD` (default) or `DD/MM/YYYY`. */
+export function formatDateShort(dateOnly: string): string {
+  return sharedFormatDateShort(dateOnly, settingString('general.dateFormat', 'YYYY/MM/DD'));
+}
+
+/** `general.timeFormat`: 12h Arabic with ص/م (default) or 24h. */
+export function formatTime12(value: string): string {
+  return sharedFormatTime(value, settingString('general.timeFormat', '12h'));
+}
+
+export const time12 = formatTime12;
+
+export function formatDateTime(value: string): string {
+  return sharedFormatDateTime(value, {
+    dateFormat: settingString('general.dateFormat', 'YYYY/MM/DD'),
+    timeFormat: settingString('general.timeFormat', '12h'),
+  });
+}
+
+/**
+ * `students.codeDigits` is a display concern only: the stored code and every
+ * search/barcode keep the real number.
+ */
+export function formatCode(code: number | string | null | undefined): string {
+  if (code == null || code === '') return '—';
+  const digits = Math.max(1, Math.min(8, settingNumber('students.codeDigits', 4)));
+  return String(code).padStart(digits, '0');
+}
+
+/** Exam score chip color honouring `exams.greenAtLeastPct` and `exams.passPercent`. */
+export function scoreChipColor(percentValue: number | null | undefined): 'success' | 'warning' | 'danger' {
+  const value = Number(percentValue ?? 0);
+  const greenAtLeastPct = settingNumber('exams.greenAtLeastPct', 85);
+  const passPercent = settingNumber('exams.passPercent', 50);
+  if (value >= greenAtLeastPct) return 'success';
+  if (value >= passPercent) return 'warning';
+  return 'danger';
+}
+
+/** Center-local today (`general.timezone`), not the machine clock. */
 export function today(): string {
-  return todayDateOnly();
+  return zonedDateOnly(settingString('general.timezone', 'Africa/Cairo'));
 }
 
 export function percent(value: number | null | undefined, digits = 0): string {

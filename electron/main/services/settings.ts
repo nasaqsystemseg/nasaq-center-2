@@ -108,6 +108,19 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'backup.lastStatus', schema: z.string().max(40), default: '', label: 'حالة آخر نسخة', group: 'backup' },
 ];
 
+/**
+ * Settings that must not be configurable (SETTINGS_MATRIX section C). They keep
+ * their default, `update()` refuses them, and the Settings screen shows them
+ * read-only with the same reason. A lock is a decision, never a silent no-op.
+ */
+export const LOCKED_SETTINGS: Record<string, string> = {
+  'general.language': 'المنتج عربي فقط في الإصدار الأول؛ لا تُضاف لغات أخرى في v1 (DECISIONS D-010).',
+  'center.currency': 'العملة ثابتة جنيهًا مصريًا وتُخزَّن المبالغ بالقروش (DECISIONS D-010).',
+  'students.duplicatePrevention': 'أكواد الطلاب فريدة كقاعدة أساسية في النظام؛ لا يمكن تعطيل منع التكرار.',
+  'system.logActions': 'كل العمليات الحساسة تُسجَّل دائمًا (المواصفات 4.3)؛ لا يمكن إيقاف سجل العمليات.',
+  'archive.retentionDays': 'لا حذف نهائي لسجلات العمل؛ مدة الاحتفاظ «دائم» دائمًا.',
+};
+
 const byKey = new Map(SETTINGS.map((s) => [s.key, s]));
 
 export type SettingsMap = Record<string, unknown>;
@@ -176,6 +189,7 @@ export class SettingsService {
     for (const [key, value] of Object.entries(values)) {
       const def = byKey.get(key);
       if (!def) throw new Error(`UNKNOWN_SETTING:${key}`);
+      if (key in LOCKED_SETTINGS) throw new Error(`LOCKED_SETTING:${key}`);
       const parsed = def.schema.safeParse(value);
       if (!parsed.success) throw new Error(`INVALID_SETTING:${key}`);
       if (JSON.stringify(previous[key]) === JSON.stringify(parsed.data)) continue;

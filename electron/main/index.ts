@@ -11,6 +11,7 @@ import { AuthService } from './services/auth';
 import { LicenseService } from './license/service';
 import { IpcRegistry, type AppDeps, type AppPaths } from './ipc/registry';
 import { registerHandlers } from './ipc/handlers';
+import { zonedNow } from '../../shared/domain/timezone';
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url));
 const isDev = !app.isPackaged;
@@ -121,10 +122,15 @@ async function bootstrap(): Promise<void> {
   db = openDatabase({ file: paths.dbFile, key: key.key });
   migrate(db);
 
-  const settings = new SettingsService(db);
+  const settings = new SettingsService(db, () => centerNow());
   seedDefaults(db, settings);
   auth = new AuthService(db, settings);
   const license = new LicenseService(db);
+
+  // `general.timezone` drives every "now / today / month boundary" computation.
+  function centerNow(): Date {
+    return zonedNow(settings.getString('general.timezone'));
+  }
 
   // Mutable so the soak run can simulate an app restart by swapping db/services.
   const deps: AppDeps = {
@@ -134,7 +140,7 @@ async function bootstrap(): Promise<void> {
     license,
     paths,
     dbKey: key.key,
-    now: () => new Date(),
+    now: () => centerNow(),
     broadcast,
     version: app.getVersion(),
     recoveryKey: key.recoveryKey,
@@ -194,7 +200,7 @@ async function bootstrap(): Promise<void> {
   // Close sessions left running on a previous day (after 04:00 local time).
   try {
     const { closeOrphanSessionsOnStartup } = await import('./services/sessions');
-    closeOrphanSessionsOnStartup(db, new Date());
+    closeOrphanSessionsOnStartup(db, centerNow());
   } catch (error) {
     console.error('orphan session check failed', error);
   }
@@ -202,7 +208,7 @@ async function bootstrap(): Promise<void> {
   // Keep the next 28 days of regular sessions filled, even when nobody edits a group.
   try {
     const { ensureSessionsAhead } = await import('./services/groups');
-    const created = ensureSessionsAhead(db, settings, new Date(), 28);
+    const created = ensureSessionsAhead(db, settings, centerNow(), 28);
     if (created > 0) console.log(`[sessions] generated ${created} upcoming sessions`);
   } catch (error) {
     console.error('session generator failed', error);
@@ -213,7 +219,7 @@ async function bootstrap(): Promise<void> {
     if (backupRunning || !db) return;
     backupRunning = true;
     try {
-      const result = await runDailyBackupIfDue({ db, settings, paths, now: () => new Date(), dbKey: key.key });
+      const result = await runDailyBackupIfDue({ db, settings, paths, now: centerNow, dbKey: key.key });
       if (result.ran && result.entry) broadcast('backup:created', result.entry);
     } catch (error) {
       console.error('daily backup failed', error);

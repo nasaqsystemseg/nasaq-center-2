@@ -21,7 +21,7 @@ import { EmptyState, ErrorState, ProgressRing, Skeleton } from '@/components/ui/
 import { BarChartBox } from '@/components/ui/charts';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatDateShort, formatDateTime, formatMoney, monthLabel, percent } from '@/lib/format';
+import { errorText, formatCode, formatDateShort, formatDateTime, formatMoney, monthLabel, percent, scoreChipColor } from '@/lib/format';
 import { settingBool } from '@/lib/settings';
 import type { Exemption, StudentDetail } from '@shared/types';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
@@ -138,7 +138,7 @@ export function StudentPanel({
       onClose={onClose}
       width={460}
       title={data?.name ?? 'بطاقة الطالب'}
-      subtitle={data ? `كود: ${data.code} · ${data.gradeName ?? 'بدون صف'}${data.groupName ? ` · ${data.groupName}` : ''}` : 'جارٍ التحميل...'}
+      subtitle={data ? `كود: ${formatCode(data.code)} · ${data.gradeName ?? 'بدون صف'}${data.groupName ? ` · ${data.groupName}` : ''}` : 'جارٍ التحميل...'}
       headerExtra={status ? <Chip color={status.color}>{status.label}</Chip> : null}
     >
       {loading && (
@@ -159,7 +159,7 @@ export function StudentPanel({
                 <CardHeader title="البيانات الأساسية" />
                 <div className="grid grid-cols-2 gap-x-4 gap-y-4 p-4">
                   <Info label="الاسم الكامل" value={data.name} />
-                  <Info label="الكود" value={data.code} />
+                  <Info label="الكود" value={formatCode(data.code)} />
                   <Info label="الصف" value={data.gradeName ?? '—'} />
                   <Info label="المجموعة" value={data.groupName ?? '—'} />
                   <Info label="تاريخ التسجيل" value={formatDateShort(data.registeredAt.slice(0, 10))} />
@@ -414,7 +414,7 @@ export function StudentPanel({
                       <span className="text-xs font-bold text-ink-strong num">
                         {exam.degree} / {exam.maxDegree}
                       </span>
-                      <Chip color={exam.percent >= 85 ? 'success' : exam.percent >= 50 ? 'warning' : 'danger'} size="sm">
+                      <Chip color={scoreChipColor(exam.percent)} size="sm">
                         {exam.percent.toFixed(0)}%
                       </Chip>
                     </div>

@@ -7,7 +7,7 @@ import { Popup } from '@/components/ui/popup';
 import { Banner } from '@/components/ui/feedback';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatTime12 } from '@/lib/format';
+import { errorText, formatCode, formatTime12 } from '@/lib/format';
 import type { AttendanceRow, StudentListItem } from '@shared/types';
 
 const STATUS_LABEL = { present: 'حضر', absent: 'غاب', late: 'متأخر' } as const;
@@ -92,7 +92,7 @@ export function EditAttendanceDialog({
             <div className="min-w-0">
               <div className="truncate text-sm font-bold text-ink-strong">{row.name}</div>
               <div className="num text-[10px] text-ink-muted">
-                كود {row.code} · {row.recordedAt ? formatTime12(row.recordedAt) : '—'}
+                كود {formatCode(row.code)} · {row.recordedAt ? formatTime12(row.recordedAt) : '—'}
               </div>
             </div>
             <Chip color={STATUS_COLOR[row.status]} size="sm">
@@ -283,7 +283,7 @@ export function AddAttendanceDialog({
             <div className="min-w-0">
               <div className="truncate text-xs font-bold text-ink-strong">{selected.name}</div>
               <div className="num text-[10px] text-ink-muted">
-                كود {selected.code} · {selected.gradeName ?? '—'}
+                كود {formatCode(selected.code)} · {selected.gradeName ?? '—'}
               </div>
             </div>
             <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
@@ -305,7 +305,7 @@ export function AddAttendanceDialog({
                   <span className="block truncate text-xs font-semibold text-ink-body">{student.name}</span>
                   <span className="block text-[10px] text-ink-muted">{student.gradeName ?? '—'}</span>
                 </span>
-                <span className="num shrink-0 text-[10px] font-bold text-ink-muted">{student.code}</span>
+                <span className="num shrink-0 text-[10px] font-bold text-ink-muted">{formatCode(student.code)}</span>
               </button>
             ))}
           </div>
@@ -404,7 +404,7 @@ export function CancelAttendanceDialog({
           label="التسجيل"
           value={id}
           onChange={(e) => setId(e.target.value)}
-          options={active.map((row) => ({ value: String(row.id), label: `${row.name} (${row.code})` }))}
+          options={active.map((row) => ({ value: String(row.id), label: `${row.name} (${formatCode(row.code)})` }))}
           placeholder={active.length === 0 ? 'لا توجد تسجيلات نشطة' : 'اختر التسجيل'}
         />
         <Textarea

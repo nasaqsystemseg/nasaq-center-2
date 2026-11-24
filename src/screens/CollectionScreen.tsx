@@ -23,7 +23,7 @@ import { Select } from '@/components/ui/input';
 import { HandoutDialog } from '@/components/handouts/HandoutDialog';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatMoney, formatTime12, monthLabel } from '@/lib/format';
+import { errorText, formatCode, formatMoney, formatTime12, monthLabel } from '@/lib/format';
 import { playTone, useSettingBool } from '@/lib/settings';
 import type { Exemption, Grade, PaymentOperation, StudentDetail, StudentListItem } from '@shared/types';
 import { subscriptionCharges } from '@shared/domain/paymentStatus';
@@ -296,7 +296,7 @@ export function CollectionScreen() {
                       <PaymentChip state={canMoney ? (state ?? student.payment.state) : ((status?.stateForSecretary as 'paid' | 'due' | 'late' | undefined) ?? student.payment.stateForSecretary)} />
                     </div>
                     <div className="mt-1 text-[11px] text-ink-muted">
-                      الكود: <b className="num text-ink-strong">{student.code}</b> · {student.gradeName ?? '—'} · {student.groupName ?? 'بدون مجموعة'}
+                      الكود: <b className="num text-ink-strong">{formatCode(student.code)}</b> · {student.gradeName ?? '—'} · {student.groupName ?? 'بدون مجموعة'}
                     </div>
                   </div>
                   {canMoney && state && state !== 'paid' && state !== 'exempt' && state !== 'not_due' && (
@@ -484,7 +484,7 @@ export function CollectionScreen() {
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-semibold text-ink-body">{row.name}</span>
-                    <span className="num block text-[9px] text-ink-faint">({row.code})</span>
+                    <span className="num block text-[9px] text-ink-faint">({formatCode(row.code)})</span>
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className={`h-2 w-2 rounded-full ${row.payment.state === 'paid' ? 'bg-success' : row.payment.state === 'due' ? 'bg-warning' : 'bg-danger'}`} />

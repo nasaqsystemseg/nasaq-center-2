@@ -10,7 +10,7 @@ import { Barcode, barcodeDataUrl } from '@/components/ui/barcode';
 import { Logo } from '@/components/ui/logo';
 import { useQuery } from '@/services/api';
 import { exportBarcodePdf } from '@/services/export';
-import { errorText, today } from '@/lib/format';
+import { errorText, formatCode, today } from '@/lib/format';
 import { useAppStore } from '@/store/app';
 import type { Grade, Group, StudentListItem } from '@shared/types';
 
@@ -26,6 +26,7 @@ const CARD_SIZES: Record<CardSize, { label: string; width: number; height: numbe
 export function BarcodeScreen() {
   const toast = useAppStore((s) => s.toast);
   const settings = useAppStore((s) => s.bootstrap?.settings ?? {});
+  const logo = useAppStore((s) => s.bootstrap?.logoDataUrl ?? null);
   const [gradeId, setGradeId] = useState('');
   const [groupId, setGroupId] = useState('');
   const [search, setSearch] = useState('');
@@ -79,13 +80,13 @@ export function BarcodeScreen() {
       .map((student) => {
         const image = barcodeDataUrl(student.code, barcodeType, barcodeType === 'qrcode' ? 0 : 10, 2);
         return `<div class="card">
-          ${showLogo ? `<div class="logo">${centerName}</div>` : ''}
+          ${showLogo ? (logo ? `<img class="logo-img" src="${logo}" alt="" />` : `<div class="logo">${escapeHtml(centerName)}</div>`) : ''}
           <div class="head">
             ${showName ? `<div class="name">${escapeHtml(student.name)}</div>` : ''}
-            ${showCode ? `<div class="code">${student.code}</div>` : ''}
+            ${showCode ? `<div class="code">${formatCode(student.code)}</div>` : ''}
           </div>
-          ${image ? `<img src="${image}" alt="${student.code}" />` : ''}
-          ${showCode ? `<div class="under">${student.code}</div>` : ''}
+          ${image ? `<img src="${image}" alt="${formatCode(student.code)}" />` : ''}
+          ${showCode ? `<div class="under">${formatCode(student.code)}</div>` : ''}
         </div>`;
       })
       .join('');
@@ -99,6 +100,7 @@ export function BarcodeScreen() {
         .card { border: 1px solid #D7E1F0; border-radius: 4mm; padding: 3mm; text-align: center; page-break-inside: avoid;
                 width: ${size.width}mm; min-height: ${size.height}mm; display: flex; flex-direction: column; justify-content: space-between; }
         .logo { font-size: 7pt; font-weight: 700; color: #2563EB; }
+        .logo-img { max-height: 9mm; max-width: 70%; object-fit: contain; margin: 0 auto 1mm; }
         .name { font-size: 10pt; font-weight: 700; margin-top: 1mm; }
         .code { font-size: 8pt; color: #64748B; }
         .card img { width: 100%; max-height: 18mm; object-fit: contain; }
@@ -252,14 +254,19 @@ export function BarcodeScreen() {
             <div ref={printRef} className="grid grid-cols-4 gap-2">
               {rows.map((student) => (
                 <Card key={student.id} className="flex flex-col items-center gap-1.5 p-3 text-center">
-                  {showLogo && <Logo variant="compact" />}
+                  {showLogo &&
+                    (logo ? (
+                      <img src={logo} alt="شعار السنتر" className="h-7 max-w-[80%] object-contain" />
+                    ) : (
+                      <Logo variant="compact" />
+                    ))}
                   <div className="flex w-full items-center justify-between gap-1">
                     {showName && <span className="min-w-0 flex-1 truncate text-right text-[11px] font-bold text-ink-strong">{student.name}</span>}
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-700">
                       <UserRound size={11} />
                     </span>
                   </div>
-                  {showCode && <div className="num text-[9px] text-ink-muted">{student.code}</div>}
+                  {showCode && <div className="num text-[9px] text-ink-muted">{formatCode(student.code)}</div>}
                   <Barcode
                     value={student.code}
                     bcid={barcodeType}
@@ -288,7 +295,7 @@ export function BarcodeScreen() {
                 <tbody>
                   {rows.map((student) => (
                     <tr key={student.id} className="h-12 border-b border-line/50 text-xs">
-                      <td className="num px-3 text-ink-muted">{student.code}</td>
+                      <td className="num px-3 text-ink-muted">{formatCode(student.code)}</td>
                       <td className="px-3 font-semibold text-ink-strong">{student.name}</td>
                       <td className="px-3 text-ink-muted">{student.gradeName ?? '—'}</td>
                       <td className="px-3 text-ink-muted">{student.groupName ?? '—'}</td>

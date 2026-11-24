@@ -99,6 +99,15 @@ export function weekdayKey(dateOnly: string): WeekdayKey {
   return WEEKDAY_KEYS[weekdayIndex(dateOnly)] ?? 'sun';
 }
 
+export type DateFormat = 'YYYY/MM/DD' | 'DD/MM/YYYY';
+export type TimeFormat = '12h' | '24h';
+
+export interface DateTimeFormatOptions {
+  dateFormat?: string;
+  timeFormat?: string;
+}
+
+/** 12h Arabic clock (`ص`/`م`) — the product default. */
 export function formatTime12(value: string): string {
   const time = value.length > 10 ? value.slice(11, 16) : value.slice(0, 5);
   const [hhRaw, mmRaw] = time.split(':').map(Number);
@@ -109,22 +118,33 @@ export function formatTime12(value: string): string {
   return `${pad2(hour12)}:${pad2(mm)} ${suffix}`;
 }
 
+/** Honours `general.timeFormat`: 12h (default) or 24h. */
+export function formatTime(value: string, format: string = '12h'): string {
+  if (format !== '24h') return formatTime12(value);
+  const time = value.length > 10 ? value.slice(11, 16) : value.slice(0, 5);
+  const [hhRaw, mmRaw] = time.split(':').map(Number);
+  return `${pad2(hhRaw ?? 0)}:${pad2(mmRaw ?? 0)}`;
+}
+
 export function formatDateLong(dateOnly: string, withYear = true): string {
   const d = parseDateOnly(dateOnly);
   const base = `${ARABIC_WEEKDAYS[d.getDay()]} ${d.getDate()} ${ARABIC_MONTHS[d.getMonth()]}`;
   return withYear ? `${base} ${d.getFullYear()}` : base;
 }
 
-export function formatDateShort(dateOnly: string): string {
+/** Honours `general.dateFormat`: `YYYY/MM/DD` (default) or `DD/MM/YYYY`. */
+export function formatDateShort(dateOnly: string, format: string = 'YYYY/MM/DD'): string {
   const d = parseDateOnly(dateOnly);
+  if (format === 'DD/MM/YYYY') return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
   return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
 }
 
-export function formatDateTime(value: string): string {
+export function formatDateTime(value: string, options: DateTimeFormatOptions = {}): string {
   if (!value) return '';
   const date = value.slice(0, 10);
   const time = value.length > 10 ? value.slice(11, 16) : '';
-  return time ? `${formatDateShort(date)} ${formatTime12(time)}` : formatDateShort(date);
+  const short = formatDateShort(date, options.dateFormat);
+  return time ? `${short} ${formatTime(time, options.timeFormat)}` : short;
 }
 
 export function todayDateOnly(now: Date = new Date()): string {

@@ -10,7 +10,7 @@ import { Popup } from '@/components/ui/popup';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatDateLong, formatDateTime, formatTime12, GROUP_DAY_LABELS } from '@/lib/format';
+import { errorText, formatCode, formatDateLong, formatDateTime, formatTime12, GROUP_DAY_LABELS } from '@/lib/format';
 import { settingBool } from '@/lib/settings';
 import type { Group, SessionDetail } from '@shared/types';
 
@@ -139,7 +139,7 @@ export function SessionPanel({
                 {filteredRoster.slice(0, 6).map((student) => (
                   <div key={student.studentId} className="flex items-center justify-between border-b border-line/50 px-3 py-2.5 last:border-0">
                     <div className="flex items-center gap-2">
-                      <span className="num flex h-7 w-9 items-center justify-center rounded-md bg-neutral-bg text-[10px] font-bold text-ink-muted">{student.code}</span>
+                      <span className="num flex h-7 w-9 items-center justify-center rounded-md bg-neutral-bg text-[10px] font-bold text-ink-muted">{formatCode(student.code)}</span>
                       <span className="text-xs font-semibold text-ink-body">{student.name}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -212,7 +212,7 @@ export function SessionPanel({
                   <div key={student.studentId} className="flex items-center justify-between border-b border-line/50 px-3 py-2.5 last:border-0">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] text-ink-faint num">{i + 1}</span>
-                      <span className="num flex h-7 w-9 items-center justify-center rounded-md bg-neutral-bg text-[10px] font-bold text-ink-muted">{student.code}</span>
+                      <span className="num flex h-7 w-9 items-center justify-center rounded-md bg-neutral-bg text-[10px] font-bold text-ink-muted">{formatCode(student.code)}</span>
                       <div>
                         <div className="text-xs font-semibold text-ink-body">{student.name}</div>
                         {student.attendance?.recordedAt && <div className="text-[9px] text-ink-faint">{formatDateTime(student.attendance.recordedAt)}</div>}

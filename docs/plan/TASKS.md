@@ -504,9 +504,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-108 — Settings enforcement B and locked settings
 - Pts: 8 | Gate: G5 | Deps: T-107 | Spec: 5.9, 8.13, 8.15, 8.12 | Image: s13, s15, s12
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
 - Defect F-08, F-13. Implement section B of the matrix (timezone, date/time formats, code digits display, green score threshold, school year in headers, real logo upload used on printed cards and report headers) and lock/remove section C items. Add `settings.contract.test.ts`: every registry key is read by non-settings code or listed in `LOCKED_SETTINGS` with a reason. Fake-clock tests for timezone and month rollover.
+- Delivered 2026-11-24: `general.timezone` is the single “now/today” source (`zonedNow` → `SettingsService`, `deps.now`, startup session/backup paths); `dateFormat`/`timeFormat` reach lists, receipts and exports; `formatCode` applies `codeDigits` across 15 screens/dialogs while barcode and search keep the real number; `scoreChipColor` reads `greenAtLeastPct` and `passPercent`; `center.schoolYear` and the uploaded logo appear in receipt and export headers and on printed barcode cards. Five section-C keys are locked in `LOCKED_SETTINGS` with reasons and refused by `update()`. New tests: `settings.contract.test.ts` (3), `logo.test.ts` (5), `timezone.test.ts` (6), `time.formats.test.ts` (4), 2 locked-key integration cases. `npm run verify` PASS (119 unit / 231 int), fresh e2e 2/2, settings visual 5.08 %. Evidence: `docs/review/EVIDENCE/T-108.md`.
 
 ### T-109 — Integrity protection
 - Pts: 5 | Gate: G5 | Deps: T-077 | Spec: 4.2, 4.3 | Image: —

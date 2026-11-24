@@ -19,6 +19,7 @@ import {
 import { currentMonthKey } from '@shared/domain/time';
 import { dateOnly, monthKey, unknownOutput } from './shared';
 import { paymentReceiptHtml } from '../services/receipt';
+import { readLogoDataUrl } from '../services/logo';
 import { renderPdf } from './exports';
 
 function mapPaymentDetail(row: Record<string, unknown>): Record<string, unknown> {
@@ -83,7 +84,8 @@ export function registerPaymentHandlers(registry: IpcRegistry): void {
     handler: (ctx, input) => {
       if (!ctx.settings.getBool('collection.printReceipt')) throw new Error('PRINT_RECEIPT_DISABLED');
       const money = hasPermission(ctx.db, ctx.user, 'money_view');
-      const { html, fileName } = paymentReceiptHtml(ctx.db, ctx.settings, input.paymentId, money);
+      const logo = readLogoDataUrl(ctx.paths.userData, ctx.settings.getString('center.logoPath'));
+      const { html, fileName } = paymentReceiptHtml(ctx.db, ctx.settings, input.paymentId, money, logo);
       return renderPdf(ctx.paths, html, fileName, false);
     },
   });

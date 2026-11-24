@@ -7,7 +7,7 @@ import { Chip } from '@/components/ui/chip';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatMoney, parseMoneyToCents } from '@/lib/format';
+import { errorText, formatCode, formatMoney, parseMoneyToCents } from '@/lib/format';
 import type { HandoutRow } from '@shared/types';
 import type { DepositType, ReservationMode } from '@shared/domain/handoutDeposit';
 
@@ -176,7 +176,7 @@ export function HandoutDialog({
         <div className="mb-4 flex items-center justify-between rounded-[11px] border border-line bg-app/60 px-3 py-2.5">
           <div>
             <div className="text-sm font-bold text-ink-strong">{student.name}</div>
-            <div className="mt-0.5 text-[11px] text-ink-muted">{student.gradeName ?? '—'} · كود {student.code}</div>
+            <div className="mt-0.5 text-[11px] text-ink-muted">{student.gradeName ?? '—'} · كود {formatCode(student.code)}</div>
           </div>
           {stateMeta ? <Chip color={stateMeta.color} size="sm">{stateMeta.label}</Chip> : <BookMarked size={20} className="text-primary-700" />}
         </div>

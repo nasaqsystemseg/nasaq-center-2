@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { invoke, useQuery } from '@/services/api';
-import { errorText, formatMoney, monthLabel, parseMoneyToCents } from '@/lib/format';
+import { errorText, formatCode, formatMoney, monthLabel, parseMoneyToCents } from '@/lib/format';
 import { settingBool, useSettingBool } from '@/lib/settings';
 import { useAppStore, usePerm } from '@/store/app';
 import { subscriptionCharges } from '@shared/domain/paymentStatus';
@@ -148,7 +148,7 @@ export function PaymentDialog({
       <div className="mb-4 flex items-center justify-between rounded-[11px] border border-line bg-app/60 px-3 py-2.5">
         <div>
           <div className="text-sm font-bold text-ink-strong">{student.name}</div>
-          <div className="mt-0.5 text-[11px] text-ink-muted">{student.gradeName ?? '—'} · كود {student.code}</div>
+          <div className="mt-0.5 text-[11px] text-ink-muted">{student.gradeName ?? '—'} · كود {formatCode(student.code)}</div>
         </div>
         <Chip color="primary">{mode === 'per_session' ? 'دفع بالحصة' : 'اشتراك شهري'}</Chip>
       </div>

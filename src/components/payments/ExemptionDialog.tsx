@@ -5,7 +5,7 @@ import { Input, Select, Textarea } from '@/components/ui/input';
 import { Banner } from '@/components/ui/feedback';
 import { invoke } from '@/services/api';
 import { useAppStore } from '@/store/app';
-import { errorText, monthLabel } from '@/lib/format';
+import { errorText, formatCode, monthLabel } from '@/lib/format';
 import { currentMonthKey } from '@shared/domain/time';
 
 export type ExemptionType = 'full' | 'percent';
@@ -101,7 +101,7 @@ export function ExemptionDialog({
       <div className="mb-4 flex items-center justify-between rounded-[11px] border border-purple-border bg-purple-bg/50 px-3 py-2.5">
         <div>
           <div className="text-sm font-bold text-ink-strong">{student.name}</div>
-          <div className="mt-0.5 text-[11px] text-ink-muted">كود {student.code}</div>
+          <div className="mt-0.5 text-[11px] text-ink-muted">كود {formatCode(student.code)}</div>
         </div>
         <ShieldCheck size={20} className="text-purple" />
       </div>

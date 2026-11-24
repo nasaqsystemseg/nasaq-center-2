@@ -135,8 +135,8 @@ export function gradeBand(percent: number, passPercent = 50): GradeBand {
   return 'weak';
 }
 
-export function scoreColor(percent: number, passPercent = 50): 'green' | 'amber' | 'red' {
-  if (percent >= 85) return 'green';
+export function scoreColor(percent: number, passPercent = 50, greenAtLeastPct = 85): 'green' | 'amber' | 'red' {
+  if (percent >= greenAtLeastPct) return 'green';
   if (percent >= passPercent) return 'amber';
   return 'red';
 }

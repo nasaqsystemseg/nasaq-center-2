@@ -1,4 +1,8 @@
 import { invoke } from './api';
+import { settingString } from '@/lib/settings';
+import { useAppStore } from '@/store/app';
+import { formatDateTime as sharedFormatDateTime, toLocalISO } from '@shared/domain/time';
+import { zonedNow } from '@shared/domain/timezone';
 
 export interface ExportColumn {
   header: string;
@@ -54,6 +58,16 @@ export function buildTableHtml(input: {
   rows: Record<string, unknown>[];
   totals?: { label: string; value: string }[];
 }): string {
+  // Center identity and formats come from settings, so every exported report
+  // carries the same logo, school year, date and time format as the app.
+  const logo = useAppStore.getState().bootstrap?.logoDataUrl ?? null;
+  const centerName = settingString('center.name', 'نسق سنتر');
+  const schoolYear = settingString('center.schoolYear', '');
+  const zone = settingString('general.timezone', 'Africa/Cairo');
+  const stamp = sharedFormatDateTime(toLocalISO(zonedNow(zone)), {
+    dateFormat: settingString('general.dateFormat', 'YYYY/MM/DD'),
+    timeFormat: settingString('general.timeFormat', '12h'),
+  });
   const head = input.columns.map((c) => `<th>${escapeHtml(c.header)}</th>`).join('');
   const body =
     input.rows.length === 0
@@ -80,7 +94,11 @@ export function buildTableHtml(input: {
       @page { size: A4; margin: 10mm; }
       * { box-sizing: border-box; }
       body { margin: 0; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; color: #0F2350; font-size: 10pt; }
-      h1 { font-size: 16pt; margin: 0 0 2mm; }
+      .head { display: flex; align-items: center; gap: 4mm; border-bottom: 0.4mm solid #2563EB; padding-bottom: 3mm; margin-bottom: 4mm; }
+      .head .brand { height: 14mm; max-width: 32mm; object-fit: contain; }
+      .head .titles { flex: 1; }
+      h1 { font-size: 16pt; margin: 0 0 1mm; }
+      .meta { color: #64748B; font-size: 8pt; }
       .sub { color: #64748B; font-size: 9pt; margin-bottom: 4mm; }
       table { width: 100%; border-collapse: collapse; }
       thead { display: table-header-group; }
@@ -95,10 +113,16 @@ export function buildTableHtml(input: {
       .totals strong { font-size: 12pt; }
       .footer { margin-top: 6mm; color: #94A3B8; font-size: 8pt; text-align: center; }
     </style></head><body>
-      <h1>${escapeHtml(input.title)}</h1>
+      <div class="head">
+        ${logo ? `<img class="brand" src="${logo}" alt="" />` : ''}
+        <div class="titles">
+          <h1>${escapeHtml(input.title)}</h1>
+          <div class="meta">${escapeHtml(centerName)}${schoolYear ? ` — السنة الدراسية ${escapeHtml(schoolYear)}` : ''}</div>
+        </div>
+      </div>
       ${input.subtitle ? `<div class="sub">${escapeHtml(input.subtitle)}</div>` : ''}
       <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
       ${totals}
-      <div class="footer">نسق سنتر — ${escapeHtml(new Date().toLocaleString('ar-EG'))}</div>
+      <div class="footer">${escapeHtml(centerName)} — ${escapeHtml(stamp)}</div>
     </body></html>`;
 }

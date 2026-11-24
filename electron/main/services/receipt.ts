@@ -33,6 +33,7 @@ export function paymentReceiptHtml(
   settings: SettingsService,
   paymentId: number,
   showAmount: boolean,
+  logoDataUrl: string | null = null,
 ): { html: string; fileName: string } {
   const seed = db
     .prepare(
@@ -70,13 +71,22 @@ export function paymentReceiptHtml(
   const center = settings.getString('center.name');
   const year = settings.getString('center.schoolYear');
   const receiptNo = first.receipt_no ?? first.id;
+  const dateFormat = settings.getString('general.dateFormat');
+  const timeFormat = settings.getString('general.timeFormat');
+  const codeDigits = Math.max(1, Math.min(8, settings.getNumber('students.codeDigits')));
+  const studentCode = String(first.student_code).padStart(codeDigits, '0');
 
   const details: string[] = [`<div class="row"><span>الطالب</span><b>${escapeHtml(first.student_name)}</b></div>`];
-  details.push(`<div class="row"><span>كود الطالب</span><b class="num">${first.student_code}</b></div>`);
+  details.push(`<div class="row"><span>كود الطالب</span><b class="num">${studentCode}</b></div>`);
   if (first.grade_name) details.push(`<div class="row"><span>الصف</span><b>${escapeHtml(first.grade_name)}</b></div>`);
   if (months.length > 0) details.push(`<div class="row"><span>الأشهر</span><b>${months.map(monthLabel).map(escapeHtml).join(' · ')}</b></div>`);
   if (sessions > 0) details.push(`<div class="row"><span>عدد الحصص</span><b class="num">${sessions}</b></div>`);
-  details.push(`<div class="row"><span>التاريخ</span><b class="num">${formatDateTime(first.created_at)}</b></div>`);
+  details.push(
+    `<div class="row"><span>التاريخ</span><b class="num">${formatDateTime(first.created_at, {
+      dateFormat,
+      timeFormat,
+    })}</b></div>`,
+  );
   if (first.user_name) details.push(`<div class="row"><span>المحصِّل</span><b>${escapeHtml(first.user_name)}</b></div>`);
   if (showAmount) details.push(`<div class="row total"><span>المبلغ</span><b>${formatMoney(total)}</b></div>`);
 
@@ -92,6 +102,7 @@ export function paymentReceiptHtml(
   .card { border: 1px solid #D6DEEA; border-radius: 12px; padding: 20px 22px; }
   header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2563EB; padding-bottom: 12px; margin-bottom: 14px; }
   h1 { font-size: 19px; margin: 0; }
+  .logo { height: 46px; max-width: 120px; object-fit: contain; margin-bottom: 6px; }
   .muted { font-size: 11px; color: #64748B; margin-top: 4px; }
   .badge { background: #EFF6FF; color: #1D4ED8; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; }
   .row { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px dashed #E2E8F0; font-size: 13px; }
@@ -105,6 +116,7 @@ export function paymentReceiptHtml(
   <div class="card">
     <header>
       <div>
+        ${logoDataUrl ? `<img class="logo" src="${logoDataUrl}" alt="" />` : ''}
         <h1>${escapeHtml(center)}</h1>
         <div class="muted">إيصال دفع — السنة الدراسية ${escapeHtml(year)}</div>
       </div>

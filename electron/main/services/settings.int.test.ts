@@ -71,3 +71,18 @@ describe('settings — update', () => {
     expect(f.db.prepare("SELECT 1 FROM logs WHERE action='settings.reset'").get()).toBeTruthy();
   });
 });
+
+describe('settings — locked keys (SETTINGS_MATRIX section C)', () => {
+  it('refuses to change a locked setting and keeps its decided value', () => {
+    expect(() => f.settings.update({ 'system.logActions': false }, 1)).toThrow('LOCKED_SETTING:system.logActions');
+    expect(() => f.settings.update({ 'general.language': 'en' }, 1)).toThrow('LOCKED_SETTING:general.language');
+    expect(() => f.settings.update({ 'archive.retentionDays': 30 }, 1)).toThrow('LOCKED_SETTING:archive.retentionDays');
+    expect(f.settings.getBool('system.logActions')).toBe(true);
+    expect(f.settings.getNumber('archive.retentionDays')).toBe(0);
+  });
+
+  it('still saves the unlocked keys in the same batch', () => {
+    const result = f.settings.update({ 'collection.graceDays': 9 }, 1);
+    expect(result.changed).toEqual(['collection.graceDays']);
+  });
+});

@@ -16,6 +16,19 @@ export function settingString(key: string, fallback: string): string {
   return typeof value === 'string' && value !== '' ? value : fallback;
 }
 
+export function settingNumber(key: string, fallback: number): number {
+  const value = settings()[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+/** Reactive number setting for components. */
+export function useSettingNumber(key: string, fallback: number): number {
+  return useAppStore((s) => {
+    const value = s.bootstrap?.settings[key];
+    return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  });
+}
+
 /** Reactive boolean setting for components. */
 export function useSettingBool(key: string, fallback: boolean): boolean {
   return useAppStore((s) => {

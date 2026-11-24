@@ -35,6 +35,8 @@ export interface Bootstrap {
     readOnly: boolean;
   };
   settings: BootstrapSettings;
+  /** Data URL of the uploaded center logo, resolved in main from the profile folder. */
+  logoDataUrl?: string | null;
   permissions: string[];
   deviceId: string;
   needsSetup: boolean;
