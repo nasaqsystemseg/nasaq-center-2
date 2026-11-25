@@ -318,6 +318,14 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     try {
+      // Student photo capture (T-113) needs the camera; no other permission is
+      // granted, and only the app's own window may ask.
+      session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+        callback(permission === 'media' && webContents === mainWindow?.webContents);
+      });
+      session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
+        return permission === 'media' && webContents === mainWindow?.webContents;
+      });
       session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
         const headers = details.responseHeaders ?? {};
         // Production is fully offline: only the app origin may be contacted.

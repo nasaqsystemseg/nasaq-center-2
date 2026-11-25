@@ -174,6 +174,10 @@ export function errorText(error: unknown): string {
       GROUP_NOT_FOUND: 'المجموعة غير موجودة أو غير مرتبطة بهذا الصف',
       DUPLICATE_STUDENT: 'هذا الطالب موجود بالفعل بنفس الاسم والموبايل',
       DUPLICATE_ROW: 'الطالب مكرر داخل الملف نفسه',
+      INVALID_PHOTO_TYPE: 'اختر صورة PNG أو JPG أو WebP فقط',
+      PHOTO_TOO_LARGE: 'حجم الصورة أكبر من 2 ميجابايت',
+      INVALID_PHOTO: 'ملف الصورة غير صالح — اختر صورة أخرى',
+      INVALID_PHOTO_SIZE: 'الصورة غير صالحة بعد التصغير — اختر صورة أخرى',
     };
     const base = error.code.split(':')[0] ?? error.code;
     return map[base] ?? error.message ?? 'حدث خطأ غير متوقع';

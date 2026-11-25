@@ -30,7 +30,7 @@ Fill `Result` (PASS/FAIL/ACCEPTED), `Evidence` (test name or screenshot path) an
 | J3-05 | Students | Pause and resume a student with reason | Status chip changes; excluded from absences while paused | PASS | `docs/review/EVIDENCE/T-105.md`; `students.int.test.ts` «students.setStatus — pause and resume with a reason» (3 cases); `journey.spec.ts` step 17 (⋮ → إيقاف → سبب → تفعيل) |
 | J3-06 | Students | Archive a student | Disappears from default list; code never reused | | |
 | J3-07 | Students | Import Excel with 20 rows incl. duplicates/errors | Preview shows row errors; atomic import; template downloads | PASS | `docs/review/EVIDENCE/T-066.md`; `studentImport.int.test.ts` (13 cases: duplicates, atomic failure, limit, redaction, template round-trip); `studentImport.ipc.int.test.ts` (permissions/redaction/template); `journey.spec.ts` step 21 imports a CSV and registers the imported student |
-| J3-08 | Students | Add photo (file) | Stored in profile folder; shown on cards | | |
+| J3-08 | Students | Add photo (file) | Stored in profile folder; shown on cards | PASS | `docs/review/EVIDENCE/T-113.md`; `studentPhotos.test.ts` (8 cases: type, 2 MB, 512 px, traversal, symlink, removal); `studentPhotos.ipc.int.test.ts` (5 cases: stage, attach, replace/remove, path refusal, orphan cleanup); `journey.spec.ts` step 4b uploads a 600×400 PNG and sees a ≤512 px image on the row, the panel and the attendance card |
 | J4-01 | Session | Groups → start today's session | State «شغالة دلوقت»; roster snapshot taken | | |
 | J4-02 | Attendance | Enter member code, Enter | Registered; sound if enabled; focus back to input | | |
 | J4-03 | Attendance | Enter same code again | «مسجل بالفعل» | | |

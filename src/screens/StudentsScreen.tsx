@@ -12,6 +12,7 @@ import { Banner } from '@/components/ui/feedback';
 import { StudentPanel } from '@/components/students/StudentPanel';
 import { StudentForm } from '@/components/students/StudentForm';
 import { StudentImportDialog } from '@/components/students/StudentImportDialog';
+import { StudentAvatar } from '@/components/students/StudentAvatar';
 import { PaymentDialog } from '@/components/payments/PaymentDialog';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
 import { invoke, useQuery, ApiError } from '@/services/api';
@@ -239,6 +240,7 @@ export function StudentsScreen() {
       header: 'الاسم',
       render: (row) => (
         <div className="flex items-center gap-2">
+          <StudentAvatar studentId={row.id} photoPath={row.photoPath} name={row.name} size={28} testId="student-avatar-img" />
           <span className="font-semibold text-ink-strong">{row.name}</span>
           {row.highAbsence && <Chip color="danger" size="sm">غياب عالٍ</Chip>}
           {row.status === 'paused' && <Chip color="warning" size="sm">موقوف</Chip>}

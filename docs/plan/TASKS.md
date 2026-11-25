@@ -539,9 +539,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-113 — Student photo (file and camera)
 - Pts: 3 | Gate: G5 | Deps: T-101 | Spec: 8.3 | Image: s03, s05
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
 - Defect F-14. Upload from file and camera capture in the student form; validate type/size (≤2 MB), downscale to 512 px, store in the profile folder (not the DB), show in cards/panels/attendance card with initials fallback, include in backups or document exclusion; path-safety tests; clear Arabic camera-permission messages.
+- Delivered 2026-11-25: `studentPhotos.ts` rejects anything that is not PNG/JPEG/WebP under 2 MB, stores only generated names under `<userData>/student-photos` and refuses traversal, absolute paths and symlinks; `photoImage.ts` decodes and downscales with Electron's bundled `nativeImage` (long edge 512 px) in main. `students.photoStage` returns the stored name plus a preview data URL, `students.photo` returns a data URL by id, and create/update take `photoFileName`/`removePhoto` (never a path) while deleting the replaced file. `StudentAvatar` renders the photo with the initials fallback on the students table, the side panel and the attendance card; `StudentForm` offers file upload and camera capture with Arabic permission messages and keeps the initials avatar when the camera is denied. Photos are documented as outside the database snapshot. 8 service tests (magic bytes, 2 MB, 512 px, traversal/absolute/`photo-..`, symlink, removal), 5 IPC tests (stage, attach, replace/remove, path refusal, orphan cleanup, attendance card) and a fresh-profile e2e step that uploads a 600×400 PNG and asserts the stored image is ≤512 px on the list, panel and attendance card. Evidence: `docs/review/EVIDENCE/T-113.md`; FVM J3-08 PASS; DEVIATIONS D-007 FIXED; decision C-033.
 
 ### T-114 — Settings import/export and change-log card
 - Pts: 3 | Gate: G5 | Deps: T-108 | Spec: 8.13 | Image: s13

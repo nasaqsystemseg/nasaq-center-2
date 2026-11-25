@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { PNG } from 'pngjs';
 import { completeFirstRun, goTo, launchFresh } from './profile';
 
 /**
@@ -75,6 +76,32 @@ test('a new center can operate a full day from an empty profile', async () => {
     await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
     await expect(page.getByText('1001').first()).toBeVisible();
 
+    // 4b. Student photo (T-113): a picked 600×400 PNG is decoded in main,
+    // downscaled to 512 px and shown on the list, the panel and the attendance
+    // card; without a photo the initials avatar stays.
+    await page.keyboard.press('Escape');
+    const photoPng = new PNG({ width: 600, height: 400 });
+    for (let i = 0; i < photoPng.data.length; i += 4) {
+      photoPng.data[i] = 40;
+      photoPng.data[i + 1] = 120;
+      photoPng.data[i + 2] = 200;
+      photoPng.data[i + 3] = 255;
+    }
+    const photoBuffer = PNG.sync.write(photoPng);
+    await page
+      .getByRole('row', { name: /طالب الاختبار/ })
+      .getByRole('button', { name: 'تعديل' })
+      .click();
+    await page.getByTestId('student-photo-input').setInputFiles({ name: 'student.png', mimeType: 'image/png', buffer: photoBuffer });
+    await expect(page.getByTestId('student-photo-preview')).toBeVisible();
+    await page.getByRole('button', { name: 'حفظ التعديلات' }).click();
+    const listAvatar = page.getByTestId('student-avatar-img').first();
+    await expect(listAvatar).toBeVisible();
+    expect(await listAvatar.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeLessThanOrEqual(512);
+    await page.getByRole('row', { name: /طالب الاختبار/ }).click();
+    await expect(page.getByTestId('panel-photo-img')).toBeVisible();
+    await page.keyboard.press('Escape');
+
     // 5. Start today's session from the Groups screen.
     await goTo(page, 'groups');
     await page.getByTestId('session-card').filter({ hasText: 'مجموعة الاختبار' }).first().click();
@@ -87,6 +114,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     await attendanceCode.fill('1001');
     await attendanceCode.press('Enter');
     await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
+    await expect(page.getByTestId('attendance-photo-img')).toBeVisible();
     await page.getByRole('button', { name: 'تسجيل حضور' }).click();
     await expect(page.getByText('آخر تسجيل', { exact: true })).toBeVisible();
 

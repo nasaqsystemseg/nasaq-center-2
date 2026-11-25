@@ -26,6 +26,7 @@ import { settingBool } from '@/lib/settings';
 import type { Exemption, StudentDetail } from '@shared/types';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
 import { ExemptionDialog } from '@/components/payments/ExemptionDialog';
+import { StudentAvatar } from '@/components/students/StudentAvatar';
 
 const TABS = [
   { key: 'data', label: 'البيانات', icon: <User size={16} /> },
@@ -155,6 +156,13 @@ export function StudentPanel({
 
           {tab === 'data' && (
             <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <StudentAvatar studentId={data.id} photoPath={data.photoPath} name={data.name} size={56} testId="panel-photo-img" />
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-ink-strong">{data.name}</div>
+                  <div className="num mt-0.5 text-[11px] text-ink-muted">كود {formatCode(data.code)}</div>
+                </div>
+              </div>
               <Card>
                 <CardHeader title="البيانات الأساسية" />
                 <div className="grid grid-cols-2 gap-x-4 gap-y-4 p-4">

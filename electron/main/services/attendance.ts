@@ -16,6 +16,7 @@ export interface StudentCard {
   gradeName: string | null;
   groupId: number | null;
   groupName: string | null;
+  photoPath: string | null;
   inSession: boolean;
   inGroup: boolean;
   paymentState: string;
@@ -62,6 +63,7 @@ export function getSessionStudentCard(
     gradeName: student.grade_name,
     groupId: student.group_id,
     groupName: student.group_name,
+    photoPath: student.photo_path,
     inSession,
     inGroup,
     paymentState: payment.state,

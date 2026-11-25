@@ -23,6 +23,7 @@ import { Keypad } from '@/components/ui/keypad';
 import { Tabs } from '@/components/ui/tabs';
 import { Skeleton, ErrorState, EmptyState, Banner } from '@/components/ui/feedback';
 import { StudentPanel } from '@/components/students/StudentPanel';
+import { StudentAvatar } from '@/components/students/StudentAvatar';
 import { PaymentDialog } from '@/components/payments/PaymentDialog';
 import { HandoutDialog } from '@/components/handouts/HandoutDialog';
 import { useQuery, invoke } from '@/services/api';
@@ -48,6 +49,7 @@ interface StudentCard {
   gradeName: string | null;
   groupId: number | null;
   groupName: string | null;
+  photoPath: string | null;
   inSession: boolean;
   inGroup: boolean;
   paymentState: 'paid' | 'due' | 'late' | 'exempt' | 'not_due';
@@ -519,9 +521,7 @@ export function AttendanceScreen() {
                   {card ? (
                     <div className="animate-fade">
                       <div className="flex items-start gap-3">
-                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-neutral-bg text-ink-faint">
-                          <Users size={30} />
-                        </div>
+                        <StudentAvatar studentId={card.studentId} photoPath={card.photoPath} name={card.name} size={64} testId="attendance-photo-img" />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-xl font-extrabold text-ink-strong">{card.name}</h3>

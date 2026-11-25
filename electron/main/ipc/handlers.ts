@@ -12,10 +12,14 @@ import { registerLogoHandlers } from './logo';
  * Single registration point. Every IPC channel must live in one of these
  * modules so the security audit (T-073) can enumerate them.
  */
-export function registerHandlers(registry: IpcRegistry): void {
+export function registerHandlers(
+  registry: IpcRegistry,
+  /** Test-only override for the Electron image decoder (see studentPhotos IPC tests). */
+  normalizePhoto?: (buffer: Buffer) => Buffer | Promise<Buffer>,
+): void {
   registerCoreHandlers(registry);
   registerUserHandlers(registry);
-  registerStudentHandlers(registry);
+  registerStudentHandlers(registry, normalizePhoto);
   registerPaymentHandlers(registry);
   registerOperationsHandlers(registry);
   registerAnalyticsHandlers(registry);

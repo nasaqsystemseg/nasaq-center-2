@@ -11,6 +11,7 @@ import {
   setStudentStatus,
   moveStudentsToGroup,
   findStudentByCode,
+  getStudentRow,
 } from '../services/students';
 import { listGroups, getGroup, createGroup, updateGroup, archiveGroup, generateSessionsForRange, ensureSessionsForDate } from '../services/groups';
 import {
@@ -42,10 +43,16 @@ import {
   IMPORT_FIELDS,
   type ImportField,
 } from '../services/studentImport';
+import { assertPhotoInput, isValidStoredPhoto, readStudentPhotoDataUrl, removeStudentPhoto, storePhotoFile } from '../services/studentPhotos';
+import { normalizePhotoToPng } from '../services/photoImage';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function registerStudentHandlers(registry: IpcRegistry): void {
+export function registerStudentHandlers(
+  registry: IpcRegistry,
+  /** Injected so integration tests can run without Electron's image decoder. */
+  normalizePhoto: (buffer: Buffer) => Buffer | Promise<Buffer> = normalizePhotoToPng,
+): void {
   registry.add('grades.list', {
     input: z.object({ includeInactive: z.boolean().optional() }).optional(),
     output: unknownOutput,
@@ -158,7 +165,8 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
       gradeId: z.number().int().positive(),
       groupId: z.number().int().positive().nullable().optional(),
       notes: z.string().max(2000).nullable().optional(),
-      photoPath: z.string().max(500).nullable().optional(),
+      /** Stored name returned by students.photoStage, never a caller path. */
+      photoFileName: z.string().max(80).nullable().optional(),
       registeredAt: z.string().max(30).optional(),
       overrideCapacity: z.boolean().optional(),
     }),
@@ -166,12 +174,26 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
     permission: 'students.create',
     write: true,
     handler: (ctx, input) => {
-      const { overrideCapacity, ...data } = input;
-      const result = createStudent(ctx.db, ctx.settings, ctx.user!, data, ctx.now(), overrideCapacity ?? false);
-      return {
-        student: redactStudentDetail(result.student, hasPermission(ctx.db, ctx.user, 'money_view'), hasPermission(ctx.db, ctx.user, 'phone_view')),
-        capacityWarning: result.capacityWarning,
-      };
+      const { overrideCapacity, photoFileName, ...data } = input;
+      if (photoFileName != null && !isValidStoredPhoto(ctx.paths.userData, photoFileName)) throw new Error('INVALID_PHOTO');
+      try {
+        const result = createStudent(
+          ctx.db,
+          ctx.settings,
+          ctx.user!,
+          { ...data, photoPath: photoFileName ?? null },
+          ctx.now(),
+          overrideCapacity ?? false,
+        );
+        return {
+          student: redactStudentDetail(result.student, hasPermission(ctx.db, ctx.user, 'money_view'), hasPermission(ctx.db, ctx.user, 'phone_view')),
+          capacityWarning: result.capacityWarning,
+        };
+      } catch (error) {
+        // Nothing was saved, so the freshly staged file must not stay behind.
+        if (photoFileName) removeStudentPhoto(ctx.paths.userData, photoFileName);
+        throw error;
+      }
     },
   });
 
@@ -183,16 +205,73 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
       gradeId: z.number().int().positive().optional(),
       groupId: z.number().int().positive().nullable().optional(),
       notes: z.string().max(2000).nullable().optional(),
-      photoPath: z.string().max(500).nullable().optional(),
+      /** Stored name returned by students.photoStage, never a caller path. */
+      photoFileName: z.string().max(80).nullable().optional(),
+      /** Removes the current photo and falls back to the initials avatar. */
+      removePhoto: z.boolean().optional(),
       overrideCapacity: z.boolean().optional(),
     }),
     output: unknownOutput,
     permission: 'students.edit',
     write: true,
     handler: (ctx, input) => {
-      const { id, overrideCapacity, ...changes } = input;
-      const detail = updateStudent(ctx.db, ctx.settings, ctx.user!, id, changes, ctx.now(), overrideCapacity ?? false);
-      return redactStudentDetail(detail, hasPermission(ctx.db, ctx.user, 'money_view'), hasPermission(ctx.db, ctx.user, 'phone_view'));
+      const { id, overrideCapacity, photoFileName, removePhoto, ...changes } = input;
+      if (photoFileName != null && !isValidStoredPhoto(ctx.paths.userData, photoFileName)) throw new Error('INVALID_PHOTO');
+      const previous = getStudentRow(ctx.db, id)?.photo_path ?? null;
+      const photoPath = removePhoto ? null : photoFileName ?? undefined;
+      try {
+        const detail = updateStudent(
+          ctx.db,
+          ctx.settings,
+          ctx.user!,
+          id,
+          { ...changes, ...(photoPath === undefined ? {} : { photoPath }) },
+          ctx.now(),
+          overrideCapacity ?? false,
+        );
+        if (photoPath !== undefined && previous && previous !== photoPath) {
+          removeStudentPhoto(ctx.paths.userData, previous);
+        }
+        return redactStudentDetail(detail, hasPermission(ctx.db, ctx.user, 'money_view'), hasPermission(ctx.db, ctx.user, 'phone_view'));
+      } catch (error) {
+        if (photoFileName) removeStudentPhoto(ctx.paths.userData, photoFileName);
+        throw error;
+      }
+    },
+  });
+
+  registry.add('students.photo', {
+    input: idInput,
+    output: unknownOutput,
+    permission: 'page.students',
+    readOnlyAllowed: true,
+    handler: (ctx, input) => {
+      const row = ctx.db.prepare('SELECT photo_path FROM students WHERE id=?').get(input.id) as
+        | { photo_path: string | null }
+        | undefined;
+      if (!row) throw new Error('NOT_FOUND:student');
+      return { dataUrl: readStudentPhotoDataUrl(ctx.paths.userData, row.photo_path) };
+    },
+  });
+
+  registry.add('students.photoStage', {
+    input: z.object({
+      // ≤2 MB of PNG/JPEG/WebP, base64-encoded by the renderer picker or camera.
+      data: z.string().min(4).max(4_000_000),
+    }),
+    output: unknownOutput,
+    permission: 'page.students',
+    write: true,
+    // Decoding is async (Electron is imported lazily) and the handler writes a
+    // file, not a row, so it owns its own execution.
+    manualTransaction: true,
+    handler: async (ctx, input) => {
+      if (!hasPermission(ctx.db, ctx.user, 'students.create') && !hasPermission(ctx.db, ctx.user, 'students.edit')) {
+        throw new Error('FORBIDDEN:students.photo');
+      }
+      const buffer = Buffer.from(input.data, 'base64');
+      assertPhotoInput(buffer);
+      return storePhotoFile(ctx.paths.userData, await normalizePhoto(buffer), ctx.now());
     },
   });
 
