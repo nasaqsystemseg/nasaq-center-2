@@ -40,6 +40,18 @@ describe('payments.register — monthly mode', () => {
     expect(studentPaidMonths(f.db, student.id)).toEqual(['2026-01']);
   });
 
+  it('collects three months under one receipt number', () => {
+    const student = f.students[0]!;
+
+    const result = pay(student.id, 3);
+
+    expect(result.months).toEqual(['2026-01', '2026-02', '2026-03']);
+    expect(result.paymentIds).toHaveLength(3);
+    expect(result.amountCents).toBe(150000);
+    expect(result.receiptNo).toBe(1);
+    expect(studentPaidMonths(f.db, student.id)).toEqual(['2026-01', '2026-02', '2026-03']);
+  });
+
   it('writes the payment row and the audit log in one transaction', () => {
     const student = f.students[0]!;
     const result = pay(student.id);

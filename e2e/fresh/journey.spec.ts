@@ -361,7 +361,12 @@ test('a new center can operate a full day from an empty profile', async () => {
 
     await goTo(page, 'attendance');
     await page.getByTestId('attendance-add-open').click();
-    await page.getByTestId('attendance-add-search').fill('1002');
+    const addDialog = page.getByRole('dialog').filter({ hasText: 'إضافة تسجيل' });
+    await expect(addDialog).toBeVisible();
+    await addDialog.getByTestId('attendance-add-search').fill('1002');
+    // The confirm button enables once the typed code is valid; waiting on it
+    // avoids racing the dialog's first render after the screen reload.
+    await expect(page.getByTestId('attendance-add-confirm')).toBeEnabled();
     await page.getByTestId('attendance-add-confirm').click();
     await expect(page.getByText(/تمت إضافة تسجيل/)).toBeVisible();
 

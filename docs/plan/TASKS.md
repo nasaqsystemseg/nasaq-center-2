@@ -560,10 +560,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-116 — Feature verification matrix on an empty profile
 - Pts: 8 | Gate: G5 | Deps: T-101, T-102, T-103, T-104, T-105, T-106, T-107, T-108, T-111, T-066, T-113, T-114, T-115 | Spec: all | Image: all
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
-- Execute every row of `docs/review/FVM.md` against the built app starting from an EMPTY profile (automate with Playwright wherever possible, drive by hand through the UI otherwise) and fill the Result column with PASS/FAIL, evidence path and date. Every FAIL becomes a BUGS.md row, is fixed with a regression test, and the row is re-run. The task ends only when the matrix is 100% PASS or each remaining row is an accepted deviation with the owner-hardware reason.
-- This task exists because earlier verification used seeded data and service-level tests only.
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- Result: `docs/review/FVM.md` filled for all 87 rows on 2026-11-25 — 84 PASS, 3 ACCEPTED (J10-03 printed-card decoding on owner hardware; J17-01 offline keygen window under the release key; J18-01 visual scoring owned by T-117/T-118). New `e2e/fresh/matrix.spec.ts` (5 tests) covers exams create/entry/validation, special day + cancelled day, collection wrong-grade/paid-month, restart/login guard and F2/F3/F4/Ctrl+K/Esc; the fresh journey, groups and first-run specs were re-run. One flaky attendance-add race in the journey was made deterministic; no product bug found (BUGS.md unchanged). `npm run verify` green (24/137 unit, 29/282 integration); fresh e2e 7/7. Evidence: `docs/review/EVIDENCE/T-116.md`; decision C-036.
+- This task existed because earlier verification used seeded data and service-level tests only.
 
 ### T-117 — Independent review, coverage, per-axis visual scores
 - Pts: 5 | Gate: G5 | Deps: T-116 | Spec: docs/review/CHECKLISTS.md | Image: all
