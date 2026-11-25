@@ -553,9 +553,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-115 — Attendance and archive UI details
 - Pts: 3 | Gate: G5 | Deps: T-103 | Spec: 5.6, 8.5, 8.6 | Image: s05, s06
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
 - Defects F-16..F-18. (a) Makeup registration offers an optional «ربط بحصة غياب» chooser (service already supports makesUpSessionId). (b) Attendance student panel shows the «حالة الطالب في هذه الحصة» chip. (c) Archive day dots: green with sessions, faded grey none, orange edits after end, document icon notes — verify each and fix.
+- Delivered 2026-11-25: `listMakeupCandidates` returns a student's active, unlinked absences newest first and the new `attendance.makeupOptions` channel exposes it under `page.attendance`; the outside-group warning card now offers «ربط بحصة غياب سابقة (اختياري)» and sends `makesUpSessionId` with the makeup registration, while the link stays optional when no absence exists. `StudentPanel` accepts a `contextChip` and the attendance screen passes «حالة الطالب في هذه الحصة» (حضر / غائب / متأخر / تعويض / لم يسجل), updated after each registration. Archive: `archiveDays` now returns every day of the month up to today (grey «0 حصص» days), counts only post-end edits (`attendance.update/add/cancel`, `sessions.edit*`) so ordinary registration stays green, drops the old red absence dot in favour of the spec's green/grey/orange, and exposes `hasNotes` (cancelled registration or linked makeup) with a document icon. 2 new attendance service tests (candidates ordering/link/cancel), 2 IPC tests (options, cross-student link refusal, permission), 2 archive tests (green vs edited, notes, grey/future days), 2 component tests (chooser sends the link; optional without candidates) and journey assertions for the panel chip, grey day, orange edited day and notes icon. Evidence: `docs/review/EVIDENCE/T-115.md`; FVM J4-04 and J9-01 PASS; decision C-035.
 
 ### T-116 — Feature verification matrix on an empty profile
 - Pts: 8 | Gate: G5 | Deps: T-101, T-102, T-103, T-104, T-105, T-106, T-107, T-108, T-111, T-066, T-113, T-114, T-115 | Spec: all | Image: all

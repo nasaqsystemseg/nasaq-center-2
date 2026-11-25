@@ -15,9 +15,21 @@ export interface ArchiveDay {
   status: 'has-sessions' | 'empty' | 'edited';
 }
 
-export function archiveDays(db: DB, month: string): ArchiveDay[] {
+/**
+ * Every day of the month up to today (newest first), so the list can show the
+ * grey «no sessions» days the reference image has. `edits` counts post-end
+ * changes only (registering during a running session is normal operation, not
+ * an edit), and `hasNotes` marks a day whose registrations carry a note worth
+ * reviewing: a cancellation reason or a makeup linked to an absence. The
+ * schema has no free-text day note, so the icon reflects those records.
+ */
+export function archiveDays(db: DB, month: string, now: Date = new Date()): ArchiveDay[] {
   const from = startOfMonth(month);
-  const to = endOfMonth(month);
+  const monthEnd = endOfMonth(month);
+  const today = todayDateOnly(now);
+  const to = today < monthEnd ? today : monthEnd;
+  if (from > to) return [];
+
   const rows = db
     .prepare(
       `SELECT se.date,
@@ -27,26 +39,44 @@ export function archiveDays(db: DB, month: string): ArchiveDay[] {
               SUM(CASE WHEN a.type='makeup' AND a.cancelled_at IS NULL THEN 1 ELSE 0 END) AS makeup
        FROM sessions se LEFT JOIN attendances a ON a.session_id=se.id
        WHERE se.date BETWEEN ? AND ?
-       GROUP BY se.date ORDER BY se.date DESC`,
+       GROUP BY se.date`,
     )
-    .all(from, to) as { date: string; sessions: number; present: number; absent: number; makeup: number }[];
+    .all(from, to) as { date: string; sessions: number; present: number | null; absent: number | null; makeup: number | null }[];
   const editRows = db
     .prepare(
       `SELECT substr(at,1,10) AS date, COUNT(*) AS n FROM logs
-       WHERE (action LIKE 'attendance.%' OR action LIKE 'sessions.edit%') AND at BETWEEN ? AND ?
+       WHERE at BETWEEN ? AND ?
+         AND (action IN ('attendance.update','attendance.add','attendance.cancel') OR action LIKE 'sessions.edit%')
        GROUP BY substr(at,1,10)`,
     )
     .all(`${from}T00:00:00`, `${to}T23:59:59`) as { date: string; n: number }[];
+  const noteRows = db
+    .prepare(
+      `SELECT DISTINCT se.date FROM attendances a JOIN sessions se ON se.id=a.session_id
+       WHERE se.date BETWEEN ? AND ? AND (a.cancelled_at IS NOT NULL OR a.makes_up_session_id IS NOT NULL)`,
+    )
+    .all(from, to) as { date: string }[];
   const edits = new Map(editRows.map((r) => [r.date, r.n]));
-  return rows.map((r) => {
-    const editCount = edits.get(r.date) ?? 0;
-    return {
-      ...r,
+  const notes = new Set(noteRows.map((r) => r.date));
+  const byDate = new Map(rows.map((r) => [r.date, r]));
+
+  const out: ArchiveDay[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    const row = byDate.get(date);
+    const editCount = edits.get(date) ?? 0;
+    const sessions = row?.sessions ?? 0;
+    out.push({
+      date,
+      sessions,
+      present: row?.present ?? 0,
+      absent: row?.absent ?? 0,
+      makeup: row?.makeup ?? 0,
       edits: editCount,
-      hasNotes: false,
-      status: editCount > 0 ? 'edited' : 'has-sessions',
-    };
-  });
+      hasNotes: notes.has(date),
+      status: editCount > 0 ? 'edited' : sessions > 0 ? 'has-sessions' : 'empty',
+    });
+  }
+  return out.reverse();
 }
 
 export interface DayDetail {

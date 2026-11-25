@@ -336,6 +336,34 @@ export function undoLastRegistration(db: DB, actor: SessionUser, sessionId: numb
   return last.id;
 }
 
+export interface MakeupCandidate {
+  /** The absence registration id, which is what `makesUpSessionId` stores. */
+  attendanceId: number;
+  sessionId: number;
+  date: string;
+  groupName: string | null;
+  startTime: string;
+}
+
+/**
+ * Absences a student can still make up: active, absent, not already covered by
+ * another makeup registration (SPEC 5.6, 8.5). Most recent first.
+ */
+export function listMakeupCandidates(db: DB, studentId: number, limit = 20): MakeupCandidate[] {
+  return db
+    .prepare(
+      `SELECT a.id AS attendanceId, se.id AS sessionId, se.date, gr.name AS groupName, se.start_time AS startTime
+       FROM attendances a JOIN sessions se ON se.id=a.session_id
+       LEFT JOIN groups gr ON gr.id=se.group_id
+       WHERE a.student_id=? AND a.status='absent' AND a.cancelled_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM attendances m WHERE m.makes_up_session_id=a.id AND m.cancelled_at IS NULL
+         )
+       ORDER BY se.date DESC, se.start_time DESC LIMIT ?`,
+    )
+    .all(studentId, limit) as MakeupCandidate[];
+}
+
 export function sessionCounters(db: DB, sessionId: number): { present: number; absent: number; makeup: number; notYet: number; total: number } {
   const summary = getSessionSummary(db, sessionId);
   const registered = (

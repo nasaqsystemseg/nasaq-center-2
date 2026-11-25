@@ -73,10 +73,10 @@ const ACTION_LABEL: Record<string, string> = {
   'sessions.edit': 'تعديل حصة',
 };
 
+/** SPEC 8.6: green = has sessions, faded grey = no sessions, orange = post-end edits. */
 function statusMeta(day: ArchiveDay) {
   if (day.sessions === 0) return { dot: 'bg-ink-faint', chip: 'neutral' as const };
   if (day.edits > 0) return { dot: 'bg-warning', chip: 'warning' as const };
-  if (day.absent > day.present / 2) return { dot: 'bg-danger', chip: 'danger' as const };
   return { dot: 'bg-success', chip: 'success' as const };
 }
 
@@ -256,6 +256,9 @@ export function ArchiveScreen() {
                   <button
                     key={item.date}
                     type="button"
+                    data-testid={`archive-day-${item.date}`}
+                    data-empty={item.sessions === 0 ? 'true' : undefined}
+                    data-status={item.status}
                     onClick={() => setDate(item.date)}
                     className={`mb-1 flex w-full items-center justify-between gap-2 rounded-[9px] border px-2.5 py-2 text-right transition-colors ${
                       active ? 'border-primary-600 bg-primary-50/70' : 'border-transparent hover:bg-neutral-bg'
@@ -266,8 +269,13 @@ export function ArchiveScreen() {
                       <span className="num block text-[9px] text-ink-faint">{formatDateLong(item.date)}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5">
-                      <span className={`h-2 w-2 rounded-full ${meta.dot}`} />
+                      <span className={`h-2 w-2 rounded-full ${meta.dot}`} data-testid="archive-day-dot" />
                       <span className="text-[10px] font-semibold text-ink-muted">{item.sessions} حصص</span>
+                      {item.hasNotes && (
+                        <span data-testid="archive-day-notes" title="ملاحظات على تسجيلات اليوم">
+                          <FileText size={13} className="text-ink-muted" />
+                        </span>
+                      )}
                     </span>
                   </button>
                 );

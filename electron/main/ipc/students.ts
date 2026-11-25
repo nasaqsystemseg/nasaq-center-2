@@ -33,6 +33,7 @@ import {
   cancelAttendance,
   undoLastRegistration,
   sessionCounters,
+  listMakeupCandidates,
 } from '../services/attendance';
 import { dateOnly, idInput, redactSessionDetail, redactStudentDetail, redactStudentItem, timeOnly, unknownOutput } from './shared';
 import {
@@ -559,6 +560,13 @@ export function registerStudentHandlers(
       updateAttendance(ctx.db, ctx.settings, ctx.user!, id, changes, ctx.now());
       return { updated: true };
     },
+  });
+
+  registry.add('attendance.makeupOptions', {
+    input: z.object({ studentId: z.number().int().positive() }),
+    output: unknownOutput,
+    permission: 'page.attendance',
+    handler: (ctx, input) => listMakeupCandidates(ctx.db, input.studentId),
   });
 
   registry.add('attendance.add', {

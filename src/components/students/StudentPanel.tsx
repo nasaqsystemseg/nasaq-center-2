@@ -51,10 +51,13 @@ export function StudentPanel({
   onPay,
   onArchive,
   onChanged,
+  contextChip,
 }: {
   studentId: number | null;
   open: boolean;
   onClose: () => void;
+  /** Attendance screen: «حالة الطالب في هذه الحصة» above the tabs. */
+  contextChip?: { color: 'success' | 'warning' | 'danger' | 'purple' | 'neutral' | 'primary'; label: string } | null;
   onEdit: (student: StudentDetail) => void;
   onPay: (student: StudentDetail) => void;
   onArchive: (student: StudentDetail) => void;
@@ -152,6 +155,13 @@ export function StudentPanel({
       {!loading && error && <ErrorState message={errorText(error)} onRetry={reload} />}
       {!loading && data && (
         <div className="-mt-2">
+          {contextChip && (
+            <div className="mb-3 flex" data-testid="panel-session-status">
+              <Chip color={contextChip.color} size="sm">
+                {contextChip.label}
+              </Chip>
+            </div>
+          )}
           <Tabs items={TABS} value={tab} onChange={setTab} className="mb-4" />
 
           {tab === 'data' && (

@@ -21,6 +21,7 @@ import { Chip, PaymentChip } from '@/components/ui/chip';
 import { BigCodeInput } from '@/components/ui/big-code-input';
 import { Keypad } from '@/components/ui/keypad';
 import { Tabs } from '@/components/ui/tabs';
+import { Select } from '@/components/ui/input';
 import { Skeleton, ErrorState, EmptyState, Banner } from '@/components/ui/feedback';
 import { StudentPanel } from '@/components/students/StudentPanel';
 import { StudentAvatar } from '@/components/students/StudentAvatar';
@@ -28,7 +29,7 @@ import { PaymentDialog } from '@/components/payments/PaymentDialog';
 import { HandoutDialog } from '@/components/handouts/HandoutDialog';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { errorText, formatCode, formatDateLong, formatMoney, formatTime12, percent, today } from '@/lib/format';
+import { errorText, formatCode, formatDateLong, formatDateShort, formatMoney, formatTime12, percent, today } from '@/lib/format';
 import { askAdminPassword, playTone, settingBool, useSettingBool } from '@/lib/settings';
 import { AddAttendanceDialog, EditAttendanceDialog } from '@/components/attendance/AttendanceEditDialogs';
 import type { AttendanceRow, SessionDetail, SessionListItem } from '@shared/types';
@@ -58,6 +59,14 @@ interface StudentCard {
   hasReservedHandout: boolean;
   alreadyRegistered: boolean;
   warnings: string[];
+}
+
+interface MakeupCandidate {
+  attendanceId: number;
+  sessionId: number;
+  date: string;
+  groupName: string | null;
+  startTime: string;
 }
 
 interface AlertRow {
@@ -110,6 +119,7 @@ export function AttendanceScreen() {
   const [payStudent, setPayStudent] = useState<PayTarget | null>(null);
   const [handoutStudent, setHandoutStudent] = useState<{ id: number; name: string; code: number; gradeId: number | null; gradeName?: string | null; action: HandoutAction } | null>(null);
   const [last, setLast] = useState<{ name: string; code: number; status: string; at: string } | null>(null);
+  const [makeupSource, setMakeupSource] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -134,6 +144,17 @@ export function AttendanceScreen() {
   const selected = sessions?.find((s) => s.id === sessionId) ?? null;
   const editMode = selected?.status === 'finished' && canEditAfterEnd;
   const entryLocked = !canRegister || selected?.status === 'cancelled' || (selected?.status === 'finished' && !canEditAfterEnd);
+  // A student outside the group can be registered as a makeup and optionally
+  // linked to one of their real absences (SPEC 5.6 / 8.5).
+  const makeupOptionsEnabled = Boolean(card && !card.inGroup && !card.inSession && makeupEnabled);
+  const { data: makeupOptionsData } = useQuery<MakeupCandidate[]>(
+    'attendance.makeupOptions',
+    { studentId: card?.studentId ?? 0 },
+    [card?.studentId],
+    makeupOptionsEnabled,
+  );
+  const makeupOptions = makeupOptionsData ?? [];
+
   const smartAlerts = useMemo(
     () => (alertsData?.items ?? []).filter((a) => a.type === 'absence' || a.type === 'info').slice(0, 3),
     [alertsData],
@@ -154,6 +175,7 @@ export function AttendanceScreen() {
   useEffect(() => {
     setCard(null);
     setCardError(null);
+    setMakeupSource('');
     if (!sessionId || code.trim().length < 3) return;
     let alive = true;
     const timer = window.setTimeout(() => {
@@ -176,7 +198,7 @@ export function AttendanceScreen() {
     };
   }, [code, sessionId]);
 
-  const register = async (options: { makeup?: boolean; late?: boolean } = {}) => {
+  const register = async (options: { makeup?: boolean; late?: boolean; makesUpSessionId?: number } = {}) => {
     if (!sessionId || !card || busy) return;
     const makeup = options.makeup ?? false;
     if (makeup && !makeupEnabled) {
@@ -215,6 +237,7 @@ export function AttendanceScreen() {
           sessionId,
           code: card.code,
           makeup: makeup || undefined,
+          makesUpSessionId: options.makesUpSessionId,
           late: options.late || undefined,
           adminPassword,
         });
@@ -230,6 +253,7 @@ export function AttendanceScreen() {
       setCode('');
       setCard(null);
       setCardError(null);
+      setMakeupSource('');
       refreshAll();
       resetFocus();
     } catch (err) {
@@ -350,6 +374,34 @@ export function AttendanceScreen() {
           ? { color: 'neutral' as const, label: 'منتهية' }
           : { color: 'danger' as const, label: 'ملغية' }
     : null;
+
+  // «حالة الطالب في هذه الحصة» chip at the top of the student panel.
+  const panelAttendance =
+    studentId != null ? (detail?.attendances ?? []).find((row) => row.studentId === studentId && !row.cancelledAt) : undefined;
+  const panelSessionChip =
+    studentId != null && detail
+      ? panelAttendance
+        ? {
+            color:
+              panelAttendance.type === 'makeup'
+                ? ('purple' as const)
+                : panelAttendance.status === 'absent'
+                  ? ('danger' as const)
+                  : panelAttendance.status === 'late'
+                    ? ('warning' as const)
+                    : ('success' as const),
+            label: `حالة الطالب في هذه الحصة: ${
+              panelAttendance.status === 'absent'
+                ? 'غائب'
+                : panelAttendance.type === 'makeup'
+                  ? 'تعويض'
+                  : panelAttendance.status === 'late'
+                    ? 'متأخر'
+                    : 'حضر'
+            }`,
+          }
+        : { color: 'neutral' as const, label: 'حالة الطالب في هذه الحصة: لم يسجل' }
+      : null;
 
   return (
     <>
@@ -558,8 +610,35 @@ export function AttendanceScreen() {
                               : 'الطالب مش في المجموعة دي — سيُسجل كتعويض تلقائيًا.'
                             : 'الطالب غير مسجل في هذه المجموعة — التعويض غير مفعّل في الإعدادات.'}
                           {makeupEnabled && outsideWarning && (
-                            <span className="mt-2 flex gap-2">
-                              <Button size="sm" onClick={() => void register({ makeup: true })} disabled={!canMakeup || busy} data-testid="attendance-makeup-confirm">
+                            <div className="mt-2 flex flex-col gap-2">
+                              <Select
+                                data-testid="attendance-makeup-source"
+                                label="ربط بحصة غياب سابقة (اختياري)"
+                                value={makeupSource}
+                                onChange={(e) => setMakeupSource(e.target.value)}
+                                placeholder="بدون ربط"
+                                options={makeupOptions.map((option) => ({
+                                  value: String(option.attendanceId),
+                                  label: `${formatDateShort(option.date)} · ${option.groupName ?? 'حصة إضافية'} · ${formatTime12(option.startTime)}`,
+                                }))}
+                              />
+                              <span className="text-[10px] text-ink-muted">
+                                {makeupOptions.length === 0
+                                  ? 'لا توجد غيابات سابقة قابلة للربط — يمكن تسجيل التعويض بدون ربط.'
+                                  : 'الغياب المرتبط يُحسب حضورًا في نسبة الطالب.'}
+                              </span>
+                              <span className="flex gap-2">
+                              <Button
+                                size="sm"
+                                onClick={() =>
+                                  void register({
+                                    makeup: true,
+                                    makesUpSessionId: makeupSource ? Number(makeupSource) : undefined,
+                                  })
+                                }
+                                disabled={!canMakeup || busy}
+                                data-testid="attendance-makeup-confirm"
+                              >
                                 تسجيل تعويض
                               </Button>
                               <Button
@@ -574,7 +653,8 @@ export function AttendanceScreen() {
                               >
                                 إلغاء
                               </Button>
-                            </span>
+                              </span>
+                            </div>
                           )}
                         </div>
                       )}
@@ -770,6 +850,7 @@ export function AttendanceScreen() {
                   >
                     <button
                       type="button"
+                      data-testid={`attendance-roster-${student.code}`}
                       onClick={() => setStudentId(student.studentId)}
                       className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pe-2 text-right"
                     >
@@ -861,6 +942,7 @@ export function AttendanceScreen() {
       <StudentPanel
         studentId={studentId}
         open={studentId != null}
+        contextChip={panelSessionChip}
         onClose={() => setStudentId(null)}
         onEdit={() => undefined}
         onPay={(student) => setPayStudent(student)}

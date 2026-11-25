@@ -118,6 +118,11 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByRole('button', { name: 'تسجيل حضور' }).click();
     await expect(page.getByText('آخر تسجيل', { exact: true })).toBeVisible();
 
+    // 6b. The student panel carries the «حالة الطالب في هذه الحصة» chip (T-115).
+    await page.getByTestId('attendance-roster-1001').click();
+    await expect(page.getByTestId('panel-session-status')).toContainText('حالة الطالب في هذه الحصة: حضر');
+    await page.keyboard.press('Escape');
+
     // 7. Collect the subscription.
     await goTo(page, 'collection');
     await page.getByLabel('الصف').selectOption({ label: 'الأول الثانوي' });
@@ -137,9 +142,11 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByRole('button', { name: 'إنهاء الحصة', exact: true }).last().click();
     await expect(page.getByText('منتهية').first()).toBeVisible();
 
-    // 9. The finished session is visible in the archive.
+    // 9. The finished session is visible in the archive; earlier days of the
+    // month appear with the grey «0 حصص» dot (T-115).
     await goTo(page, 'archive');
     await expect(page.getByText('مجموعة الاختبار').first()).toBeVisible();
+    await expect(page.locator('[data-testid^="archive-day-"][data-empty="true"]').first()).toBeVisible();
 
     // 10. Edit mode on the finished session: change a status.
     await page.getByTestId('archive-edit-toggle').click();
@@ -150,6 +157,8 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByRole('button', { name: 'إجراءات طالب الاختبار' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'حاضر', exact: true }).click();
     await expect(page.getByText('حضر', { exact: true }).first()).toBeVisible();
+    // The edited day turns orange in the archive list (T-115).
+    await expect(page.locator('[data-testid^="archive-day-"][data-status="edited"]').first()).toBeVisible();
 
     // 11. Cancel the registration with a mandatory reason (admin only).
     await page.getByRole('button', { name: 'إجراءات طالب الاختبار' }).click();
@@ -158,6 +167,8 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByTestId('attendance-cancel-confirm').click();
     await expect(page.getByText('ملغي', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/ألغاه/)).toBeVisible();
+    // The day now carries a notes icon in the archive list.
+    await expect(page.getByTestId('archive-day-notes').first()).toBeVisible();
 
     // 12. Add the registration back and see the edit trail.
     await page.getByTestId('archive-add-open').click();

@@ -31,7 +31,7 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
     output: unknownOutput,
     permission: 'page.archive',
     handler: (ctx, input) => ({
-      days: archiveDays(ctx.db, input.month),
+      days: archiveDays(ctx.db, input.month, ctx.now()),
       summary: archiveMonthSummary(ctx.db, input.month),
     }),
   });

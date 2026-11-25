@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFixture, AT, TODAY, type Fixture } from './test-fixture';
 import { archiveDays, archiveDefaultDate, archiveMonthSummary, dayDetail, defaultArchiveMonth, sessionEditHistory } from './archive';
-import { registerAttendance, updateAttendance } from './attendance';
+import { cancelAttendance, registerAttendance, updateAttendance } from './attendance';
 import { endSession } from './sessions';
 
 let f: Fixture;
@@ -20,20 +20,41 @@ describe('archive', () => {
     expect(archiveDefaultDate(AT)).toBe(TODAY);
   });
 
-  it('lists only days that have sessions with their counters', () => {
-    const days = archiveDays(f.db, '2026-01');
-    expect(days).toHaveLength(1);
+  it('lists every day of the month up to today with green, grey and future handling', () => {
+    const days = archiveDays(f.db, '2026-01', AT);
+    expect(days).toHaveLength(20);
     expect(days[0]).toMatchObject({ date: TODAY, sessions: 1, present: 0, absent: 0, status: 'has-sessions' });
-    expect(archiveDays(f.db, '2025-12')).toEqual([]);
+    expect(days[days.length - 1]).toMatchObject({ date: '2026-01-01', sessions: 0, status: 'empty' });
+    // A month that has not started yet has no days to show.
+    expect(archiveDays(f.db, '2026-02', AT)).toEqual([]);
+    // A past month is listed in full, newest first.
+    const december = archiveDays(f.db, '2025-12', AT);
+    expect(december).toHaveLength(31);
+    expect(december[0]!.date).toBe('2025-12-31');
+  });
+
+  it('does not mark ordinary registration as an edit', () => {
+    registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
+    const day = archiveDays(f.db, '2026-01', AT).find((row) => row.date === TODAY)!;
+    expect(day.edits).toBe(0);
+    expect(day.status).toBe('has-sessions');
   });
 
   it('marks a day as edited when attendance changed after the session', () => {
     const { attendanceId } = registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
     endSession(f.db, f.admin, f.sessionId, AT);
     updateAttendance(f.db, f.settings, f.admin, attendanceId, { status: 'absent', reason: 'تصحيح' }, AT);
-    const day = archiveDays(f.db, '2026-01')[0]!;
+    const day = archiveDays(f.db, '2026-01', AT).find((row) => row.date === TODAY)!;
     expect(day.edits).toBeGreaterThan(0);
     expect(day.status).toBe('edited');
+  });
+
+  it('marks a day as carrying notes when a registration is cancelled or a makeup is linked', () => {
+    const { attendanceId } = registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
+    endSession(f.db, f.admin, f.sessionId, AT);
+    expect(archiveDays(f.db, '2026-01', AT).find((row) => row.date === TODAY)!.hasNotes).toBe(false);
+    cancelAttendance(f.db, f.admin, attendanceId, 'سُجل بالخطأ', AT);
+    expect(archiveDays(f.db, '2026-01', AT).find((row) => row.date === TODAY)!.hasNotes).toBe(true);
   });
 
   it('returns the day summary, sessions and edit log', () => {

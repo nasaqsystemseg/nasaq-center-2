@@ -4,6 +4,7 @@ import {
   addAttendanceToFinished,
   cancelAttendance,
   getSessionStudentCard,
+  listMakeupCandidates,
   registerAttendance,
   sessionCounters,
   undoLastRegistration,
@@ -299,5 +300,44 @@ describe('attendance — settings enforcement (T-107)', () => {
     expect(() =>
       addAttendanceToFinished(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001, type: 'makeup' }, AT),
     ).toThrow('MAKEUP_DISABLED');
+  });
+});
+
+describe('attendance — makeup candidates (T-115)', () => {
+  function absenceFor(studentId: number, date: string): number {
+    const sessionId = f.insertSession({ groupId: 1, date, status: 'finished', roster: [studentId] });
+    return Number(
+      f.db
+        .prepare(
+          `INSERT INTO attendances (student_id, session_id, status, type, auto_generated, recorded_at)
+           VALUES (?,?, 'absent', 'regular', 1, ?)`,
+        )
+        .run(studentId, sessionId, AT.toISOString()).lastInsertRowid,
+    );
+  }
+
+  it('lists only this student’s active, unlinked absences, newest first', () => {
+    const older = absenceFor(f.students[0]!.id, '2026-01-10');
+    const newer = absenceFor(f.students[0]!.id, '2026-01-15');
+    absenceFor(f.students[1]!.id, '2026-01-16');
+
+    let rows = listMakeupCandidates(f.db, f.students[0]!.id);
+    expect(rows.map((row) => row.attendanceId)).toEqual([newer, older]);
+    expect(rows[0]).toMatchObject({ date: '2026-01-15', groupName: 'مجموعة 1', startTime: '10:00' });
+
+    // A linked makeup (or a cancelled absence) removes the candidate.
+    const candidate = rows[0]!;
+    registerAttendance(
+      f.db,
+      f.settings,
+      f.admin,
+      { sessionId: f.sessionId, code: 1001, makeup: true, makesUpSessionId: candidate.attendanceId },
+      AT,
+    );
+    rows = listMakeupCandidates(f.db, f.students[0]!.id);
+    expect(rows.map((row) => row.attendanceId)).toEqual([older]);
+
+    cancelAttendance(f.db, f.admin, older, 'غياب مسجل بالخطأ', AT);
+    expect(listMakeupCandidates(f.db, f.students[0]!.id)).toEqual([]);
   });
 });

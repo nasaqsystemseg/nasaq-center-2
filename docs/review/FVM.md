@@ -34,7 +34,7 @@ Fill `Result` (PASS/FAIL/ACCEPTED), `Evidence` (test name or screenshot path) an
 | J4-01 | Session | Groups → start today's session | State «شغالة دلوقت»; roster snapshot taken | | |
 | J4-02 | Attendance | Enter member code, Enter | Registered; sound if enabled; focus back to input | | |
 | J4-03 | Attendance | Enter same code again | «مسجل بالفعل» | | |
-| J4-04 | Attendance | Enter outsider code | Warning card; «تسجيل تعويض» registers makeup (optionally linked to missed session) | | |
+| J4-04 | Attendance | Enter outsider code | Warning card; «تسجيل تعويض» registers makeup (optionally linked to missed session) | PASS | `docs/review/EVIDENCE/T-115.md`; `attendance.int.test.ts` «makeup candidates» (newest first, linked/cancelled absences leave the list); `attendanceMakeup.ipc.int.test.ts` (options channel, link persisted as `type=makeup` + `makes_up_session_id`, another student's absence → `NOT_FOUND`, secretary `FORBIDDEN`); `AttendanceScreen.test.tsx` (chooser sends the selected absence; optional when none exist) |
 | J4-05 | Attendance | Undo last registration | Removed; counters update | | |
 | J4-06 | Attendance | Late-paying student | Warning banner; attendance allowed (or blocked when setting ON) | | |
 | J4-07 | Attendance | 50 rapid wedge scans with side panel open | 50 registrations, none lost or doubled | | |
@@ -64,7 +64,7 @@ Fill `Result` (PASS/FAIL/ACCEPTED), `Evidence` (test name or screenshot path) an
 | J7-03 | Exams | Duplicate score / out of range / unknown code / wrong grade | Each shows its alert; edit offered for duplicate | | |
 | J8-01 | Expenses | Admin adds category; Sec adds expense | Sec cannot see amounts afterwards | PASS | `docs/review/EVIDENCE/T-105.md`; `expense-categories.png`; `expenses.int.test.ts` (3 category cases); `ipc.int.test.ts` «guards the remaining admin actions» (secretary FORBIDDEN on create/update); `journey.spec.ts` step 16 |
 | J8-02 | Expenses | Admin edits and cancels an expense | Before/after logged; cancel needs reason | | |
-| J9-01 | Archive | Pick month and day | Day list bounded by month; dots semantics (green/grey/orange, notes icon) | | |
+| J9-01 | Archive | Pick month and day | Day list bounded by month; dots semantics (green/grey/orange, notes icon) | PASS | `docs/review/EVIDENCE/T-115.md`; `archive.int.test.ts` (every day up to today, grey/future handling, registration is not an edit, post-end edit turns the day orange, cancellation/makeup sets `hasNotes`); `journey.spec.ts` asserts a `data-empty` grey day, a `data-status="edited"` orange day after an edit, and the notes icon after a cancellation on an empty profile |
 | J9-02 | Archive | Open a session; filters الكل/حضر/غاب/تعويض | Counts match table | | |
 | J9-03 | Archive | Export Excel and PDF for the day | Files open; Arabic text connected in PDF | | |
 | J10-01 | Dashboard | Compare counts with Attendance/Collection/Students screens | Identical numbers | | |

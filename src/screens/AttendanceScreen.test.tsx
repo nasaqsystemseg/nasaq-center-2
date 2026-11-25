@@ -98,6 +98,63 @@ describe('AttendanceScreen — attendance.keypadEnabled', () => {
   });
 });
 
+describe('AttendanceScreen — makeup link (T-115)', () => {
+  const outsider = { ...card, inSession: false, inGroup: false };
+
+  beforeEach(() => {
+    h.invoke.mockImplementation((channel: string) => {
+      if (channel === 'attendance.card') return Promise.resolve(outsider);
+      if (channel === 'attendance.register') return Promise.resolve({ card: outsider, attendanceId: 5 });
+      return Promise.resolve(null);
+    });
+    h.queries['attendance.makeupOptions'] = [
+      { attendanceId: 9, sessionId: 3, date: '2026-01-10', groupName: 'مجموعة ب', startTime: '10:00' },
+    ];
+  });
+
+  it('offers the student\u2019s absences and sends the chosen link', async () => {
+    seed(
+      { 'attendance.makeupEnabled': true, 'attendance.outsideGroupWarning': true, 'system.instantRefresh': true },
+      ['attendance.register', 'attendance.makeup'],
+    );
+    render(<AttendanceScreen />);
+    fireEvent.change(screen.getByPlaceholderText('اكتب كود الطالب أو امسحه...'), { target: { value: '1001' } });
+    await waitFor(() => expect(screen.getByText('أحمد محمد')).toBeTruthy());
+
+    const select = screen.getByLabelText('ربط بحصة غياب سابقة (اختياري)') as HTMLSelectElement;
+    expect(select.textContent).toContain('مجموعة ب');
+    fireEvent.change(select, { target: { value: '9' } });
+    fireEvent.click(screen.getByTestId('attendance-makeup-confirm'));
+
+    await waitFor(() =>
+      expect(h.invoke).toHaveBeenCalledWith(
+        'attendance.register',
+        expect.objectContaining({ makeup: true, makesUpSessionId: 9 }),
+      ),
+    );
+  });
+
+  it('keeps the link optional when there is no absence to choose', async () => {
+    h.queries['attendance.makeupOptions'] = [];
+    seed(
+      { 'attendance.makeupEnabled': true, 'attendance.outsideGroupWarning': true, 'system.instantRefresh': true },
+      ['attendance.register', 'attendance.makeup'],
+    );
+    render(<AttendanceScreen />);
+    fireEvent.change(screen.getByPlaceholderText('اكتب كود الطالب أو امسحه...'), { target: { value: '1001' } });
+    await waitFor(() => expect(screen.getByText('أحمد محمد')).toBeTruthy());
+    expect(screen.getByText(/لا توجد غيابات سابقة قابلة للربط/)).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('attendance-makeup-confirm'));
+    await waitFor(() =>
+      expect(h.invoke).toHaveBeenCalledWith(
+        'attendance.register',
+        expect.objectContaining({ makeup: true, makesUpSessionId: undefined }),
+      ),
+    );
+  });
+});
+
 describe('AttendanceScreen — collection.payFromAttendance', () => {
   async function typeLateStudent(): Promise<void> {
     fireEvent.change(screen.getByPlaceholderText('اكتب كود الطالب أو امسحه...'), { target: { value: '1001' } });
