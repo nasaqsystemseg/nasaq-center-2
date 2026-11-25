@@ -29,6 +29,13 @@ import { Checkbox, Switch } from '@/components/ui/toggle';
 import { Popup } from '@/components/ui/popup';
 import { SidePanel } from '@/components/ui/side-panel';
 import { Banner, EmptyState, Skeleton } from '@/components/ui/feedback';
+import {
+  SettingsChangeLogPopup,
+  SettingsImportDialog,
+  describeChange,
+  settingActionLabel,
+  type ChangeLogRow,
+} from '@/components/settings/SettingsTransfer';
 import { ApiError, invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatDateTime, formatMoney, parseMoneyToCents, today, addDays } from '@/lib/format';
@@ -181,6 +188,9 @@ export function SettingsScreen() {
   const [cancelReason, setCancelReason] = useState('');
   const [groupsBusy, setGroupsBusy] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [changeLogOpen, setChangeLogOpen] = useState(false);
   const [gradeForm, setGradeForm] = useState<GradeFormState | null>(null);
   const [gradeBusy, setGradeBusy] = useState(false);
   // Deposit money is stored in piasters; the field keeps the raw text so typing "12." is not reverted.
@@ -190,6 +200,14 @@ export function SettingsScreen() {
   const { data: users, reload: reloadUsers } = useQuery<UserRow[]>('users.list', undefined, [], canUsers);
   const { data: backups, reload: reloadBackups } = useQuery<BackupEntry[]>('backup.list', undefined, [], canBackup);
   const { data: backupInfo, reload: reloadBackupInfo } = useQuery<BackupInfo>('backup.info', undefined, [], canBackup);
+  // «تطبيق التغييرات»: the latest settings write, whoever made it and when.
+  const { data: lastChanges, reload: reloadLastChanges } = useQuery<ChangeLogRow[]>(
+    'logs.list',
+    { limit: 1, entity: 'settings' },
+    [],
+    canManage,
+  );
+  const lastChange = lastChanges?.[0] ?? null;
   const { data: groups } = useQuery<Group[]>('groups.list', undefined, [], tab === 'groups');
   const canMoney = usePerm('money_view');
   const logoDataUrl = bootstrap?.logoDataUrl ?? null;
@@ -278,6 +296,33 @@ export function SettingsScreen() {
     } finally {
       setLogoBusy(false);
     }
+  };
+
+  const exportSettings = async () => {
+    setExportBusy(true);
+    try {
+      const result = await invoke<{ fileName: string; path: string; keys: number }>('settings.export');
+      toast('success', `تم حفظ ${result.keys} إعداد في: ${result.fileName}`);
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
+  const applyImportedSettings = async (changed: string[]) => {
+    if (changed.length === 0) return;
+    setImportOpen(false);
+    try {
+      const fresh = await invoke<Draft>('settings.get');
+      setDraft(fresh);
+      setBaseline(fresh);
+      setDepositFixed(String(num(fresh['handouts.depositFixedCents'], 5000) / 100));
+      if (bootstrap) setBootstrap({ ...bootstrap, settings: fresh });
+    } catch (err) {
+      toast('error', errorText(err));
+    }
+    reloadLastChanges();
   };
 
   const addSpecialSession = async () => {
@@ -1316,6 +1361,49 @@ export function SettingsScreen() {
                 </div>
               )}
 
+              <Section title="تطبيق التغييرات">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold text-ink-muted">آخر تغيير في الإعدادات</div>
+                    <div className="text-[11px] font-semibold text-ink-strong" data-testid="settings-last-change">
+                      {lastChange
+                        ? `${settingActionLabel(lastChange.action)} — ${describeChange(lastChange)} — ${lastChange.user_name ?? 'غير معروف'} — ${formatDateTime(lastChange.at)}`
+                        : 'لا توجد تغييرات مسجلة بعد'}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void exportSettings()}
+                      loading={exportBusy}
+                      disabled={!canManage}
+                      data-testid="settings-export"
+                    >
+                      تصدير الإعدادات
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setImportOpen(true)}
+                      disabled={!canManage}
+                      data-testid="settings-import"
+                    >
+                      استيراد الإعدادات
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setChangeLogOpen(true)}
+                      disabled={!canManage}
+                      data-testid="settings-changelog"
+                    >
+                      عرض سجل التغييرات
+                    </Button>
+                  </div>
+                </div>
+              </Section>
+
               <div className="flex items-center justify-between rounded-control border border-line bg-surface px-4 py-2.5">
                 <span className="text-[11px] text-ink-muted">
                   {changedKeys.length > 0 ? `${changedKeys.length} تغيير بانتظار الحفظ` : 'جميع التغييرات مطبقة'}
@@ -1451,6 +1539,14 @@ export function SettingsScreen() {
           <Input label="كلمة المرور الجديدة" type="password" value={passwordValue} onChange={(e) => setPasswordValue(e.target.value)} autoFocus />
         </div>
       </Popup>
+
+      <SettingsImportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(changed) => void applyImportedSettings(changed)}
+      />
+
+      <SettingsChangeLogPopup open={changeLogOpen} onClose={() => setChangeLogOpen(false)} />
 
       <Popup open={resetOpen} onClose={() => setResetOpen(false)} title="إعادة ضبط الإعدادات" confirmLabel="إعادة الضبط" danger onConfirm={() => void resetSettings()} loading={busy}>
         <Banner tone="danger">سيتم إرجاع جميع الإعدادات إلى القيم الافتراضية. البيانات التشغيلية (الطلاب، الحضور، المدفوعات) لن تتأثر. لا يمكن التراجع.</Banner>

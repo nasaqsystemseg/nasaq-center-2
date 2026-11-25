@@ -360,6 +360,38 @@ test('a new center can operate a full day from an empty profile', async () => {
     await goTo(page, 'performance');
     await expect(page.getByRole('heading', { name: 'الأداء', exact: true })).toBeVisible();
     await expect(page.getByTestId('analytics-updated-at')).toContainText('تحديث تلقائي للتحليلات');
+
+    // 23. Settings export/import (T-114): export writes a JSON file, a file from
+    // another installation is previewed as a diff, applied with the admin
+    // password, and lands in the change log as one operation.
+    await goTo(page, 'settings');
+    await page.getByTestId('settings-export').click();
+    await expect(page.getByText(/تم حفظ \d+ إعداد في: nasaq-settings-/)).toBeVisible();
+
+    const settingsFile = JSON.stringify({
+      format: 'nasaq-settings',
+      version: 1,
+      exportedAt: '2026-01-20T10:00:00.000Z',
+      centerName: 'سنتر آخر',
+      settings: { 'center.name': 'سنتر مستورد', 'collection.graceDays': 10 },
+    });
+    await page.getByTestId('settings-import').click();
+    await page.getByTestId('settings-import-file').setInputFiles({
+      name: 'nasaq-settings.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(settingsFile, 'utf8'),
+    });
+    const preview = page.getByTestId('settings-import-preview');
+    await expect(preview).toContainText('اسم السنتر');
+    await expect(preview).toContainText('سنتر مستورد');
+    await expect(preview).toContainText('فترة السماح');
+    await page.getByTestId('settings-import-password').fill('fresh-2026');
+    await page.getByTestId('settings-import-commit').click();
+    await expect(page.getByText('تم تطبيق 2 إعداد من الملف')).toBeVisible();
+    await expect(page.getByTestId('settings-last-change')).toContainText('استيراد إعدادات');
+    await page.getByTestId('settings-changelog').click();
+    await expect(page.getByTestId('settings-changelog-list')).toContainText('استيراد إعدادات');
+    await page.keyboard.press('Escape');
   } finally {
     await app.close();
   }

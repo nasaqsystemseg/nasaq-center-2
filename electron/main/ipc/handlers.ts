@@ -7,6 +7,7 @@ import { registerOperationsHandlers } from './operations';
 import { registerAnalyticsHandlers } from './analytics';
 import { registerExportHandlers } from './exports';
 import { registerLogoHandlers } from './logo';
+import { registerSettingsTransferHandlers } from './settingsTransfer';
 
 /**
  * Single registration point. Every IPC channel must live in one of these
@@ -25,4 +26,5 @@ export function registerHandlers(
   registerAnalyticsHandlers(registry);
   registerExportHandlers(registry);
   registerLogoHandlers(registry);
+  registerSettingsTransferHandlers(registry);
 }

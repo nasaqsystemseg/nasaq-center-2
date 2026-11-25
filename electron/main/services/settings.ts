@@ -181,8 +181,12 @@ export class SettingsService {
     return Array.isArray(v) ? (v as T[]) : [];
   }
 
-  /** Validates and persists a batch; writes one log row per changed key. */
-  update(values: SettingsMap, userId: number | null): { changed: string[] } {
+  /**
+   * Validates and persists a batch; writes one log row per changed key unless
+   * `log` is false (the settings import writes one aggregate `settings.import`
+   * row instead, so the change log shows a single deliberate operation).
+   */
+  update(values: SettingsMap, userId: number | null, options: { log?: boolean } = {}): { changed: string[] } {
     const changed: string[] = [];
     const at = this.now().toISOString();
     const previous = this.getAll();
@@ -199,14 +203,16 @@ export class SettingsService {
            ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
         )
         .run(key, JSON.stringify(parsed.data), userId, at);
-      writeLog(this.db, {
-        action: 'settings.update',
-        entity: 'settings',
-        entityId: key,
-        details: { key, before: previous[key], after: parsed.data },
-        userId,
-        at,
-      });
+      if (options.log !== false) {
+        writeLog(this.db, {
+          action: 'settings.update',
+          entity: 'settings',
+          entityId: key,
+          details: { key, label: def.label, before: previous[key], after: parsed.data },
+          userId,
+          at,
+        });
+      }
       changed.push(key);
     }
     return { changed };

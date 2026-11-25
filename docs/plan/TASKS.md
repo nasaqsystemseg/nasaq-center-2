@@ -546,9 +546,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-114 — Settings import/export and change-log card
 - Pts: 3 | Gate: G5 | Deps: T-108 | Spec: 8.13 | Image: s13
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
 - Defect F-15. «تصدير الإعدادات»/«استيراد الإعدادات» (JSON, schema-validated, preview diff, admin password, secrets excluded, logged) and the «تطبيق التغييرات» card with last change and «عرض سجل التغييرات».
+- Delivered 2026-11-25: `settingsTransfer.ts` exports every transferable setting in registry order and excludes locked decisions and profile-bound keys (logo file, backup folder/last run); the settings table holds no licence, recovery key or password/PIN material, so the file carries none. Import reads the picked file's bytes in the renderer, validates base64 → main (format, version 1, registered keys, every value against its schema, no locked/excluded keys, all-or-nothing), returns a before/after diff without writing, and applies the whole file in one transaction after the admin password, writing a single `settings.import` row (per-key `settings.update` rows are suppressed for this path). Export writes `nasaq-settings-<stamp>.json` into the profile exports folder. The Settings screen gains a «تطبيق التغييرات» card with the last change, its user and time, «تصدير الإعدادات»/«استيراد الإعدادات» and «عرض سجل التغييرات» (a readable settings log popup), plus an import dialog with the diff table and password field. 6 service tests (export contents, round trip, preview no-write, invalid/unknown/locked/profile-bound/version rejection, all-or-nothing, no-op) and 5 IPC tests (file write, preview, password gate, forbidden secretary, cross-install file) and a fresh-profile e2e step that exports a file, imports another installation's settings, sees the diff, applies with the password and finds one import row in the change log. Evidence: `docs/review/EVIDENCE/T-114.md`; FVM J13-03 PASS; decision C-034.
 
 ### T-115 — Attendance and archive UI details
 - Pts: 3 | Gate: G5 | Deps: T-103 | Spec: 5.6, 8.5, 8.6 | Image: s05, s06
