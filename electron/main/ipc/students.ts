@@ -34,6 +34,16 @@ import {
   sessionCounters,
 } from '../services/attendance';
 import { dateOnly, idInput, redactSessionDetail, redactStudentDetail, redactStudentItem, timeOnly, unknownOutput } from './shared';
+import {
+  analyzeStudentImport,
+  buildImportTemplate,
+  commitStudentImport,
+  inspectStudentImport,
+  IMPORT_FIELDS,
+  type ImportField,
+} from '../services/studentImport';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export function registerStudentHandlers(registry: IpcRegistry): void {
   registry.add('grades.list', {
@@ -500,6 +510,75 @@ export function registerStudentHandlers(registry: IpcRegistry): void {
     permission: 'attendance.register',
     write: true,
     handler: (ctx, input) => ({ id: undoLastRegistration(ctx.db, ctx.user!, input.sessionId, ctx.now()) }),
+  });
+
+  const importMapping = z.object({
+    name: z.string().max(120).optional(),
+    phone: z.string().max(120).optional(),
+    grade: z.string().max(120).optional(),
+    group: z.string().max(120).optional(),
+    notes: z.string().max(120).optional(),
+    registeredAt: z.string().max(120).optional(),
+  });
+  const importPayload = z.object({
+    fileName: z.string().min(1).max(200),
+    // ~10 MB of workbook bytes, base64-encoded by the renderer picker.
+    data: z.string().min(4).max(14_000_000),
+    mapping: importMapping.optional(),
+  });
+
+  registry.add('students.importInspect', {
+    input: importPayload,
+    output: unknownOutput,
+    permission: 'students.create',
+    handler: (ctx, input) =>
+      inspectStudentImport({
+        fileName: input.fileName,
+        data: input.data,
+        mapping: (input.mapping ?? {}) as Partial<Record<ImportField, string>>,
+      }),
+  });
+
+  registry.add('students.importPreview', {
+    input: importPayload,
+    output: unknownOutput,
+    permission: 'students.create',
+    handler: (ctx, input) =>
+      analyzeStudentImport(
+        ctx.db,
+        { fileName: input.fileName, data: input.data, mapping: (input.mapping ?? {}) as Partial<Record<ImportField, string>> },
+        { canSeePhone: hasPermission(ctx.db, ctx.user, 'phone_view'), now: ctx.now() },
+      ),
+  });
+
+  registry.add('students.importCommit', {
+    input: importPayload,
+    output: unknownOutput,
+    permission: 'students.create',
+    write: true,
+    // The handler parses the workbook before writing, so it owns its transaction.
+    manualTransaction: true,
+    handler: (ctx, input) =>
+      commitStudentImport(
+        ctx.db,
+        ctx.settings,
+        ctx.user!,
+        { fileName: input.fileName, data: input.data, mapping: (input.mapping ?? {}) as Partial<Record<ImportField, string>> },
+        ctx.now(),
+      ),
+  });
+
+  registry.add('students.importTemplate', {
+    input: z.unknown().optional(),
+    output: unknownOutput,
+    permission: 'students.create',
+    readOnlyAllowed: true,
+    handler: async (ctx) => {
+      fs.mkdirSync(ctx.paths.exportsDir, { recursive: true });
+      const target = path.join(ctx.paths.exportsDir, 'قالب-استيراد-الطلاب.xlsx');
+      await buildImportTemplate().xlsx.writeFile(target);
+      return { path: target, columns: IMPORT_FIELDS };
+    },
   });
 
   registry.add('attendance.counters', {

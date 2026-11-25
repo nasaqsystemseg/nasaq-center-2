@@ -163,6 +163,17 @@ export function errorText(error: unknown): string {
       EXEMPTION_DISABLED: 'الإعفاء غير مفعّل في الإعدادات',
       EXEMPTION_TYPE_DISABLED: 'نوع الإعفاء غير مسموح حسب الإعدادات',
       PRINT_RECEIPT_DISABLED: 'طباعة الإيصال غير مفعّلة في الإعدادات',
+      UNSUPPORTED_FILE: 'اختر ملف Excel (xlsx) أو CSV فقط',
+      IMPORT_EMPTY: 'الملف لا يحتوي على بيانات للاستيراد',
+      IMPORT_TOO_LARGE: 'الحد الأقصى 5000 صف وحجم 10 ميجابايت لكل ملف',
+      IMPORT_HAS_ERRORS: 'الملف يحتوي على صفوف بها أخطاء — صحّحها ثم أعد المحاولة',
+      MISSING_MAPPING: 'حدّد عمود الاسم وعمود الصف على الأقل',
+      UNKNOWN_COLUMN: 'أحد الأعمدة المختارة غير موجود في الملف',
+      DUPLICATE_MAPPING: 'لا يمكن ربط عمودين لنفس الحقل',
+      GRADE_NOT_FOUND: 'الصف غير موجود — استخدم اسم الصف كما هو في البرنامج',
+      GROUP_NOT_FOUND: 'المجموعة غير موجودة أو غير مرتبطة بهذا الصف',
+      DUPLICATE_STUDENT: 'هذا الطالب موجود بالفعل بنفس الاسم والموبايل',
+      DUPLICATE_ROW: 'الطالب مكرر داخل الملف نفسه',
     };
     const base = error.code.split(':')[0] ?? error.code;
     return map[base] ?? error.message ?? 'حدث خطأ غير متوقع';

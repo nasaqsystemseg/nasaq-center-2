@@ -532,9 +532,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-066 — Excel import of students (REOPENED)
 - Pts: 3 | Gate: G5 | Deps: T-025, T-111 | Spec: 8.3, DECISIONS D-003 | Image: s03
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=- T=1 R=1
 - Defect F-12. xlsx/csv upload, column mapping, preview with per-row errors, duplicate name+phone detection, group/grade matching by name, atomic import with one log row, template download, row limit 5,000, phone redaction respected. Enable the menu item; close deviation D-006.
+- Delivered 2026-11-25: `studentImport.ts` parses xlsx (ExcelJS) and CSV in the main process, suggests an Arabic column mapping, validates every row (name/phone/grade/group/date/duplicates/capacity) with a 5,000-row and 10 MB limit, and commits all-or-nothing with one `students.import` log row while continuing the code sequence. The students menu item now opens `StudentImportDialog` (mapping, row-level Arabic errors, counts, template download); phones are hidden in the preview without `phone_view`. 18 new integration tests (13 service, 5 IPC) and a fresh-profile e2e step that imports a CSV, sees both students and registers the imported code in the finished session. Evidence: `docs/review/EVIDENCE/T-066.md`; FVM J3-07 PASS; DEVIATIONS D-006 FIXED.
 
 ### T-113 — Student photo (file and camera)
 - Pts: 3 | Gate: G5 | Deps: T-101 | Spec: 8.3 | Image: s03, s05

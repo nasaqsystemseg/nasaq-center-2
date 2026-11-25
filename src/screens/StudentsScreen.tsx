@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Banner } from '@/components/ui/feedback';
 import { StudentPanel } from '@/components/students/StudentPanel';
 import { StudentForm } from '@/components/students/StudentForm';
+import { StudentImportDialog } from '@/components/students/StudentImportDialog';
 import { PaymentDialog } from '@/components/payments/PaymentDialog';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
 import { invoke, useQuery, ApiError } from '@/services/api';
@@ -66,6 +67,7 @@ export function StudentsScreen() {
   const [capacityBlocked, setCapacityBlocked] = useState(false);
   const [menuStudent, setMenuStudent] = useState<StudentListItem | null>(null);
   const [statusTarget, setStatusTarget] = useState<{ student: StudentListItem; status: 'active' | 'paused' } | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search.trim()), 280);
@@ -330,9 +332,10 @@ export function StudentsScreen() {
                       <button
                         type="button"
                         className="block w-full px-3 py-2 text-right text-xs text-ink-body hover:bg-primary-50"
+                        data-testid="students-import-open"
                         onClick={() => {
                           setAddMenu(false);
-                          toast('info', 'استيراد Excel سيتوفر في تحديث لاحق');
+                          setImportOpen(true);
                         }}
                       >
                         استيراد من Excel
@@ -462,6 +465,15 @@ export function StudentsScreen() {
           setArchiveStudent(student);
         }}
         onChanged={reload}
+      />
+
+      <StudentImportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={() => {
+          reloadAfterWrite();
+          setSelected(new Set());
+        }}
       />
 
       <StudentForm

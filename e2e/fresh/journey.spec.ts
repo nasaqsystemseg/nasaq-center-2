@@ -296,7 +296,37 @@ test('a new center can operate a full day from an empty profile', async () => {
     await expect(page.getByText('تم حذف النسخة الاحتياطية')).toBeVisible();
     await expect(page.getByTestId('backup-row')).toHaveCount(backupRows - 1);
 
-    // 21. Analytics (T-111): the debounced refresh has already written the
+    // 21. Excel import (T-066): the menu item is live and the preview validates
+    // every row before anything is written. The imported student can then be
+    // registered in today's (already finished) session, so the import produces
+    // real students and not just rows in a table.
+    await goTo(page, 'students');
+    await page.getByRole('button', { name: 'خيارات الإضافة' }).click();
+    await page.getByTestId('students-import-open').click();
+    const importCsv = [
+      'الاسم,الموبايل,الصف,المجموعة,ملاحظات,تاريخ التسجيل',
+      'طالب مستورد الأول,01011112222,الأول الثانوي,مجموعة الاختبار,,',
+      'طالب مستورد الثاني,,الأول الثانوي,,,',
+    ].join(String.fromCharCode(10));
+    await page.getByTestId('students-import-file').setInputFiles({
+      name: 'students.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(importCsv, 'utf8'),
+    });
+    await expect(page.getByTestId('students-import-preview')).toContainText('طالب مستورد الأول');
+    await expect(page.getByTestId('students-import-preview')).toContainText('طالب مستورد الثاني');
+    await page.getByTestId('students-import-commit').click();
+    await expect(page.getByText(/تم استيراد 2 طالب/)).toBeVisible();
+    await page.getByPlaceholder(/ابحث بالاسم/).fill('طالب مستورد');
+    await expect(page.getByRole('cell', { name: 'طالب مستورد الأول', exact: true })).toBeVisible();
+
+    await goTo(page, 'attendance');
+    await page.getByTestId('attendance-add-open').click();
+    await page.getByTestId('attendance-add-search').fill('1002');
+    await page.getByTestId('attendance-add-confirm').click();
+    await expect(page.getByText(/تمت إضافة تسجيل/)).toBeVisible();
+
+    // 22. Analytics (T-111): the debounced refresh has already written the
     // stored tables after this day's writes, so the screen shows its automatic
     // update stamp without pressing «إعادة حساب».
     await goTo(page, 'performance');
