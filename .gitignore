@@ -13,3 +13,6 @@ coverage/
 playwright-report/
 test-results/
 tools/keygen/keys/
+
+# T-120 raw verification transcripts are evidence and are tracked.
+!docs/review/EVIDENCE/T-120/*.log

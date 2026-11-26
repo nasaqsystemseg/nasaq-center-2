@@ -1,0 +1,5 @@
+
+DevTools listening on ws://127.0.0.1:9333/devtools/browser/9f078040-273f-4b3a-af4c-65e75a19c182
+(electron) 'safeStorage.isEncryptionAvailable' is deprecated and will be removed. Please use 'safeStorage.isAsyncEncryptionAvailable' instead.
+(electron) 'safeStorage.encryptString' is deprecated and will be removed. Please use 'safeStorage.encryptStringAsync' instead.
+PACKAGED_SMOKE_OK {"steps":["setup","recovery-key","activation","dashboard","system-screen","encrypted-db"],"windowTitle":"نسق سنتر","dbBytes":4096}

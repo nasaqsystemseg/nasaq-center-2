@@ -3,8 +3,10 @@ import { SettingsService } from './services/settings';
 import { AuthService } from './services/auth';
 import { LicenseService } from './license/service';
 import { closeOrphanSessionsOnStartup } from './services/sessions';
+import { AnalyticsRefreshScheduler } from './services/analyticsRefresh';
 import type { AppDeps, IpcRegistry } from './ipc/registry';
 import { addDays, todayDateOnly } from '@shared/domain/time';
+import { zonedNow } from '@shared/domain/timezone';
 
 type Envelope = { ok: true; data: unknown } | { ok: false; error: { code: string; message: string } };
 
@@ -48,6 +50,9 @@ async function call<T>(registry: IpcRegistry, name: string, payload: unknown = {
 /** Reopens the database the way a fresh app start would, keeping the same IPC deps object. */
 function restart(deps: AppDeps): void {
   const user = deps.auth.current;
+  // Anything bound to the connection being closed (the debounced analytics scheduler)
+  // must let go first, exactly like the process would on exit.
+  deps.onRestart?.();
   deps.db.close();
   const db = openDatabase({ file: deps.paths.dbFile, key: deps.dbKey });
   migrate(db);
@@ -57,9 +62,11 @@ function restart(deps: AppDeps): void {
   auth.current = user;
   deps.auth = auth;
   deps.license = new LicenseService(db);
-  const morning = new Date();
-  morning.setHours(10, 0, 0, 0);
-  closeOrphanSessionsOnStartup(db, morning);
+  // The app rebuilt `now` around its old SettingsService; rebind it to the new one.
+  deps.now = () => zonedNow(deps.settings.getString('general.timezone'));
+  const scheduler = new AnalyticsRefreshScheduler({ db, settings: deps.settings, now: deps.now });
+  deps.afterWrite = (channel, input) => scheduler.notifyFromWrite(channel, input);
+  closeOrphanSessionsOnStartup(db, deps.now());
 }
 
 function count(db: AppDeps['db'], sql: string): number {
@@ -78,6 +85,7 @@ export async function runSoak(deps: AppDeps, registry: IpcRegistry, options: Soa
   const errors: string[] = [];
   const heapStartMb = Math.round(process.memoryUsage().heapUsed / 1024 / 1024);
   let restarts = 0;
+  let restarted = false;
   let attendances = 0;
   let payments = 0;
   let cancellations = 0;
@@ -136,7 +144,9 @@ export async function runSoak(deps: AppDeps, registry: IpcRegistry, options: Soa
       if (session.status === 'cancelled') continue;
       const group = groups.find((g) => g.id === session.groupId);
       if (!group) continue;
-      const restartHere = day === Math.floor(days / 2) && restarts === 0 && session === sessions[0];
+      // Restart once, at the first active session on or after the midpoint: pinning it to
+      // one calendar day fails whenever that day is a weekly off day with no sessions.
+      const restartHere = !restarted && day >= Math.floor(days / 2);
       await call(registry, 'sessions.start', { id: session.id });
       const take = Math.min(10, group.students.length);
       for (let i = 0; i < take; i += 1) {
@@ -151,6 +161,7 @@ export async function runSoak(deps: AppDeps, registry: IpcRegistry, options: Soa
       if (restartHere) {
         // Leave the session running, then reopen the database like a crash + fresh start.
         restart(deps);
+        restarted = true;
         restarts += 1;
       } else {
         await call(registry, 'sessions.end', { id: session.id });

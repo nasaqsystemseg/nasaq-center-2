@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { migrate, openDatabase, type DB } from './connection';
+import { MIGRATIONS } from './migrations';
 import { AT, createFixture, type Fixture } from '../services/test-fixture';
 import { registerAttendance, cancelAttendance } from '../services/attendance';
 import { cancelPayment, registerSubscriptionPayment } from '../services/payments';
@@ -59,7 +60,7 @@ describe('crash and power-loss recovery', () => {
       expect(reopened.pragma('integrity_check', { simple: true })).toBe('ok');
       expect(count(reopened, 'SELECT COUNT(*) AS n FROM students WHERE code=9001')).toBe(1);
       expect(count(reopened, 'SELECT COUNT(*) AS n FROM students WHERE code=9002')).toBe(0);
-      expect(Number(reopened.pragma('user_version', { simple: true }))).toBe(2);
+      expect(Number(reopened.pragma('user_version', { simple: true }))).toBe(Math.max(...MIGRATIONS.map((m) => m.version)));
     } finally {
       reopened.close();
     }

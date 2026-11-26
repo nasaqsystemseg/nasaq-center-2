@@ -588,6 +588,7 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-120 — Fresh re-verification and handoff v2
 - Pts: 3 | Gate: G5 | Deps: T-116, T-117, T-118, T-119, T-109, T-110 | Spec: all | Image: all
-- Status: TODO
-- Stages: L=0 D=- T=0 R=0
+- Status: DONE
+- Stages: L=1 D=- T=1 R=1
 - Re-run everything on the final commit and keep raw transcripts in `docs/review/EVIDENCE/` (verify, coverage, e2e incl. fresh journey, FVM, perf, disaster, soak, visual, packaged smoke, keygen smoke). Rebuild both installers (release build must pass the dev-key check), refresh hashes, regenerate TRACE rows for Phase 7, close DV-006, DV-007, DV-014, DV-017 with evidence, run `node scripts/gate.mjs G5`, tag `v1.1.0`, produce handoff v2 stating exactly what was re-run and when.
+- Result 2026-11-26: all suites re-run on the tagged tree and stored in `docs/review/EVIDENCE/T-120/` — verify exit 0 (141 unit / 282 integration), coverage 87.96% lines / 86.33% functions, fresh e2e 7/7, perf 7/7, disaster 3/3, soak 28 days with 192 sessions and 1 restart, visual 3.74–7.99% (barcode 11.09% under its 12% exception), 0 clipping issues at 125/150%, approved baseline 16/16, packaged smoke OK on `Nasaq-Center-1.1.0-Setup.exe`, keygen smoke 172-char key, and `package:release` still refusing the development key. Two defects the re-run exposed were fixed first: B-018 (soak restart pinned to a day that was the weekly off day) and B-019 (hardcoded schema assertion plus a restart that left the analytics scheduler on the closed connection). `TRACE.md` gained the Phase 7 table, DV-006/DV-007/DV-014/DV-017 are closed (no OPEN rows), `RELEASE_NOTES.md` rewritten for 1.1.0 with hashes, decision C-040, handoff `docs/review/HANDOFF_V2.md`, version 1.1.0, gate G5 exit 0, tag `v1.1.0`.

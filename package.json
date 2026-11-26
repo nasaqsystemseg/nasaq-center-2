@@ -1,6 +1,6 @@
 {
   "name": "nasaq-center",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "نسق سنتر — نظام إدارة السنتر التعليمي (offline Windows desktop app)",
   "main": "./out/main/index.js",
   "author": "Nasaq Center",

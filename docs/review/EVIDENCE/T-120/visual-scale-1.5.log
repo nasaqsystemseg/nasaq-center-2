@@ -1,0 +1,21 @@
+
+> nasaq-center@1.0.0 visual
+> node scripts/visual.mjs --scale=1.5
+
+captured artifacts\visual\login-150.png
+captured artifacts\visual\dashboard-150.png
+captured artifacts\visual\students-150.png
+captured artifacts\visual\groups-150.png
+captured artifacts\visual\attendance-150.png
+captured artifacts\visual\archive-150.png
+captured artifacts\visual\collection-150.png
+captured artifacts\visual\payments-150.png
+captured artifacts\visual\expenses-150.png
+captured artifacts\visual\handouts-150.png
+captured artifacts\visual\exams-150.png
+captured artifacts\visual\performance-150.png
+captured artifacts\visual\reports-150.png
+captured artifacts\visual\settings-150.png
+captured artifacts\visual\system-150.png
+captured artifacts\visual\barcode-150.png
+overflow report: artifacts\visual\overflow-150.json (0 issue(s))

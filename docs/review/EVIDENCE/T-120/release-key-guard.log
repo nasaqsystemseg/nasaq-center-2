@@ -1,0 +1,4 @@
+RELEASE_KEY_CHECK_FAIL: the app still embeds the development licence public key.
+  fingerprint: sha256:d113ae6d4da40000f2aef2bd7157788f9a5747318e7535a75f7f462cde345243
+Run `node scripts/rotate-license-key.mjs` with the production key OUTSIDE the repository,
+then rebuild both installers (docs/RELEASE_KEY_ROTATION.md).

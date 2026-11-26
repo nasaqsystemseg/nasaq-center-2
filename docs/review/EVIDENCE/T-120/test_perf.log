@@ -1,0 +1,13 @@
+
+> nasaq-center@1.0.0 test:perf
+> vitest run --config vitest.perf.config.ts
+
+
+ RUN  v5.1.0 D:/Documents/freebuff/نسق سنتر
+
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  17:03:42
+   Duration  5.59s (tests 90%, transform 6%, import 5%)
+

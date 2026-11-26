@@ -1,0 +1,21 @@
+
+> nasaq-center@1.0.0 visual:check
+> node scripts/visual-approved.mjs check
+
+PASS login 0.00%
+PASS dashboard 0.00%
+PASS students 0.00%
+PASS groups 0.00%
+PASS attendance 0.00%
+PASS archive 0.00%
+PASS collection 0.00%
+PASS payments 0.00%
+PASS expenses 0.00%
+PASS handouts 0.00%
+PASS exams 0.00%
+PASS performance 0.00%
+PASS reports 0.00%
+PASS settings 0.00%
+PASS system 0.04%
+PASS barcode 0.00%
+approved baseline PASS (16 screens, tolerance 2%)

@@ -81,8 +81,36 @@ Each task's acceptance bullets are covered by the rows above plus the listed sui
 | 2 Core session flow | T-020..T-031, T-040 | Login/activation e2e; `students`, `sessions`, `attendance`, `payments` integration suites; `big-code-input`/`keypad` unit tests; screenshots |
 | 3 Daily operations | T-029, T-032, T-041..T-046 | `archive`, `expenses`, `handouts`, `exams`, `dashboard` suites; barcode decode tests; exports e2e; screenshots |
 | 4 Analytics | T-050..T-053 | `analytics`, `reports`, `system` suites; `perf/load.perf.test.ts`; screenshots |
-| 5 System | T-060..T-064, T-066 | `settings`, `users`, `system`, `license` suites; keygen tests + packaged smoke; T-066 dropped (DV-006) |
+| 5 System | T-060..T-064, T-066 | `settings`, `users`, `system`, `license` suites; keygen tests + packaged smoke; student import (T-066) restored with `studentImport.int.test.ts` + `StudentImportDialog` e2e step (DV-006 now FIXED) |
 | 6 Hardening | T-070..T-077 | Full visual pass + dark/125/150; perf budgets; disaster suite; security tests (`ipc`, license, CSP); NSIS installer + packaged smoke; this trace; soak runner; final gate |
+
+## Phase 7 — repair tasks (T-100..T-120)
+
+Every row was re-run on the final commit during T-120; raw transcripts are in `docs/review/EVIDENCE/T-120/`.
+
+| Task | Defect | Evidence | Status |
+| --- | --- | --- | --- |
+| T-100 | F-20 fresh install journey + reachability | `e2e/fresh/journey.spec.ts` (7 fresh specs green on an empty profile); `electron/main/ipc/reachability.contract.test.ts` (0 unreachable channels) | DONE |
+| T-101 | F-01/F-02 groups management | `groups.int.test.ts` (reconciliation, archive, past dates, off days, conflicts); `e2e/fresh/groups.spec.ts`; `groups.png` | DONE |
+| T-102 | F-03 grades and prices | `grades.int.test.ts`; Settings → التحصيل والإعفاء table; `journey.spec.ts` sets prices before the first payment | DONE |
+| T-103 | F-04 attendance edit mode | `attendance.int.test.ts` edit cases; `EditModeBanner` in Attendance and Archive; `journey.spec.ts` edits a finished session | DONE |
+| T-104 | F-05 exemptions | `payments.int.test.ts` exemption cases; `ExemptionDialog`; secretary redaction test | DONE |
+| T-105 | F-06 admin lists and actions | `expenses.int.test.ts`, `handouts.int.test.ts`, `students.int.test.ts` (pause/resume), `system.int.test.ts` (backup delete) | DONE |
+| T-106 | F-07 reservation modes | `handouts.int.test.ts` 3 modes × reserve/pay/deliver/cancel; `journey.spec.ts` step 19 | DONE |
+| T-107 | F-08 behaviour switches | `attendance.int.test.ts`, `settings.int.test.ts`, `api.test.ts` — one ON/OFF case per section-A switch | DONE |
+| T-108 | F-08/F-13 formats, logo and locked settings | `settings.contract.test.ts`; `timezone.test.ts`; `logo.test.ts`; `time.formats.test.ts` | DONE |
+| T-109 | F-09 integrity protection | `integrity.test.ts` (7 cases); `scripts/integrity-tamper.mjs`; packaged smoke | DONE |
+| T-110 | F-10 key rotation and secret hygiene | `scan-secrets.mjs` in `verify`; `package:release` refuses the dev key; `rotate-license-key.mjs`; DV-011 | DONE |
+| T-111 | F-11 analytics background refresh | `analyticsRefresh.int.test.ts` (8 cases, 40-write consistency); perf 103 ms incremental / 343 ms full | DONE |
+| T-066 | F-12 Excel import | `studentImport.int.test.ts` (18 cases); `StudentImportDialog`; `journey.spec.ts` import step; DV-006 | DONE |
+| T-113 | F-14 student photo | `studentPhotos.int.test.ts` (8 service + 5 IPC); `journey.spec.ts` photo step; DV-007 | DONE |
+| T-114 | F-15 settings transfer | `settingsTransfer.int.test.ts` (6) + IPC (5); `journey.spec.ts` step 22 | DONE |
+| T-115 | F-16..F-18 attendance/archive details | `attendance.int.test.ts` makeup candidates; `archive.int.test.ts` dot semantics; `journey.spec.ts` chip/grey/orange/notes | DONE |
+| T-116 | seeded-data blind spot | `e2e/fresh/matrix.spec.ts` (5 tests); `FVM.md` 84 PASS / 3 ACCEPTED | DONE |
+| T-117 | F-19 review and coverage | `REVIEW_2.md`; `VISUAL_LOG.md` per-axis table; `test:coverage` 87.96% lines / 86.33% functions | DONE |
+| T-118 | visual guard tightening | `visual-thresholds.json` 8% (barcode 12% documented); 0 overflow issues at 125/150%; 16 approved captures | DONE |
+| T-119 | hygiene and documentation | `licenseFormat.test.ts` (4); C-039; `DEPENDENCIES.md`; `DV-001..DV-020` naming | DONE |
+| T-120 | fresh re-verification and handoff v2 | `docs/review/EVIDENCE/T-120/` (verify, coverage, perf, disaster, soak, e2e, visual, package, packaged smoke, keygen smoke); `HANDOFF_V2.md` | DONE |
 
 ## Gaps
 

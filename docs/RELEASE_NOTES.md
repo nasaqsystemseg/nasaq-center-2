@@ -1,96 +1,125 @@
-# Release Notes — Nasaq Center 1.0.0
+# Release Notes — Nasaq Center 1.1.0
 
-**Release date:** 2026-11-09
-**Tag:** `v1.0.0`
+**Release date:** 2026-11-26
+**Tag:** `v1.1.0`
 **Platform:** Windows 10/11 x64
-**Data format:** SQLCipher database, schema version 2
+**Data format:** SQLCipher database, schema version 4 (forward migration from 1.0.0)
 
 ---
 
 ## Highlights
 
-Nasaq Center 1.0.0 is the first complete offline release: daily center operations from student registration to attendance, subscriptions, handouts, exams, archive, analytics, reports, encrypted backup/restore, and device-bound activation.
+1.1.0 is the repair release after the independent review of 1.0.0. Its theme is
+**reachability**: every capability that existed only in the main process now has a
+way to be operated from the UI starting from an empty profile. Every earlier
+functional test ran on seeded demo data, which hid the gap; 1.1.0 adds a fresh-install
+journey, a reachability contract and a settings contract, and re-verifies the whole
+product on the tagged commit.
 
-### Operations
-- Students: unique sequential codes from 1001, Arabic-normalized search, grade/group/payment filters, six-tab student panel, group transfer history, archive with reason.
-- Groups and sessions: day picker, running/upcoming/finished/cancelled states, roster snapshot at start, automatic absences at end, linked and open extra sessions, time-conflict prevention, cancellation with reason.
-- Attendance: barcode/keyboard/PIN-pad entry, auto-focus and focus return after every action, payment-late warning without blocking, outside-group makeup with optional absence link, undo last registration, smart alerts.
-- Collection: grade-first pricing, monthly or per-session plans, multi-month payments on one receipt, exemption states, paid/already-paid guards.
-- Payments log, expenses, handouts, exams, archive, and barcode cards with A4 print and PDF export.
-- Dashboard with KPIs, attendance comparison, best group, and capped alerts; full alerts screen.
+### Restored and new in the UI
 
-### Analytics and reporting
-- Shared domain functions for lateness, absence counts, risk, score, and “today” counts.
-- Performance screen with five tabs, period comparison, charts, indicators, group/student tables, and recalculate-from-raw action.
-- Reports with financial/attendance/students/handouts/exams tabs, month comparison, summary column, Excel and Arabic PDF export.
+- **Groups management**: create, edit and archive groups, weekday/time editing,
+  capacity, conflict messages, bulk move of students, special and cancelled days,
+  automatic 28-day session generation with future reconciliation.
+- **Grades and prices**: add, rename, reorder and activate grades; set subscription
+  and per-session prices; safe deactivation rules.
+- **Attendance edit mode**: finished sessions can be edited from the Attendance
+  screen and the Archive — add a registration, change a status, cancel with a
+  mandatory reason, with a full edit log and the orange archive day dot.
+- **Exemptions**: full or percentage, from/to month, reason and cancellation, with
+  the secretary seeing only «مدفوع».
+- **Admin lists**: expense categories, handout category cascade, student
+  pause/resume with reason, backup delete.
+- **Handout reservation modes**: none / deposit / full, with real payments,
+  remaining balances, delivery rules and cancellation.
+- **Excel/CSV student import**: column mapping, per-row Arabic errors, duplicate
+  detection, atomic commit, template download (DV-006 now fixed).
+- **Student photos**: upload or camera capture, validated and downscaled to 512 px,
+  shown on the list, panel and attendance card with an initials fallback (DV-007).
+- **Settings transfer**: JSON export/import with a preview diff and admin password.
+- **Makeup linking** to a previous absence, the «حالة الطالب في هذه الحصة» chip, and
+  corrected archive day dots (green/grey/orange + notes).
 
-### System
-- Permissions enforced in the main process; money and phone redacted from IPC responses for users without the keys.
-- Settings with 13 tabs, instant save, confirmations, change log, users and per-user permission matrix.
-- Encrypted SQLCipher database, encrypted integrity-checked backups, daily schedule, retention, other-drive default, preview + admin password + safety copy + restart on restore.
-- **Cross-device restore:** backups carry a `.recovery` sidecar; the one-time recovery key restores a backup on a new device and adopts the source database key.
-- Device-bound Ed25519 licensing with 7-day grace, read-only after expiry, renewal without data loss.
-- Separate keygen app with encrypted private key, history, filters, and `.nsqlic` export.
-- System screen with device/database/performance/errors/backup/license/health cards and quick tools.
-- Full Arabic RTL UI, light/dark themes, 125%/150% scaling review, keyboard-first entry.
+### Behaviour and hardening
+
+- 18 behaviour settings now change real behaviour in the main process (payment
+  gates, exemptions, after-hours writes, receipt gate, sounds, automation), and five
+  spec-locked settings are refused by the service with a reason.
+- Timezone, date/time formats, code digits display, score colour thresholds and the
+  uploaded logo now reach every list, receipt, export and printed card.
+- Debounced background analytics refresh after writes (incremental ≈100 ms).
+- ASAR integrity fuses, a build-time SHA-256 manifest verified at startup, and a
+  clear Arabic failure screen.
+- The development licence private key is gone from the tree; `verify` runs a secret
+  scan and `package:release` refuses the development public key.
+- Visual guard tightened from 12% to 8% with automated clipping detection at 125%
+  and 150%, plus a committed approved-screenshot baseline at 2%.
+- Coverage gate (≥85% lines/functions on domain and services) in CI.
 
 ---
 
-## Verification
+## Verification (all re-run on the tagged commit)
 
 | Suite | Result |
 | --- | --- |
-| `npm run verify` (lint + typecheck + unit + integration) | **53 unit + 160 integration**, all pass |
-| `npm run test:e2e` | **6 Playwright Electron tests**, all pass (16 screens, secretary redaction, exports, first run, shortcuts) |
-| `npm run test:perf` | 6 budget tests pass (5,000 students / 100,000 attendances / 30,000 payments) |
-| `npm run test:disaster` | 3 tests pass (abrupt exit rollback, WAL recovery, corrupt DB, revenue invariants) |
-| `npm run soak` | 28 simulated days, 1,920 attendances, 28 payments, 4 backups, 1 restart, integrity `ok`, all invariants zero |
-| `npm run visual` | 16 screens at 1536×1024, light + dark, 125% and 150% captures reviewed |
+| `npm run verify` | secret scan (381 files), lint, typecheck, **141 unit + 282 integration**, exit 0 |
+| `npm run test:coverage` | 87.96% lines, 86.33% functions (domain 89.05/86.17, services 87.84/86.36) |
+| `npx playwright test -c playwright.fresh.config.ts` | **7/7 fresh-profile tests** (journey, groups, matrix) |
+| `npm run test:perf` | 7/7 budget tests (5,000 students / 100,000 attendances / 30,000 payments) |
+| `npm run test:disaster` | 3/3 (abrupt exit rollback, corrupt DB refusal, revenue invariants) |
+| `npm run soak` | 28 days, 192 sessions, 1,920 attendances, 28 payments, 4 backups, **1 restart**, integrity `ok`, all invariants zero |
+| `npm run visual` | 16 screens, 3.74–7.99% (barcode 11.09% documented exception at 12%), all pass |
+| `npm run visual -- --scale=1.25/1.5` | 0 clipping issues at both scales |
+| `npm run visual:check` | 16/16 approved captures, 0.00–0.04% (2% tolerance) |
 | Packaged smoke | setup → recovery key → activation → dashboard → system → encrypted DB |
-| Keygen smoke | 172-char `NSQ1-` key, 366 days left, public key matches |
+| Keygen smoke | 172-character `NSQ1-` key, 366 days left, public key matches |
 
-All fixes B-001..B-014 are closed. No open P0/P1/P2 defects. Accepted differences are recorded in `docs/review/DEVIATIONS.md` (no OPEN rows).
+Raw transcripts: `docs/review/EVIDENCE/T-120/`.
 
 ---
 
 ## Fixes in this release
 
-- Encrypted backups now use a checkpoint + file copy because the SQLite online backup API rejects SQLCipher sources (B-001).
-- Backup preview accepts encrypted snapshots and rejects corrupt files without touching the live database (B-002).
-- Corrupt/wrong-key database files no longer leak an open handle (B-003).
-- Exam pass rate uses each exam's maximum degree (B-004).
-- Reports revenue/expense ranges use one typed parameter object (B-005).
-- QR rendering no longer passes `height: undefined` (B-006).
-- First-run recovery key is shown once and cannot be lost to a re-render (B-007); the center name is saved atomically (B-008).
-- Device ID formatting matches the keygen checksum (B-009).
-- Student side panel respects the persistent sidebar at all reviewed scales (B-010).
-- Production CSP no longer allows localhost connections (B-011).
-- Table header size uses an explicit token (B-012).
-- Packaged app smoke runs over CDP because the `--inspect` fuse is correctly disabled (B-013).
-- Recovery keys containing `8` or `9` now decode correctly, so cross-device restore works for every generated key (B-014).
+Everything from 1.0.0 (B-001..B-017) plus:
+
+- **B-018** — `npm run soak` silently skipped its mid-run restart when day 14 was a
+  weekly off day; it now restarts at the first active session after the midpoint.
+- **B-019** — the disaster test asserted a hardcoded schema version, and the soak
+  restart broke once the T-111 analytics scheduler existed: the scheduler held the
+  closed connection and `now` read the previous settings service. Both are fixed and
+  re-verified.
 
 ---
 
 ## Known limitations (accepted)
 
-- **Excel import** is deferred and the menu item is disabled (DV-006 / DECISIONS D-016).
-- **Optional student photo upload** is not exposed in the UI; avatars use initials and `photo_path` remains ready for a later UI (DV-007).
 - **Installer is unsigned** — SmartScreen may warn; see the installation guide (DV-010).
-- **Backups created before 1.0.0** have no `.recovery` sidecar and cannot be restored on a different device (DV-009).
-- **Physical printer/scanner output** is verified through PDF/HTML and simulated wedge input, not hardware (DV-012).
-- **The committed keygen private key is a development key.** A commercial release must generate a new keypair, keep the private key offline, and rebuild the app with the new public key (DV-011).
-- Auto-update and kiosk mode are deferred per SPEC §10.1; the update card is informational (DV-015).
+- **Release key rotation is still required**: the build shipped here embeds the
+  development licence public key, and `npm run package:release` refuses it by design.
+  The release owner must generate the production pair offline
+  (`scripts/rotate-license-key.mjs`, `docs/RELEASE_KEY_ROTATION.md`) and rebuild both
+  installers (DV-011, C-028).
+- **Backups created before 1.1.0** have no `.recovery` sidecar and cannot be restored
+  on a different device (DV-009).
+- **Physical printer/scanner output** is verified through PDF/HTML and simulated wedge
+  input, not hardware (DV-012); camera capture and the keygen window remain owner checks.
+- **Auto-update** is deferred per SPEC §10.1 (DV-015).
+- **Integrity manifest** is a build-consistency check, not a cryptographic signature (C-027).
+- No independent reviewer/design-checker subagent exists in the build environment, so
+  review and visual scoring were done by the building agent (C-011/D-017).
 
 ---
 
 ## Upgrade and installation
 
-1. Back up the current installation (Settings → Backup → Create now) and copy the backup plus its `.recovery` file to another drive.
-2. Run `Nasaq-Center-1.0.0-Setup.exe`. It installs per user and keeps `%APPDATA%\Nasaq Center`.
-3. Activate with a key for this device if the license expired.
-4. Verify students, last backup, and license state after the upgrade.
+1. Back up the 1.0.0 installation (Settings → Backup → Create now); copy the backup and
+   its `.recovery` file to another drive.
+2. Run `Nasaq-Center-1.1.0-Setup.exe`. It installs per user and keeps
+   `%APPDATA%\Nasaq Center`; migrations 3 and 4 run automatically on first start.
+3. Activate with a key for this device if the licence expired.
+4. Check students, the last backup and the licence state after the upgrade.
 
-See `docs/user-guide/INSTALL_GUIDE_AR.md` (Arabic) for SmartScreen/Defender steps and troubleshooting.
+See `docs/user-guide/INSTALL_GUIDE_AR.md` (Arabic) for SmartScreen/Defender steps.
 
 ---
 
@@ -98,10 +127,11 @@ See `docs/user-guide/INSTALL_GUIDE_AR.md` (Arabic) for SmartScreen/Defender step
 
 | File | Size | SHA-256 |
 | --- | --- | --- |
-| `release/Nasaq-Center-1.0.0-Setup.exe` | 147,737,972 bytes | `D307FE820B25FFD34FC290288A99FEC590126ED76D792B6AD191869D27A1720B` |
-| `release-keygen/Nasaq-Keygen-1.0.0-Setup.exe` | 147,018,081 bytes | `B94192BF033E45E3BAE6765452026438D940F75C87AC447ADAD902B828545324` |
+| `release/Nasaq-Center-1.1.0-Setup.exe` | 145,797,058 bytes | `b59e254745edb51ede1571039e98c6b9899a3d158969f50202672c8d32f3d424` |
+| `release-keygen/Nasaq-Keygen-1.1.0-Setup.exe` | 145,035,789 bytes | `49a022852cfbabe55c26b88bde73419433f67852b1e15bae38053201c1bd5a98` |
 
-Both are unsigned development builds (DV-010). Rebuild them from the tagged commit with `npm run package` and `npm run package:keygen`.
+Both are unsigned development builds (DV-010). Rebuild from the tagged commit with
+`npm run package` and `npm run package:keygen`.
 
 ---
 
@@ -110,6 +140,7 @@ Both are unsigned development builds (DV-010). Rebuild them from the tagged comm
 - `docs/user-guide/USER_GUIDE_AR.md` — Arabic user guide with screenshots.
 - `docs/user-guide/ADMIN_GUIDE_AR.md` — Arabic admin/owner guide.
 - `docs/user-guide/INSTALL_GUIDE_AR.md` — Arabic installation guide.
-- `docs/review/TRACE.md` — spec rule → evidence.
+- `docs/review/TRACE.md` — spec rule → evidence (including the Phase 7 table).
+- `docs/review/FVM.md` — feature verification matrix on an empty profile.
+- `docs/review/HANDOFF_V2.md` — what was re-run for this release and what remains.
 - `docs/review/BUGS.md`, `docs/review/DEVIATIONS.md` — defects and accepted differences.
-- `docs/ENVIRONMENT.md` — toolchain and commands.

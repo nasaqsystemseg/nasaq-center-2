@@ -35,6 +35,8 @@ export interface AppDeps {
   recoveryKey: string | null;
   /** Observes successful writes (analytics refresh, broadcasts); never fails the write. */
   afterWrite?: (channel: string, input: unknown) => void;
+  /** Releases anything bound to the current connection before the soak run swaps it. */
+  onRestart?: () => void;
 }
 
 export interface HandlerCtx extends AppDeps {

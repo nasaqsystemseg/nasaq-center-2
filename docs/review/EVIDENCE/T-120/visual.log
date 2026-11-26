@@ -1,0 +1,36 @@
+
+> nasaq-center@1.0.0 visual
+> node scripts/visual.mjs
+
+captured artifacts\visual\login.png
+{"name":"login","width":1448,"height":1086,"mismatchedPixels":77368,"mismatchRatio":0.0492,"limit":0.08,"pass":true}
+captured artifacts\visual\dashboard.png
+{"name":"dashboard","width":1448,"height":1086,"mismatchedPixels":125718,"mismatchRatio":0.0799,"limit":0.08,"pass":true}
+captured artifacts\visual\students.png
+{"name":"students","width":1536,"height":1024,"mismatchedPixels":75102,"mismatchRatio":0.0477,"limit":0.08,"pass":true}
+captured artifacts\visual\groups.png
+{"name":"groups","width":1536,"height":1024,"mismatchedPixels":58833,"mismatchRatio":0.0374,"limit":0.08,"pass":true}
+captured artifacts\visual\attendance.png
+{"name":"attendance","width":1536,"height":1024,"mismatchedPixels":93549,"mismatchRatio":0.0595,"limit":0.08,"pass":true}
+captured artifacts\visual\archive.png
+{"name":"archive","width":1536,"height":1024,"mismatchedPixels":76800,"mismatchRatio":0.0488,"limit":0.08,"pass":true}
+captured artifacts\visual\collection.png
+{"name":"collection","width":1536,"height":1024,"mismatchedPixels":93959,"mismatchRatio":0.0597,"limit":0.08,"pass":true}
+captured artifacts\visual\payments.png
+{"name":"payments","width":1536,"height":1024,"mismatchedPixels":83461,"mismatchRatio":0.0531,"limit":0.08,"pass":true}
+captured artifacts\visual\expenses.png
+{"name":"expenses","width":1536,"height":1024,"mismatchedPixels":89202,"mismatchRatio":0.0567,"limit":0.08,"pass":true}
+captured artifacts\visual\handouts.png
+{"name":"handouts","width":1536,"height":1024,"mismatchedPixels":85185,"mismatchRatio":0.0542,"limit":0.08,"pass":true}
+captured artifacts\visual\exams.png
+{"name":"exams","width":1536,"height":1024,"mismatchedPixels":86945,"mismatchRatio":0.0553,"limit":0.08,"pass":true}
+captured artifacts\visual\performance.png
+{"name":"performance","width":1536,"height":1024,"mismatchedPixels":114548,"mismatchRatio":0.0728,"limit":0.08,"pass":true}
+captured artifacts\visual\reports.png
+{"name":"reports","width":1536,"height":1024,"mismatchedPixels":89690,"mismatchRatio":0.057,"limit":0.08,"pass":true}
+captured artifacts\visual\settings.png
+{"name":"settings","width":1536,"height":1024,"mismatchedPixels":79747,"mismatchRatio":0.0507,"limit":0.08,"pass":true}
+captured artifacts\visual\system.png
+{"name":"system","width":1536,"height":1024,"mismatchedPixels":91975,"mismatchRatio":0.0585,"limit":0.08,"pass":true}
+captured artifacts\visual\barcode.png
+{"name":"barcode","width":1536,"height":1024,"mismatchedPixels":174392,"mismatchRatio":0.1109,"limit":0.12,"pass":true,"exception":"T-118 investigation: reference s15 is drawn without the persistent sidebar required by SPEC §1 item 15 (DV-002), so every element shifts horizontally; the rest of the diff is demo data and barcode module patterns. Card grid, print panel and controls match. Kept as the only screen above 8%."}

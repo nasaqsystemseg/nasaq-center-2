@@ -1,0 +1,13 @@
+
+> nasaq-center@1.0.0 test:disaster
+> vitest run --config vitest.disaster.config.ts
+
+
+ RUN  v5.1.0 D:/Documents/freebuff/نسق سنتر
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  17:04:12
+   Duration  1.55s (tests 56%, import 29%, transform 13%, worker 1%)
+

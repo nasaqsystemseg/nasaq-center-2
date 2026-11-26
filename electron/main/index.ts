@@ -207,6 +207,8 @@ async function bootstrap(): Promise<void> {
     version: app.getVersion(),
     recoveryKey: key.recoveryKey,
     afterWrite: (channel, input) => analyticsRefresh?.notifyFromWrite(channel, input),
+    // A simulated restart closes the connection the scheduler is bound to.
+    onRestart: () => analyticsRefresh?.dispose(),
   };
   registry = new IpcRegistry(deps);
   registerHandlers(registry);

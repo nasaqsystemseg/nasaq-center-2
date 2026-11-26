@@ -1,15 +1,20 @@
-# NEXT — session handoff
+# NEXT — PROJECT COMPLETE (v1.1.0)
 
-**State:** Phase 7 (repair) is in progress. T-100..T-111, T-066 and T-113..T-119 are DONE. Only T-120 (final re-verification and handoff v2) remains. Run `node scripts/progress.mjs` for current points and gate percentages.
-**Read first:** `docs/review/REPAIR_REPORT.md`, `docs/review/FVM.md`, `docs/review/REVIEW_2.md`, `docs/review/EVIDENCE/T-119.md`, `AGENTS.md` §14–15, `DECISIONS` C-036..C-039.
-**Current task:** T-120 — Fresh re-verification and handoff v2 (3 pts, G5). Re-run everything on the final commit and keep raw transcripts in `docs/review/EVIDENCE/`: verify, coverage, e2e incl. the fresh journey, FVM, perf, disaster, soak, visual, packaged smoke, keygen smoke. Rebuild both installers (the release build must pass the dev-key check), refresh hashes, regenerate TRACE rows for Phase 7, close DV-006, DV-007, DV-014, DV-017 with evidence, run `node scripts/gate.mjs G5`, tag `v1.1.0`, and write handoff v2 stating exactly what was re-run and when.
-**Mandatory order:** T-100 … T-111, T-066, T-113, T-114, T-115, T-116, T-117, T-118, T-119, **T-120**.
-**Rules:** a capability is implemented only if operable from the UI on an empty profile; no UI-only settings; fresh evidence only (`docs/review/EVIDENCE/`); never create or store a production license private key.
-**Last session:** T-119 closed. `@zxing/library` is now development-only (lock entry `dev: true`). C-039 documents the real licence key: 23-byte payload + 64-byte signature = 87 bytes → 140 Base32 chars → 172 characters with `NSQ1-`; 4 new unit tests cover the shape. All deviations use `DV-xxx` (`DV-001..DV-020`) and decisions stay `D-xxx`, with references updated. `DEPENDENCIES.md` now lists 11 runtime + 24 dev dependencies with installed versions and licenses. `npm run verify` green (25/141 unit, 29/282 integration). Evidence `docs/review/EVIDENCE/T-119.md`.
-**Resume commands:** `node scripts/progress.mjs` · `npm run verify` · `npm run test:coverage` · `npm run build && npx playwright test -c playwright.fresh.config.ts` · `npm run test:perf` · `npm run test:disaster` · `npm run soak` · `npm run visual` · `npm run visual:check` · `node scripts/gate.mjs G5`
-**T-120 cautions:**
-- `npm run package:release` still refuses the development public key by design (C-028/C-029). The release owner must rotate the key offline before a production installer can be built. Record the exact blocker in the evidence and handoff; do not bypass `check-release-key.mjs`.
-- `docs/plan/TASKS.md.bak-completion` is a stale tracked backup; remove it if the handoff should not carry backups.
-- `node scripts/gate.mjs G5` runs the full verify; use `GATE_SKIP_VERIFY=1` only while T-120 is in progress, then run the real gate on the final commit.
-- Visual baseline: `npm run visual` (8% reference guard; barcode documented at 12%) then `npm run visual:check` (2%). Do not re-approve to hide a regression.
-**Open limitations:** development licence public key still embedded (release rotation needed); design-checker/reviewer subagents unavailable (C-011/D-017); integrity manifest is a build-consistency check, not a signature (C-027); camera capture, physical barcode decoding (J10-03) and the keygen window (J17-01) remain manual/owner checks (DV-012 class).
+**State:** All 75 tasks in `docs/plan/TASKS.md` are DONE with `Stages: L=1 D=1|- T=1 R=1`; `node scripts/progress.mjs` reports **100.0% (377/377)**; `node scripts/gate.mjs G5` exits 0 on the tagged tree; `docs/review/DEVIATIONS.md` has no OPEN rows and `docs/review/BUGS.md` has no open P0–P2.
+
+**Tag:** `v1.1.0` (2026-11-26) — the Phase 7 repair release on schema version 4.
+**Handoff:** `docs/review/HANDOFF_V2.md` — what was re-run, the artifact hashes and the owner steps that remain.
+
+**Last session:** T-120 closed. Every suite was re-run on the final tree and logged in `docs/review/EVIDENCE/T-120/`: `npm run verify` (141 unit / 282 integration), `npm run test:coverage` (87.96% lines / 86.33% functions), fresh e2e 7/7, `test:perf` 7/7, `test:disaster` 3/3, `npm run soak` (28 days, 192 sessions, 1 restart, integrity ok), `npm run visual` (3.74–7.99%, barcode 11.09% under its 12% exception), 0 clipping issues at 125%/150%, approved baseline 16/16, both installers rebuilt at 1.1.0, packaged smoke OK, keygen smoke OK. The re-run exposed and fixed two defects first: B-018 (soak restart was pinned to a day that could be the weekly off day) and B-019 (hardcoded schema assertion; the restart left the analytics scheduler on the closed connection). Deviations closed: DV-006 FIXED, DV-007 FIXED, DV-014 ACCEPTED, DV-017 ACCEPTED. TRACE gained the Phase 7 table, `RELEASE_NOTES.md` was rewritten for 1.1.0, and decision C-040 records the release scope.
+
+**Artifacts:**
+- `release/Nasaq-Center-1.1.0-Setup.exe` — 145,797,058 bytes — sha256 `b59e254745edb51ede1571039e98c6b9899a3d158969f50202672c8d32f3d424`
+- `release-keygen/Nasaq-Keygen-1.1.0-Setup.exe` — 145,035,789 bytes — sha256 `49a022852cfbabe55c26b88bde73419433f67852b1e15bae38053201c1bd5a98`
+
+**Outstanding owner actions (not code):**
+1. Rotate the licence key offline before a production release — `npm run package:release` refuses the development public key by design (C-028/C-029, DV-011, `docs/RELEASE_KEY_ROTATION.md`); never commit the private key.
+2. Code signing (DV-010) — installers are unsigned.
+3. Hardware checks: real A4 print + scanner (DV-012), camera on the target machine, keygen window under the production key (J17-01).
+4. Restore a 1.1.0 backup with its `.recovery` sidecar on a second physical device.
+
+**Resume commands (if work reopens):** `node scripts/progress.mjs` · `npm run verify` · `npm run test:coverage` · `npm run build && npx playwright test -c playwright.fresh.config.ts` · `npm run test:perf` · `npm run test:disaster` · `npm run soak` · `npm run visual` · `npm run visual:check` · `node scripts/gate.mjs G5`

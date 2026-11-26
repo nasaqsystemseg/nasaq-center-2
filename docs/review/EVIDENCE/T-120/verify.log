@@ -1,0 +1,49 @@
+
+> nasaq-center@1.0.0 verify
+> npm run scan:secrets && npm run lint && npm run typecheck && npm run test && npm run test:int
+
+
+> nasaq-center@1.0.0 scan:secrets
+> node scripts/scan-secrets.mjs
+
+SECRET_SCAN_OK — 381 tracked files, no private key or dev passphrase
+
+> nasaq-center@1.0.0 lint
+> eslint . --max-warnings=0
+
+
+> nasaq-center@1.0.0 typecheck
+> tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json
+
+
+> nasaq-center@1.0.0 test
+> vitest run --config vitest.unit.config.ts
+
+
+ RUN  v5.1.0 D:/Documents/freebuff/نسق سنتر
+
+
+ Test Files  25 passed (25)
+      Tests  141 passed (141)
+   Start at  17:02:07
+   Duration  12.16s (environment 50%, import 27%, tests 21%, transform 1%, worker 1%)
+
+    Isolate  25 workers spawned · ~1.98s startup each (spawn + environment, per file)
+             at least ~5.09s faster with isolate: false — reuses workers across files instead of one per file
+
+
+> nasaq-center@1.0.0 test:int
+> vitest run --config vitest.int.config.ts
+
+
+ RUN  v5.1.0 D:/Documents/freebuff/نسق سنتر
+
+
+ Test Files  29 passed (29)
+      Tests  282 passed (282)
+   Start at  17:02:20
+   Duration  29.00s (import 60%, tests 38%, transform 1%, worker 1%)
+
+    Isolate  29 workers spawned · ~278ms startup each (spawn + environment, per file)
+             at least ~7.80s faster with isolate: false — reuses workers across files instead of one per file
+

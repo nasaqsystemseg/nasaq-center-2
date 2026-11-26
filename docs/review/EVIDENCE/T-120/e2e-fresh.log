@@ -1,0 +1,12 @@
+
+Running 7 tests using 1 worker
+
+  ok 1 e2e\fresh\groups.spec.ts:9:1 › a new center can create, edit and archive groups (6.5s)
+  ok 2 e2e\fresh\journey.spec.ts:13:1 › a new center can operate a full day from an empty profile (24.2s)
+  ok 3 e2e\fresh\matrix.spec.ts:27:1 › matrix: exams are created, scored and validated from the empty profile (7.4s)
+  ok 4 e2e\fresh\matrix.spec.ts:95:1 › matrix: special day and cancelled day are reflected in the day view (5.5s)
+  ok 5 e2e\fresh\matrix.spec.ts:145:1 › matrix: collection rejects the wrong grade and a paid month (6.3s)
+  ok 6 e2e\fresh\matrix.spec.ts:187:1 › matrix: restart returns to the login screen and the wrong password is refused (9.1s)
+  ok 7 e2e\fresh\matrix.spec.ts:225:1 › matrix: keyboard shortcuts navigate the shell (5.0s)
+
+  7 passed (1.1m)
