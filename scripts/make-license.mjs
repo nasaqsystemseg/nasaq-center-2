@@ -54,7 +54,13 @@ const privateDer = Buffer.concat([decipher.update(ciphertext), decipher.final()]
 const privateKey = crypto.createPrivateKey({ key: privateDer, format: 'der', type: 'pkcs8' });
 
 const now = new Date();
-const issuedDay = Math.floor(now.getTime() / 86_400_000);
+// Fixed-date test fixtures may be older than today; let a caller backdate the
+// issue day so the verifier's clock-rollback guard does not reject the licence.
+const issuedDay = Number(process.env.NASAQ_ISSUED_DAY ?? Math.floor(now.getTime() / 86_400_000));
+if (!Number.isInteger(issuedDay) || issuedDay <= 0) {
+  console.error('NASAQ_ISSUED_DAY must be a positive integer day number');
+  process.exit(2);
+}
 const expiryDay = issuedDay + days;
 const payload = Buffer.alloc(23);
 payload[0] = 1;

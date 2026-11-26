@@ -1,9 +1,33 @@
-# Release Notes — Nasaq Center 1.1.0
+# Release Notes — Nasaq Center 1.1.1
 
 **Release date:** 2026-11-26
-**Tag:** `v1.1.0`
+**Tag:** `v1.1.1`
 **Platform:** Windows 10/11 x64
 **Data format:** SQLCipher database, schema version 4 (forward migration from 1.0.0)
+
+---
+
+## 1.1.1 — activation repair
+
+This patch fixes the blocker the packaged end-to-end simulation exposed: a fresh install
+could not be activated with the keygen tool at all. The app embedded a development public
+key whose private half had been removed from the tree, and the tool had no supported way
+to load the pair a build trusts.
+
+- The app and the keygen now share a **development** signing pair (C-041). Its private
+  half lives only in the gitignored `artifacts/dev-keys/`; `docs/dev/test-license.txt` was
+  regenerated from it and the release guard pins its fingerprint, so
+  `npm run package:release` still refuses the tree. Production rotation remains the
+  owner's offline step.
+- The keygen gains «استيراد مفتاح خاص موجود» with format validation (`keygen:import-key`,
+  `parseImportedKeyFile`), so an operator can load an existing encrypted key instead of
+  being forced to create a mismatched one.
+- Closed panels and dialogs no longer call `sessions.detail`, `sessions.edits`,
+  `students.get`, `grades.price`, `exemptions.list` or `exams.studentHistory` with
+  `id: 0` (B-020), removing the validation-error log on nearly every navigation.
+
+`node scripts/simulate-full.mjs` now covers the real operator path on the packaged build:
+keygen key → activation → every module → restart, with 29/29 steps and zero IPC errors.
 
 ---
 
@@ -88,6 +112,12 @@ Everything from 1.0.0 (B-001..B-017) plus:
   restart broke once the T-111 analytics scheduler existed: the scheduler held the
   closed connection and `now` read the previous settings service. Both are fixed and
   re-verified.
+- **B-020** — closed panels queried IPC channels with `id: 0` and logged a validation
+  error on every navigation; every panel query is now gated by `open && id`.
+- **B-021** — a fresh install could not be activated with the keygen tool (the two sides
+  held different signing pairs and the tool had no import path). Fixed by the 1.1.1
+  development re-key and the keygen import flow, verified end-to-end in the packaged
+  simulation.
 
 ---
 
@@ -114,7 +144,7 @@ Everything from 1.0.0 (B-001..B-017) plus:
 
 1. Back up the 1.0.0 installation (Settings → Backup → Create now); copy the backup and
    its `.recovery` file to another drive.
-2. Run `Nasaq-Center-1.1.0-Setup.exe`. It installs per user and keeps
+2. Run `Nasaq-Center-1.1.1-Setup.exe`. It installs per user and keeps
    `%APPDATA%\Nasaq Center`; migrations 3 and 4 run automatically on first start.
 3. Activate with a key for this device if the licence expired.
 4. Check students, the last backup and the licence state after the upgrade.
@@ -127,8 +157,8 @@ See `docs/user-guide/INSTALL_GUIDE_AR.md` (Arabic) for SmartScreen/Defender step
 
 | File | Size | SHA-256 |
 | --- | --- | --- |
-| `release/Nasaq-Center-1.1.0-Setup.exe` | 145,797,058 bytes | `b59e254745edb51ede1571039e98c6b9899a3d158969f50202672c8d32f3d424` |
-| `release-keygen/Nasaq-Keygen-1.1.0-Setup.exe` | 145,035,789 bytes | `49a022852cfbabe55c26b88bde73419433f67852b1e15bae38053201c1bd5a98` |
+| `release/Nasaq-Center-1.1.1-Setup.exe` | 145,797,150 bytes | `fd18fbb62fa0da829a371ce5a2dbc1af661245275d2fff5688675ba958345626` |
+| `release-keygen/Nasaq-Keygen-1.1.1-Setup.exe` | 145,036,134 bytes | `92b73fa618081d71815b5c0a5e1eee22ccf68f77de7e55f5410941c6cfe3b5df` |
 
 Both are unsigned development builds (DV-010). Rebuild from the tagged commit with
 `npm run package` and `npm run package:keygen`.

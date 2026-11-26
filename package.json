@@ -1,6 +1,6 @@
 {
   "name": "nasaq-center",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "نسق سنتر — نظام إدارة السنتر التعليمي (offline Windows desktop app)",
   "main": "./out/main/index.js",
   "author": "Nasaq Center",
@@ -30,7 +30,8 @@
     "keygen:dev": "electron-vite dev -c tools/keygen/electron.vite.config.ts",
     "package:keygen": "electron-vite build -c tools/keygen/electron.vite.config.ts && electron-builder --win nsis --x64 -c tools/keygen/electron-builder.yml",
     "package:release": "node scripts/check-release-key.mjs && npm run package",
-    "gen:tokens": "node scripts/gen-tokens.mjs"
+    "gen:tokens": "node scripts/gen-tokens.mjs",
+    "simulate": "node scripts/simulate-full.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.3.0",

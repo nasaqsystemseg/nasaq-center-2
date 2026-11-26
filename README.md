@@ -24,9 +24,9 @@ Native module note: packaging uses `npmRebuild: false` because the shipped prebu
 
 ## Release artifacts
 
-- `release/Nasaq-Center-1.0.0-Setup.exe` — unsigned NSIS installer (see `docs/review/DEVIATIONS.md` DV-010).
+- `release/Nasaq-Center-1.1.1-Setup.exe` — unsigned NSIS installer (see `docs/review/DEVIATIONS.md` DV-010).
 - `release/win-unpacked/Nasaq Center.exe` — portable unpacked build.
-- `release-keygen/Nasaq-Keygen-1.0.0-Setup.exe` — license key generator for the owner.
+- `release-keygen/Nasaq-Keygen-1.1.1-Setup.exe` — license key generator for the owner.
 
 ## Documentation
 

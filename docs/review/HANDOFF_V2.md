@@ -8,6 +8,14 @@ This document states exactly what was re-run for 1.1.0 and what the next person 
 do. Every number below was produced on the tagged tree; raw transcripts are in
 `docs/review/EVIDENCE/T-120/`.
 
+> **1.1.1 addendum (2026-11-26):** a packaged end-to-end simulation (T-121) found that
+a fresh install could not be activated with the keygen (B-021) and that closed panels
+logged zero-id IPC errors (B-020). 1.1.1 re-keys the development pair (C-041), adds a
+validated key-import flow to the keygen, fixes the panel gating, and re-runs `verify`,
+the packaged smoke, the keygen smoke and the 29-step simulation. Artifact hashes and the
+new development fingerprint are in `docs/RELEASE_NOTES.md` and `NEXT.md`; the evidence is
+`docs/review/EVIDENCE/T-121.md`.
+
 ---
 
 ## 1. What changed since v1.0.0

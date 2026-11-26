@@ -87,6 +87,26 @@ export function decryptKeyFile(file: EncryptedKeyFile, passphrase: string): KeyM
   }
 }
 
+/** Validate an encrypted key file chosen through the import dialog. */
+export function parseImportedKeyFile(text: string): EncryptedKeyFile {
+  let parsed: EncryptedKeyFile;
+  try {
+    parsed = JSON.parse(text) as EncryptedKeyFile;
+  } catch {
+    throw new Error('INVALID_KEY_FILE');
+  }
+  if (
+    !parsed ||
+    parsed.version !== 1 ||
+    parsed.algorithm !== 'ed25519' ||
+    typeof parsed.ciphertext !== 'string' ||
+    typeof parsed.publicKey !== 'string'
+  ) {
+    throw new Error('INVALID_KEY_FILE');
+  }
+  return parsed;
+}
+
 export interface GenerateKeyInput {
   deviceId: string;
   issuedDay: number;

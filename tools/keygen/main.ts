@@ -13,6 +13,7 @@ import {
   generateActivationKey,
   keyStatus,
   normalizeDeviceId,
+  parseImportedKeyFile,
   verifyActivationKey,
   type EncryptedKeyFile,
   type KeyMaterial,
@@ -240,6 +241,24 @@ function registerIpc(): void {
     keyFileSource = 'userData';
     material = created.material;
     return { publicKey: created.material.publicKeyB64, path: keyFilePath };
+  });
+
+  ipcMain.handle('keygen:import-key', async () => {
+    const result = await dialog.showOpenDialog(window!, {
+      title: 'استيراد مفتاح خاص مشفّر',
+      filters: [{ name: 'Encrypted key', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (result.canceled || !result.filePaths[0]) return { canceled: true, path: null, publicKey: null };
+    const source = result.filePaths[0];
+    const file = parseImportedKeyFile(fs.readFileSync(source, 'utf8'));
+    const target = userKeyPath();
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(source, target);
+    keyFilePath = target;
+    keyFileSource = 'userData';
+    material = null;
+    return { canceled: false, path: target, publicKey: file.publicKey };
   });
 
   ipcMain.handle('keygen:backup-key', async () => {

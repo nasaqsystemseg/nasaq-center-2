@@ -58,11 +58,18 @@ export function PaymentDialog({
   const [printing, setPrinting] = useState(false);
   const [result, setResult] = useState<PayResult | null>(null);
 
-  const { data: months, reload } = useQuery<MonthsData>('payments.months', student ? { studentId: student.id, count: 12 } : undefined, [
-    open,
-    student?.id,
-  ]);
-  const { data: price } = useQuery<GradePrice>('grades.price', { id: student?.gradeId ?? 0 }, [open, student?.gradeId]);
+  const { data: months, reload } = useQuery<MonthsData>(
+    'payments.months',
+    student ? { studentId: student.id, count: 12 } : undefined,
+    [open, student?.id],
+    Boolean(open && student),
+  );
+  const { data: price } = useQuery<GradePrice>(
+    'grades.price',
+    { id: student?.gradeId ?? 0 },
+    [open, student?.gradeId],
+    Boolean(open && student?.gradeId),
+  );
   const { data: exemptions } = useQuery<Exemption[]>(
     'exemptions.list',
     { studentId: student?.id ?? 0 },

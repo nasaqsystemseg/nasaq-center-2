@@ -10,6 +10,14 @@ commercial release the release owner must rotate the pair.
 document is for the operator; the scripts below are provided, not executed by
 the agent.
 
+> **1.1.1 development re-key (C-041).** The pair that shipped through 1.1.0 lost
+> its private half, so the keygen could not activate a fresh install. 1.1.1
+> embeds a new *development* pair; its encrypted private key stays outside git in
+> `artifacts/dev-keys/app-pair.enc.json` and is imported into the keygen with
+> «استيراد مفتاح خاص موجود». This is a local/test pair only: the release guard
+> pins its fingerprint, so `npm run package:release` still refuses the tree, and
+> a commercial release still needs the production rotation below.
+
 ## Why rotation is not automatic
 
 Rotating the public key changes which signatures the app accepts:
@@ -51,10 +59,11 @@ the guard green.
 
    Use `--dry-run` first if you only want to see the new fingerprint.
 
-4. **Import the key into the keygen tool.** Copy the encrypted file to the
-   operator machine and load it through the keygen
-   (`NASAQ_KEY_FILE=<path>` or the tool's key screen). The keygen no longer
-   bundles a key and creates one on first run when none exists.
+4. **Import the key into the keygen tool.** Copy the encrypted `.enc.json` file
+   to the operator machine, open the keygen, press «استيراد مفتاح خاص موجود» and
+   choose the file; then unlock it with its passphrase. The keygen validates the
+   file's shape before copying it into its profile (`keygen:import-key`). It no
+   longer bundles a key and creates one on first run when none exists.
 
 5. **Re-issue licences.** Generate new activation keys for every active
    customer (`docs/user-guide/ADMIN_GUIDE_AR.md` §6) and regenerate the
@@ -71,7 +80,10 @@ the guard green.
    `npm run package` (local packaging) is deliberately not guarded;
    `package:release` runs `scripts/check-release-key.mjs` first and fails with
    the development fingerprint
-   `sha256:d113ae6d4da40000f2aef2bd7157788f9a5747318e7535a75f7f462cde345243`.
+   `sha256:f927b2b9ba968c7788d7560de7ba080e4f6816c5af7969a349ec2898231dd29a`.
+   After a production rotation the fingerprint differs and the guard passes, as
+   designed; regenerate `docs/dev/test-license.txt` with the keygen in the same
+   step so `smoke-packaged.mjs` still activates a real key.
 
 7. **Re-verify the release.** `npm run verify`, `node scripts/smoke-packaged.mjs`
    (needs a licence for the test device signed by the new key), and

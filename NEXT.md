@@ -1,20 +1,27 @@
-# NEXT — PROJECT COMPLETE (v1.1.0)
+# NEXT — v1.1.1 (activation repair) shipped
 
-**State:** All 75 tasks in `docs/plan/TASKS.md` are DONE with `Stages: L=1 D=1|- T=1 R=1`; `node scripts/progress.mjs` reports **100.0% (377/377)**; `node scripts/gate.mjs G5` exits 0 on the tagged tree; `docs/review/DEVIATIONS.md` has no OPEN rows and `docs/review/BUGS.md` has no open P0–P2.
+**State:** All 75 tasks in `docs/plan/TASKS.md` are DONE (`Stages: L=1 D=1|- T=1 R=1`); `node scripts/progress.mjs` reports **100.0% (377/377)**; `node scripts/gate.mjs G5` exits 0 on the tagged tree; `docs/review/DEVIATIONS.md` has no OPEN rows and `docs/review/BUGS.md` has no open P0–P2.
 
-**Tag:** `v1.1.0` (2026-11-26) — the Phase 7 repair release on schema version 4.
-**Handoff:** `docs/review/HANDOFF_V2.md` — what was re-run, the artifact hashes and the owner steps that remain.
+**Tag:** `v1.1.1` (2026-11-26) — patch on top of `v1.1.0` for the activation blocker found by the packaged end-to-end simulation.
+**Evidence:** `docs/review/EVIDENCE/T-121.md` + `simulation.log` / `simulation-summary.json`.
 
-**Last session:** T-120 closed. Every suite was re-run on the final tree and logged in `docs/review/EVIDENCE/T-120/`: `npm run verify` (141 unit / 282 integration), `npm run test:coverage` (87.96% lines / 86.33% functions), fresh e2e 7/7, `test:perf` 7/7, `test:disaster` 3/3, `npm run soak` (28 days, 192 sessions, 1 restart, integrity ok), `npm run visual` (3.74–7.99%, barcode 11.09% under its 12% exception), 0 clipping issues at 125%/150%, approved baseline 16/16, both installers rebuilt at 1.1.0, packaged smoke OK, keygen smoke OK. The re-run exposed and fixed two defects first: B-018 (soak restart was pinned to a day that could be the weekly off day) and B-019 (hardcoded schema assertion; the restart left the analytics scheduler on the closed connection). Deviations closed: DV-006 FIXED, DV-007 FIXED, DV-014 ACCEPTED, DV-017 ACCEPTED. TRACE gained the Phase 7 table, `RELEASE_NOTES.md` was rewritten for 1.1.0, and decision C-040 records the release scope.
+**Last session (T-121):** drove the packaged build with `node scripts/simulate-full.mjs` from an empty profile: keygen → licence → activation → grades, secretary, group, student + photo, session, attendance, payment, archive edit/cancel/re-add, exemption and secretary view, handout deposit, exam, expense, reports, alerts, performance, barcode, settings export, backup, restart, encryption. 29/29 steps passed; revenue 25,000 piasters (cancelled deposit excluded); licence survived the restart. The run exposed two defects:
+
+- **B-021 (P1)** — activation with the keygen was impossible: the app embedded a development public key whose private half was removed at T-110, and the keygen had no import path. Fixed by the 1.1.1 development re-key (C-041) and a validated «استيراد مفتاح خاص موجود» flow; the simulation now generates the key in the packaged keygen and activates the app with it, while a foreign-signed key is rejected.
+- **B-020 (P3)** — closed panels queried `{ id: 0 }` and logged an IPC validation error on nearly every navigation. Fixed with `enabled` flags and covered by `src/components/panel-queries.test.tsx`; the final simulation logged zero `invalid input` lines.
+
+**Verification on the 1.1.1 tree:** `npm run verify` exit 0 (141 unit / 282 integration); `PACKAGED_SMOKE_OK`; keygen smoke OK (172-char key); `node scripts/simulate-full.mjs` 29/29; `node scripts/gate.mjs G5` exit 0. The installer hashes are in `docs/RELEASE_NOTES.md`.
 
 **Artifacts:**
-- `release/Nasaq-Center-1.1.0-Setup.exe` — 145,797,058 bytes — sha256 `b59e254745edb51ede1571039e98c6b9899a3d158969f50202672c8d32f3d424`
-- `release-keygen/Nasaq-Keygen-1.1.0-Setup.exe` — 145,035,789 bytes — sha256 `49a022852cfbabe55c26b88bde73419433f67852b1e15bae38053201c1bd5a98`
+- `release/Nasaq-Center-1.1.1-Setup.exe` — 145,797,150 bytes — sha256 `fd18fbb62fa0da829a371ce5a2dbc1af661245275d2fff5688675ba958345626`
+- `release-keygen/Nasaq-Keygen-1.1.1-Setup.exe` — 145,036,134 bytes — sha256 `92b73fa618081d71815b5c0a5e1eee22ccf68f77de7e55f5410941c6cfe3b5df`
+
+**Development signing pair:** the private half of the 1.1.1 pair is **not in git**; it is `artifacts/dev-keys/app-pair.enc.json` with its passphrase in `artifacts/dev-keys/app-pair.passphrase` on this machine only. Import it in the keygen with «استيراد مفتاح خاص موجود» to issue keys this build accepts. Losing those files means rotating a new pair (and regenerating `docs/dev/test-license.txt`, the embedded public key and the release-guard fingerprint).
 
 **Outstanding owner actions (not code):**
-1. Rotate the licence key offline before a production release — `npm run package:release` refuses the development public key by design (C-028/C-029, DV-011, `docs/RELEASE_KEY_ROTATION.md`); never commit the private key.
+1. Rotate to the production pair offline (`docs/RELEASE_KEY_ROTATION.md`), keep the private key on two offline media, import it into the keygen, then rebuild both installers with the rotated public key. `npm run package:release` refuses the tree while the development fingerprint is embedded.
 2. Code signing (DV-010) — installers are unsigned.
 3. Hardware checks: real A4 print + scanner (DV-012), camera on the target machine, keygen window under the production key (J17-01).
-4. Restore a 1.1.0 backup with its `.recovery` sidecar on a second physical device.
+4. Restore a 1.1.1 backup with its `.recovery` sidecar on a second physical device.
 
-**Resume commands (if work reopens):** `node scripts/progress.mjs` · `npm run verify` · `npm run test:coverage` · `npm run build && npx playwright test -c playwright.fresh.config.ts` · `npm run test:perf` · `npm run test:disaster` · `npm run soak` · `npm run visual` · `npm run visual:check` · `node scripts/gate.mjs G5`
+**Resume commands:** `npm run verify` · `node scripts/simulate-full.mjs` · `node scripts/smoke-packaged.mjs` · `node scripts/keygen-smoke.mjs` · `npm run test:e2e:fresh` · `npm run test:perf` · `npm run test:disaster` · `npm run soak` · `npm run visual` · `node scripts/gate.mjs G5`

@@ -17,6 +17,7 @@ const ERROR_TEXT = {
   KEY_ALREADY_EXISTS: 'يوجد ملف مفتاح خاص بالفعل',
   KEY_NOT_FOUND: 'ملف المفتاح الخاص غير موجود',
   KEY_FILE_MISMATCH: 'ملف المفتاح لا يطابق المفتاح العام',
+  INVALID_KEY_FILE: 'الملف ليس مفتاحًا خاصًا مشفّرًا صالحًا',
   LOCKED: 'افتح الأداة بكلمة السر أولًا',
   INVALID_DEVICE_ID: 'كود الجهاز يجب أن يكون 24 خانة hex (6 مجموعات × 4)',
   INVALID_NAME: 'اسم المفتاح مطلوب',
@@ -128,6 +129,18 @@ async function unlock(event) {
     error.classList.remove('hidden');
   } finally {
     button.disabled = false;
+  }
+}
+
+async function importKey() {
+  try {
+    const result = await api.importKey();
+    if (result.canceled) return;
+    toast('تم استيراد المفتاح — أدخل كلمة السر لفتحه');
+    state.status = await api.status();
+    showLock();
+  } catch (err) {
+    toast(errorText(err), 'error');
   }
 }
 
@@ -409,6 +422,7 @@ function openDelete(record) {
 function wire() {
   $('unlockForm').addEventListener('submit', unlock);
   $('createKeyForm').addEventListener('submit', createKey);
+  $('importKeyBtn').addEventListener('click', importKey);
   $('generateForm').addEventListener('submit', generate);
   $('copyKeyBtn').addEventListener('click', copySelected);
   $('saveNsqlicBtn').addEventListener('click', saveNsqlic);

@@ -13,6 +13,7 @@ import {
   generateActivationKey,
   keyStatus,
   normalizeDeviceId,
+  parseImportedKeyFile,
   verifyActivationKey,
 } from './core';
 
@@ -127,5 +128,20 @@ describe('keygen core — signatures', () => {
     // 87 bytes -> ceil(87*8/5) = 140 base32 chars, grouped by 5 => 28 groups
     expect(body.length).toBe(140);
     expect(key.split('-').length).toBe(29);
+  });
+});
+
+describe('keygen core — imported key files', () => {
+  it('accepts the encrypted file the tool itself writes', () => {
+    const { file } = createEncryptedKeyFile('a-strong-passphrase');
+    expect(parseImportedKeyFile(JSON.stringify(file)).publicKey).toBe(file.publicKey);
+  });
+
+  it('rejects malformed JSON and files without key material', () => {
+    expect(() => parseImportedKeyFile('not json')).toThrow('INVALID_KEY_FILE');
+    expect(() => parseImportedKeyFile(JSON.stringify({ version: 1, algorithm: 'ed25519' }))).toThrow('INVALID_KEY_FILE');
+    expect(() => parseImportedKeyFile(JSON.stringify({ version: 2, algorithm: 'ed25519', ciphertext: 'x', publicKey: 'y' }))).toThrow(
+      'INVALID_KEY_FILE',
+    );
   });
 });

@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('keygen', {
   status: () => call('keygen:status'),
   unlock: (passphrase: string) => call('keygen:unlock', passphrase),
   createKey: (passphrase: string) => call('keygen:create-key', passphrase),
+  importKey: () => call('keygen:import-key'),
   backupKey: () => call('keygen:backup-key'),
   generate: (input: Record<string, unknown>) => call('keygen:generate', input),
   list: (input?: Record<string, unknown>) => call('keygen:list', input),

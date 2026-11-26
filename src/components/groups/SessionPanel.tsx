@@ -53,8 +53,18 @@ export function SessionPanel({
   const canRegister = usePerm('attendance.register');
   const canCancel = usePerm('settings.manage');
 
-  const { data, loading, error, reload } = useQuery<SessionDetail>('sessions.detail', { id: sessionId ?? 0 }, [sessionId, open]);
-  const { data: edits } = useQuery<EditRow[]>('sessions.edits', { id: sessionId ?? 0 }, [sessionId, open, tab]);
+  const { data, loading, error, reload } = useQuery<SessionDetail>(
+    'sessions.detail',
+    { id: sessionId ?? 0 },
+    [sessionId, open],
+    Boolean(open && sessionId),
+  );
+  const { data: edits } = useQuery<EditRow[]>(
+    'sessions.edits',
+    { id: sessionId ?? 0 },
+    [sessionId, open, tab],
+    Boolean(open && sessionId && tab === 'edits'),
+  );
   const { data: groupInfo } = useQuery<Group>(
     'groups.get',
     { id: data?.groupId ?? 0 },

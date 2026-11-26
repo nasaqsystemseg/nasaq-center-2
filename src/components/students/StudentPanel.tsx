@@ -84,18 +84,23 @@ export function StudentPanel({
   const exemptionEnabled = settings['collection.exemptionEnabled'] !== false;
   const toast = useAppStore((s) => s.toast);
 
-  const { data, loading, error, reload } = useQuery<StudentDetail>('students.get', { id: studentId ?? 0 }, [studentId, open]);
+  const { data, loading, error, reload } = useQuery<StudentDetail>(
+    'students.get',
+    { id: studentId ?? 0 },
+    [studentId, open],
+    Boolean(open && studentId),
+  );
   const { data: exemptions, reload: reloadExemptions } = useQuery<Exemption[]>(
     'exemptions.list',
     { studentId: studentId ?? 0 },
     [studentId, open, tab],
-    canManageExemptions && exemptionEnabled && tab === 'payments',
+    Boolean(open && studentId && canManageExemptions && exemptionEnabled && tab === 'payments'),
   );
   const { data: examHistory } = useQuery<StudentDetail['exams']>(
     'exams.studentHistory',
     { id: studentId ?? 0 },
     [studentId, open, tab],
-    canViewExams && tab === 'exams',
+    Boolean(open && studentId && canViewExams && tab === 'exams'),
   );
 
   // `system.instantRefresh` OFF: panels reload only from the header button.

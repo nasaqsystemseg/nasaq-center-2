@@ -11,8 +11,13 @@ import { publicKeyFingerprint } from '../electron/main/services/integrity.ts';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PUBLIC_KEY_FILE = path.join(ROOT, 'electron/main/license/publicKey.ts');
 
-/** Fingerprint of the development public key that was in the tree before T-110. */
-export const DEV_PUBLIC_KEY_FINGERPRINT = 'sha256:d113ae6d4da40000f2aef2bd7157788f9a5747318e7535a75f7f462cde345243';
+/**
+ * Fingerprint of the development public key embedded in this tree.
+ * Updated at 1.1.1 (C-041) after the development pair was replaced; the
+ * production key must be a different pair, so packaging still refuses until
+ * the owner rotates it offline.
+ */
+export const DEV_PUBLIC_KEY_FINGERPRINT = 'sha256:f927b2b9ba968c7788d7560de7ba080e4f6816c5af7969a349ec2898231dd29a';
 
 const source = fs.readFileSync(PUBLIC_KEY_FILE, 'utf8');
 const match = /LICENSE_PUBLIC_KEY_B64\s*=\s*'([^']+)'/.exec(source);
