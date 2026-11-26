@@ -22,6 +22,8 @@
     "test:disaster": "vitest run --config vitest.disaster.config.ts",
     "soak": "node scripts/run-soak.mjs",
     "visual": "node scripts/visual.mjs",
+    "visual:approve": "node scripts/visual-approved.mjs approve",
+    "visual:check": "node scripts/visual-approved.mjs check",
     "seed:demo": "electron-vite build && electron . --seed-demo",
     "verify": "npm run scan:secrets && npm run lint && npm run typecheck && npm run test && npm run test:int",
     "package": "electron-vite build && node scripts/make-integrity.mjs && electron-builder --win nsis --x64",

@@ -290,3 +290,48 @@ All 16 screens and 6 surfaces meet every axis ≥ 4 and average ≥ 4.3.
 
 Reviewer: building agent on a fresh pass (C-011/D-017 — no independent
 subagent exists in this environment). D-014 accepted on this evidence.
+
+## T-118 — visual guard tightened to 8% (2026-11-26)
+
+Build: T-117 `6c821ce` + T-118 work tree · same demo profile.
+
+### Reference guard
+
+Default limit is now **8%** (`scripts/visual-thresholds.json`), enforced by
+`npm run visual`: it exits 1 when any screen is over its limit. One documented
+exception remains:
+
+| Screen | Ratio | Limit | Why |
+| --- | ---: | ---: | --- |
+| Barcode | 11.09% | 12% | Reference s15 has no persistent sidebar, while SPEC §1 item 15 / D-002 requires one, so every element is shifted; the rest is demo data. Print panel, card grid and controls were re-checked and match. |
+
+All other screens pass at 8%: login 4.92, dashboard 7.99, students 4.77,
+groups 3.74, attendance 5.95, archive 4.88, collection 5.97, payments 5.31,
+expenses 5.67, handouts 5.42, exams 5.53, performance 7.28, reports 5.70,
+settings 5.07, system 5.85. Dashboard at 7.99% has no exception and will fail
+if it moves further; T-120 must keep it under 8% on the final commit.
+
+### Scaling overflow detection
+
+`npm run visual -- --scale=1.25` / `--scale=1.5` now scans every screen after
+settling and writes `artifacts/visual/overflow-125.json` and
+`overflow-150.json`. It checks: document horizontal overflow, key controls and
+headings outside the viewport, controls clipped by an `overflow: hidden`
+ancestor, and button content wider than its button. Intentional horizontal
+scrollers and ellipsis labels are excluded.
+
+Result on this tree: **0 issues at 125% and 0 at 150%**. The one known R2-05
+defect (Settings work hours showing native `10:00 PM` clipped to `10:00 PI`)
+was fixed by replacing the native time input with the Arabic 12-hour
+`TimeField`; the screen now reads `10:00 م` / `09:00 ص` with the full glyph.
+
+### Approved baseline
+
+`npm run visual -- --no-compare` followed by `npm run visual:approve` writes the
+16 light captures to `e2e/visual/__approved__/` with a manifest (tolerance 2%).
+`npm run visual:check` on the same tree reports 0.00% for all 16 screens. CI runs
+`npm run visual` (8% reference guard) and then `npm run visual:check` (2%
+approved guard). The baseline must be re-approved only for an intentional visual
+change, never to hide a regression.
+
+Reviewer: building agent (C-011/D-017 limitation unchanged).

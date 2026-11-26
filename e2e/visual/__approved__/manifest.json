@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-11-26T14:36:49.284Z",
+  "tolerance": 0.02,
+  "screens": [
+    "login",
+    "dashboard",
+    "students",
+    "groups",
+    "attendance",
+    "archive",
+    "collection",
+    "payments",
+    "expenses",
+    "handouts",
+    "exams",
+    "performance",
+    "reports",
+    "settings",
+    "system",
+    "barcode"
+  ]
+}

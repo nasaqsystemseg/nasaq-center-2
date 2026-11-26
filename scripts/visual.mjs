@@ -175,22 +175,94 @@ async function capture(page, name, { dark, compare, scale }) {
   console.log(`captured ${path.relative(ROOT, file)}`);
   const ref = SCREENS[name].ref;
   // Dark captures are reviewed by eye; the references are light-mode images.
-  if (!compare || dark || !ref || scale !== 1) return;
+  if (!compare || dark || !ref || scale !== 1) return null;
   const reference = path.join(REFS, `${ref}.png`);
-  if (!fs.existsSync(reference)) return;
+  if (!fs.existsSync(reference)) return null;
   const result = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'visual-compare.mjs'), file, reference, OUT], {
     cwd: ROOT,
     encoding: 'utf8',
   });
   if (result.status !== 0) {
     console.error(result.stderr.trim());
-    return;
+    return null;
   }
   console.log(result.stdout.trim());
+  try {
+    return JSON.parse(result.stdout.trim().split('\n').at(-1));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Automated clipping guard for display scaling. Windows scaling reduces the CSS
+ * viewport, so a fixed-width card can push its controls outside the window or
+ * under an `overflow: hidden` ancestor. Intentional horizontal scrollers and
+ * ellipsis-truncated labels are excluded; key controls and headings are not.
+ */
+async function detectOverflow(page, name, scale) {
+  if (scale === 1) return [];
+  const issues = await page.evaluate(() => {
+    const vw = window.innerWidth;
+    const found = [];
+    const seen = new Set();
+    const textOf = (el) => (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 48);
+    const visible = (el) => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return rect.width > 1 && rect.height > 1 && style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity) > 0;
+    };
+    const scrollable = (el) => {
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const style = getComputedStyle(p);
+        if (/(auto|scroll)/.test(style.overflowX)) return true;
+      }
+      return false;
+    };
+    const clipped = (el) => {
+      const rect = el.getBoundingClientRect();
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const style = getComputedStyle(p);
+        if (style.overflowX === 'hidden' || style.overflowX === 'clip') {
+          const outer = p.getBoundingClientRect();
+          if (rect.left < outer.left - 2 || rect.right > outer.right + 2) return true;
+        }
+      }
+      return false;
+    };
+    const add = (entry) => {
+      const key = `${entry.kind}|${entry.tag}|${entry.text}|${Math.round(entry.left)}|${Math.round(entry.right)}`;
+      if (seen.has(key) || found.length >= 20) return;
+      seen.add(key);
+      found.push(entry);
+    };
+    const doc = document.documentElement;
+    if (doc.scrollWidth > vw + 2) {
+      add({ kind: 'document-horizontal', tag: 'HTML', text: '', left: 0, right: doc.scrollWidth });
+    }
+    const nodes = document.querySelectorAll('main button, main input, main select, main textarea, main [role="button"], main [data-testid], main h1, main h2, main h3');
+    for (const el of nodes) {
+      if (!visible(el)) continue;
+      const rect = el.getBoundingClientRect();
+      if (scrollable(el)) continue;
+      if (rect.left < -2 || rect.right > vw + 2) {
+        add({ kind: 'outside-viewport', tag: el.tagName, text: textOf(el), left: Math.round(rect.left), right: Math.round(rect.right) });
+      } else if (clipped(el)) {
+        add({ kind: 'clipped-by-ancestor', tag: el.tagName, text: textOf(el), left: Math.round(rect.left), right: Math.round(rect.right) });
+      }
+      if (el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 2) {
+        add({ kind: 'button-content-clipped', tag: el.tagName, text: textOf(el), left: Math.round(rect.left), right: Math.round(rect.right) });
+      }
+    }
+    return found;
+  });
+  return issues.map((issue) => ({ screen: name, scale, ...issue }));
 }
 
 async function main() {
   const { screens, compare, dark, scale } = parseArgs(process.argv.slice(2));
+  const overflowIssues = [];
+  const compareFailures = [];
   for (const name of screens) {
     if (!SCREENS[name]) {
       console.error(`unknown screen "${name}". Known: ${Object.keys(SCREENS).join(', ')}`);
@@ -210,7 +282,13 @@ async function main() {
     if (screens.includes('login')) {
       await page.getByRole('button', { name: 'تسجيل خروج' }).click();
       await settle(page);
-      await capture(page, 'login', { dark, compare, scale });
+      const loginIssues = await detectOverflow(page, 'login', scale);
+      if (loginIssues.length) {
+        overflowIssues.push(...loginIssues);
+        for (const issue of loginIssues) console.error(`overflow login@${scale}: ${issue.kind} ${issue.text}`);
+      }
+      const loginMetrics = await capture(page, 'login', { dark, compare, scale });
+      if (loginMetrics && loginMetrics.pass === false) compareFailures.push(loginMetrics);
       await login(page);
     }
 
@@ -226,10 +304,27 @@ async function main() {
       await settle(page);
       if (screen.prepare) await screen.prepare(page);
       await settle(page);
-      await capture(page, name, { dark, compare, scale });
+      const issues = await detectOverflow(page, name, scale);
+      if (issues.length) {
+        overflowIssues.push(...issues);
+        for (const issue of issues) console.error(`overflow ${name}@${scale}: ${issue.kind} ${issue.text}`);
+      }
+      const metrics = await capture(page, name, { dark, compare, scale });
+      if (metrics && metrics.pass === false) compareFailures.push(metrics);
     }
   } finally {
     await app.close();
+  }
+
+  if (scale !== 1) {
+    const file = path.join(OUT, `overflow-${Math.round(scale * 100)}.json`);
+    fs.writeFileSync(file, JSON.stringify({ scale, generatedAt: new Date().toISOString(), issues: overflowIssues }, null, 2));
+    console.log(`overflow report: ${path.relative(ROOT, file)} (${overflowIssues.length} issue(s))`);
+    if (overflowIssues.length) process.exitCode = 1;
+  }
+  if (compareFailures.length) {
+    console.error(`visual guard failed for: ${compareFailures.map((m) => `${m.name} ${(m.mismatchRatio * 100).toFixed(2)}% > ${(m.limit * 100).toFixed(0)}%`).join(', ')}`);
+    process.exitCode = 1;
   }
 }
 

@@ -25,6 +25,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Input, Select } from '@/components/ui/input';
+import { TimeField } from '@/components/ui/time-field';
 import { Checkbox, Switch } from '@/components/ui/toggle';
 import { Popup } from '@/components/ui/popup';
 import { SidePanel } from '@/components/ui/side-panel';
@@ -751,8 +752,8 @@ export function SettingsScreen() {
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
-                      <Input label="بداية العمل" type="time" value={str(draft['center.workStart'])} onChange={(e) => set('center.workStart', e.target.value)} className="num" />
-                      <Input label="نهاية العمل" type="time" value={str(draft['center.workEnd'])} onChange={(e) => set('center.workEnd', e.target.value)} className="num" />
+                      <TimeField label="بداية العمل" value={str(draft['center.workStart'])} onChange={(value) => set('center.workStart', value)} />
+                      <TimeField label="نهاية العمل" value={str(draft['center.workEnd'])} onChange={(value) => set('center.workEnd', value)} />
                     </div>
                   </Section>
 
@@ -1265,7 +1266,7 @@ export function SettingsScreen() {
                   <Section title="إعدادات النسخ الاحتياطي">
                     <SwitchRow label="نسخ احتياطي يومي" checked={bool(draft['backup.dailyEnabled'], true)} onChange={(v) => set('backup.dailyEnabled', v)} />
                     <div className="grid grid-cols-2 gap-3">
-                      <Input label="وقت النسخ اليومي" type="time" value={str(draft['backup.dailyTime'], '22:00')} onChange={(e) => set('backup.dailyTime', e.target.value)} className="num" />
+                      <TimeField label="وقت النسخ اليومي" value={str(draft['backup.dailyTime'], '22:00')} onChange={(value) => set('backup.dailyTime', value)} />
                       <Input label="عدد النسخ المحتفظ بها" type="number" min={7} max={365} value={String(num(draft['backup.retention'], 14))} onChange={(e) => set('backup.retention', Number(e.target.value))} className="num" />
                     </div>
                     <Input label="مكان النسخ" value={str(draft['backup.location'])} onChange={(e) => set('backup.location', e.target.value)} placeholder="المسار الافتراضي (قرص آخر إن وجد)" />

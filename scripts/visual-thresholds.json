@@ -1,0 +1,9 @@
+{
+  "default": 0.08,
+  "exceptions": {
+    "barcode": {
+      "limit": 0.12,
+      "reason": "T-118 investigation: reference s15 is drawn without the persistent sidebar required by SPEC §1 item 15 (D-002), so every element shifts horizontally; the rest of the diff is demo data and barcode module patterns. Card grid, print panel and controls match. Kept as the only screen above 8%."
+    }
+  }
+}

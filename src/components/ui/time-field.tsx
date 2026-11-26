@@ -47,10 +47,10 @@ export function TimeField({ label, value, onChange, hint, error, icon, id, ...re
       <button
         type="button"
         onClick={openPicker}
-        className={`relative flex h-field w-full items-center justify-between rounded-control border bg-surface ps-3 pe-3 text-sm text-ink-strong focus:outline-none focus:ring-2 focus:ring-primary-600/30 ${error ? 'border-danger' : 'border-line'}`}
+        className={`relative flex h-field w-full items-center justify-between gap-2 rounded-control border bg-surface ps-3 pe-3 text-sm text-ink-strong focus:outline-none focus:ring-2 focus:ring-primary-600/30 ${error ? 'border-danger' : 'border-line'}`}
       >
-        <span className="num">{value ? formatTime12(value) : '—'}</span>
-        <span className="text-ink-muted">{icon ?? <Clock3 size={15} />}</span>
+        <span className="num whitespace-nowrap">{value ? formatTime12(value) : '—'}</span>
+        <span className="shrink-0 text-ink-muted">{icon ?? <Clock3 size={15} />}</span>
       </button>
       <input
         ref={inputRef}

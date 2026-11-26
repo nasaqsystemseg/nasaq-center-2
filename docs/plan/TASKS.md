@@ -574,9 +574,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-118 — Visual guard tightening
 - Pts: 3 | Gate: G5 | Deps: T-117 | Spec: docs/design/VISUAL_QA.md | Image: all
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
 - Lower the pixel-mismatch guard from 12% to 8% (per-screen documented exceptions only; investigate barcode at 11.03%); automated overflow/clipping detection at 125% and 150% scaling; approved screenshots baseline.
+- Result 2026-11-26: default guard is 8% (`scripts/visual-thresholds.json`) and `npm run visual` exits 1 above it; only barcode keeps a documented 12% exception after investigation showed the diff is the accepted persistent sidebar (D-002) plus demo data. All other screens are 3.74–7.99%. `--scale=1.25|1.5` now scans for document/viewport/ancestor clipping and writes `overflow-125/150.json` — 0 issues on this tree; the Settings native time input that clipped "10:00 PM" was replaced with the Arabic `TimeField`. 16 approved captures (2% tolerance) are committed under `e2e/visual/__approved__/`; `visual:approve`/`visual:check` are wired into CI. Guard-failure test: forcing the limit to 0 made `visual -- login` exit 1. Decision C-038; evidence `docs/review/EVIDENCE/T-118.md`.
 
 ### T-119 — Hygiene and documentation corrections
 - Pts: 2 | Gate: G5 | Deps: T-077 | Spec: DECISIONS | Image: —
