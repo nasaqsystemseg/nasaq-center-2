@@ -164,7 +164,7 @@ export function BarcodeScreen() {
         }
       />
 
-      <div className="grid grid-cols-[290px_minmax(0,1fr)] items-start gap-3">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[290px_minmax(0,1fr)]">
         <div className="flex flex-col gap-3">
           <Card className="p-3">
             <div className="flex flex-wrap items-end gap-2">
@@ -251,7 +251,7 @@ export function BarcodeScreen() {
           )}
 
           {!loading && rows.length > 0 && view === 'grid' && (
-            <div ref={printRef} className="grid grid-cols-4 gap-2">
+            <div ref={printRef} className="grid grid-cols-2 gap-2 xl:grid-cols-4">
               {rows.map((student) => (
                 <Card key={student.id} className="flex flex-col items-center gap-1.5 p-3 text-center">
                   {showLogo &&

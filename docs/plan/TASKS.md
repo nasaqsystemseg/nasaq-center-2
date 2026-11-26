@@ -567,9 +567,10 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 
 ### T-117 — Independent review, coverage, per-axis visual scores
 - Pts: 5 | Gate: G5 | Deps: T-116 | Spec: docs/review/CHECKLISTS.md | Image: all
-- Status: TODO
-- Stages: L=0 D=0 T=0 R=0
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
 - Defect F-19. Fresh independent reviewer/design-checker pass over the full code and all screens (new Groups manager, grades, exemptions, edit mode included): findings in `docs/review/REVIEW_2.md`, per-axis visual table in VISUAL_LOG.md, coverage reports with the matching coverage provider (≥85% on domain and services), `test:coverage` in CI. Fix all HIGH/MEDIUM findings; close D-014 with this evidence.
+- Result 2026-11-26: coverage is measured with `@vitest/coverage-v8@5.1.0` (`npm run test:coverage`, also in CI): domain 89.05% lines / 86.17% functions, services 87.84% / 86.36%, all measured 87.96% / 86.33%; statements 83.66% and branches 72.96% are reported as debt. `REVIEW_2.md` records 9 findings — no HIGH; four MEDIUM fixed: dark captures were light (theme applied before login and failed), 125/150% captures never changed the CSS viewport, and Attendance/Collection keypads plus the Barcode card grid clipped at 150% (now stack below 1280 px). All 16 screens and 6 Phase-7 surfaces were re-captured in light/dark/125%/150% and scored ≥4 per axis, average ≥4.3; light ratios 3.93–11.09% all PASS. D-014 closed as ACCEPTED (no independent subagent exists, C-011); decision C-037.
 
 ### T-118 — Visual guard tightening
 - Pts: 3 | Gate: G5 | Deps: T-117 | Spec: docs/design/VISUAL_QA.md | Image: all

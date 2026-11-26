@@ -230,3 +230,63 @@ Accepted differences: none new; the reference has no OFF-state screenshot.
 
 Reviewer: building agent (C-011 — design-checker unavailable). Independent
 re-score required in T-117.
+
+## T-117 — full independent-style re-score (2026-11-26)
+
+Build: T-116 `4982629` + T-117 work tree · profile: `artifacts/visual-profile`
+(demo seed, visuals only) · captures: `npm run visual` (light), `--dark`,
+`--scale=1.25`, `--scale=1.5`.
+
+Axes: L = layout/structure, S = spacing, C = colour, T = typography,
+D = details/states. Pass requires every axis ≥ 4 and average ≥ 4.3.
+
+### Screens (light, 100%)
+
+| Screen | Ref | Ratio | Axes L/S/C/T/D | Avg | Dark | 125% | 150% |
+| --- | --- | ---: | --- | ---: | --- | --- | --- |
+| Login | s01 | 4.92% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Dashboard | s02 | 7.98% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Students + panel | s03 | 4.78% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Groups + session | s04 | 3.93% | 5/4/5/5/5 | 4.8 | PASS | PASS | PASS |
+| Attendance | s05 | 5.93% | 5/4/5/5/5 | 4.8 | PASS | PASS | PASS* |
+| Archive | s06 | 4.99% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Collection | s07 top | 5.97% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS* |
+| Payments log | s07 bottom | 5.31% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Expenses | s08 | 5.68% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Handouts | s09 | 5.42% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Exams | s10 | 5.53% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Performance | s11 | 7.24% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Reports | s12 | 5.70% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Settings | s13 | 5.08% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS† |
+| System | s14 | 5.85% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS |
+| Barcode | s15 | 11.09% | 4/4/5/5/4 | 4.4 | PASS | PASS | PASS* |
+
+`*` Fixed in T-117: these screens stacked below 1280 px so the keypad/cards
+stopped clipping at 150% (REVIEW_2 R2-03/R2-04). The 100% ratios above are the
+post-fix captures and remain inside the guard.
+`†` R2-05 (LOW): the 12-hour time button can clip the final glyph at 1024 CSS
+px; carried to T-118.
+
+### Phase-7 surfaces (additions, judged for system consistency)
+
+| Capture | Related reference | Axes L/S/C/T/D | Avg | Notes |
+| --- | --- | --- | ---: | --- |
+| `groups-manager.png` | s04 | 4/4/5/5/4 | 4.4 | side panel, grade chips, 42/60 capacity, edit/archive actions |
+| `groups-form.png` | s04 | 4/4/5/5/4 | 4.4 | weekday chips, 12h time fields, capacity |
+| `settings-grade-form.png` | s13 | 4/4/5/5/4 | 4.4 | inline add/edit, price fields, billing-mode notice |
+| `exemption-dialog.png` | s03/s07 | 4/4/5/5/4 | 4.4 | type/month range/reason, percent badge |
+| `attendance-edit.png` | s05 | 4/4/5/5/4 | 4.4 | edit banner, per-row menu, add-registration dialog |
+| `archive-edit.png` | s06 | 4/4/5/5/4 | 4.4 | edit banner, cancelled-row styling, edit log |
+
+All 16 screens and 6 surfaces meet every axis ≥ 4 and average ≥ 4.3.
+
+### Harness corrections made for this table
+
+- Dark mode was previously a light capture (R2-01); theme is now applied after
+  login and the login screen itself is captured in dark via sign-out.
+- 125%/150% previously kept the 1536×1024 CSS viewport, so nothing could clip
+  (R2-02); the viewport now shrinks to 1229×819 and 1024×683.
+- Dark/scale captures no longer run the light-reference pixel comparator.
+
+Reviewer: building agent on a fresh pass (C-011/D-017 — no independent
+subagent exists in this environment). D-014 accepted on this evidence.

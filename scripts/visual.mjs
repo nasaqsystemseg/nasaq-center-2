@@ -120,19 +120,24 @@ async function launch(scale) {
   });
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
-  await page.setViewportSize({ width: 1536, height: 1024 }).catch(async () => {
+  // Windows display scaling shrinks the CSS viewport: at 150% a 1536×1024
+  // window only has 1024×683 CSS pixels. Capturing at the reduced size is what
+  // exposes clipped or overflowing layouts; forcing device pixels alone does not.
+  const cssWidth = Math.round(1536 / scale);
+  const cssHeight = Math.round(1024 / scale);
+  await page.setViewportSize({ width: cssWidth, height: cssHeight }).catch(async () => {
     // Some Electron versions refuse setViewportSize; resize the window instead.
     await app.evaluate(
       ({ BrowserWindow }, size) => {
         BrowserWindow.getAllWindows()[0]?.setContentSize(size.w, size.h);
       },
-      { w: Math.round(1536 * scale), h: Math.round(1024 * scale) },
+      { w: cssWidth, h: cssHeight },
     );
   });
   await page.waitForTimeout(150);
   const size = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
-  if (size.w !== 1536 || size.h !== 1024) {
-    throw new Error(`Viewport is ${size.w}x${size.h}, expected 1536x1024 CSS pixels (device scale factor ${scale}).`);
+  if (Math.abs(size.w - cssWidth) > 2 || Math.abs(size.h - cssHeight) > 2) {
+    throw new Error(`Viewport is ${size.w}x${size.h}, expected ${cssWidth}x${cssHeight} CSS pixels (device scale factor ${scale}).`);
   }
   return { app, page };
 }
@@ -154,10 +159,10 @@ async function settle(page) {
   await page.waitForTimeout(250);
 }
 
-async function setDarkMode(page) {
-  await page.evaluate(async () => {
-    await window.api.invoke('settings.update', { values: { 'theme.mode': 'dark' } });
-  });
+async function setTheme(page, mode) {
+  await page.evaluate(async (next) => {
+    await window.api.invoke('settings.update', { values: { 'theme.mode': next } });
+  }, mode);
   await page.reload();
   await page.waitForLoadState('domcontentloaded');
   await page.waitForTimeout(400);
@@ -169,7 +174,8 @@ async function capture(page, name, { dark, compare, scale }) {
   await page.screenshot({ path: file, animations: 'disabled' });
   console.log(`captured ${path.relative(ROOT, file)}`);
   const ref = SCREENS[name].ref;
-  if (!compare || !ref || scale !== 1) return;
+  // Dark captures are reviewed by eye; the references are light-mode images.
+  if (!compare || dark || !ref || scale !== 1) return;
   const reference = path.join(REFS, `${ref}.png`);
   if (!fs.existsSync(reference)) return;
   const result = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'visual-compare.mjs'), file, reference, OUT], {
@@ -196,15 +202,17 @@ async function main() {
 
   const { app, page } = await launch(scale);
   try {
-    if (dark) await setDarkMode(page);
-
-    // Login is captured before authenticating; every other screen needs a session.
+    await login(page);
+    // `settings.update` needs an authenticated admin, so the theme is applied
+    // after login. Always reset it, otherwise a previous dark run leaks into a
+    // light capture. The login screen is then captured by logging out again.
+    await setTheme(page, dark ? 'dark' : 'light');
     if (screens.includes('login')) {
+      await page.getByRole('button', { name: 'تسجيل خروج' }).click();
       await settle(page);
       await capture(page, 'login', { dark, compare, scale });
+      await login(page);
     }
-
-    await login(page);
 
     for (const name of screens) {
       if (name === 'login') continue;

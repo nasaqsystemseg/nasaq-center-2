@@ -249,7 +249,7 @@ export function CollectionScreen() {
         </Banner>
       )}
 
-      <div className="grid grid-cols-[215px_minmax(0,1fr)_310px] items-start gap-3">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[215px_minmax(0,1fr)_310px]">
         <div className="flex flex-col gap-3">
           <Card>
             <CardHeader title="إرشادات سريعة" />

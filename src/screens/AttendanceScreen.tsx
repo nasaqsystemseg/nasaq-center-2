@@ -458,7 +458,7 @@ export function AttendanceScreen() {
       />
 
       {sessionsLoading && (
-        <div className="grid grid-cols-[230px_1fr_340px] gap-3">
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[230px_1fr_340px]">
           <Skeleton className="h-[520px]" />
           <Skeleton className="h-[520px]" />
           <Skeleton className="h-[520px]" />
@@ -477,7 +477,7 @@ export function AttendanceScreen() {
       )}
 
       {!sessionsLoading && (sessions ?? []).length > 0 && (
-        <div className="grid grid-cols-[225px_minmax(0,1fr)_330px] items-start gap-3">
+        <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[225px_minmax(0,1fr)_330px]">
           <div className="flex flex-col gap-3">
             <Card>
               <CardHeader title="إحصائيات الحصة" />
