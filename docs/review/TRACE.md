@@ -45,8 +45,8 @@ Evidence kinds: `unit` = `npm run test`; `int` = `npm run test:int`; `e2e` = `np
 | 8.1 Login: secretary PIN pad, auto-submit on correct length, clear after attempt, lockout; admin user/password; license gate before login | T-020, T-021 | `auth.int.test.ts` — PIN login, lockout, auto-lock; `license.int.test.ts`; e2e `smoke.spec.ts` login; `first-run.spec.ts`; `login.png`, `login-dark.png`, `login-125.png`, `login-150.png` | DONE |
 | 8.2 Dashboard: quick actions, four KPI cards in order, attendance comparison, best group, alerts, money hidden from secretary | T-046 | `dashboard.int.test.ts` (all cases); e2e smoke + `dashboard.png`, dark/125/150; `secretary-dashboard.png` | DONE |
 | 8.3 Students: table + side panel, add menu, live search, filters, payment badges, 50/page, six tabs, archive, group transfer history, capacity warning | T-024, T-025 | `students.int.test.ts` (all cases); `students.png`, `students-dark.png`, `students-125.png`, `students-150.png`; e2e smoke | DONE |
-| 8.3 Excel import with preview and duplicate prevention | T-066 | `studentImport.int.test.ts` (13 cases), `studentImport.ipc.int.test.ts` (5 cases), `journey.spec.ts` step 21; D-006 FIXED | DONE |
-| 8.3 Optional student photo (file or camera) | T-113 | `studentPhotos.test.ts` (8 cases: magic bytes, 2 MB, 512 px, traversal/absolute/symlink, removal), `studentPhotos.ipc.int.test.ts` (5 cases: stage, attach, replace/remove, path refusal, orphan cleanup), `journey.spec.ts` step 4b uploads a 600×400 PNG and verifies ≤512 px on list/panel/attendance card; D-007 FIXED | DONE |
+| 8.3 Excel import with preview and duplicate prevention | T-066 | `studentImport.int.test.ts` (13 cases), `studentImport.ipc.int.test.ts` (5 cases), `journey.spec.ts` step 21; DV-006 FIXED | DONE |
+| 8.3 Optional student photo (file or camera) | T-113 | `studentPhotos.test.ts` (8 cases: magic bytes, 2 MB, 512 px, traversal/absolute/symlink, removal), `studentPhotos.ipc.int.test.ts` (5 cases: stage, attach, replace/remove, path refusal, orphan cleanup), `journey.spec.ts` step 4b uploads a 600×400 PNG and verifies ≤512 px on list/panel/attendance card; DV-007 FIXED | DONE |
 | 8.4 Groups: sessions of the day, date picker, running/upcoming/finished/cancelled sections, cards with ring, five-tab panel, start/end/edit/cancel, extra sessions | T-028 | `sessions.int.test.ts` (all cases); `groups.png`, dark/125/150; e2e smoke | DONE |
 | 8.5 Attendance: three-column layout, student card, big code input, keyboard/pad, Enter, payment warning, outside-group makeup, sounds, undo, right tabs, smart alerts, student panel without blocking entry | T-031, T-115 | `attendance.int.test.ts` (all cases); `AttendanceScreen.test.tsx` (keypad/pay settings + makeup link chooser); `big-code-input.test.tsx` (focus, Enter, 50 scans); `keypad.test.tsx`; `journey.spec.ts` step 6b asserts the «حالة الطالب في هذه الحصة» chip in the panel; `attendance.png`, dark/125/150; e2e smoke + F2 shortcut | DONE |
 | 8.6 Archive: month/day list with dots, day details, session cards, table filters, cancel registration with reason, edit log, Excel/PDF report | T-032, T-115 | `archive.int.test.ts` (all cases + full day list, grey/edited days, notes flag); `exports.spec.ts`; `journey.spec.ts` grey day, orange edited day and notes icon; `archive.png`, dark/125/150; e2e smoke | DONE |
@@ -67,8 +67,8 @@ Evidence kinds: `unit` = `npm run test`; `int` = `npm run test:int`; `e2e` = `np
 | Rule / bullet | Task | Evidence | Status |
 | --- | --- | --- | --- |
 | 9.1 Every event + log in one transaction; analytics refreshed in background; recalculation from raw data; one source for every count | T-004, T-050 | `ipc.int.test.ts` — "wraps writes and their log row in one transaction"; `analytics.int.test.ts` — "persists per-student and per-group rows and is idempotent"; shared domain functions in `shared/domain/*` | DONE |
-| 9.2 Backup integrity check, daily schedule, 7+ retention, other-drive default, restore preview/password/safety copy/restart, recovery key on a new device | T-062 | `system.int.test.ts` (all cases incl. cross-device restore); `perf`/`soak` scripts create encrypted snapshots; D-008/D-009 | DONE |
-| 9.3 Device ID stability, Ed25519 payload/signature, NSQ1 Base32 format, checks at startup, clock rollback, expiry grace/read-only, renewal | T-021, T-064 | `license.int.test.ts` (all cases); `tools/keygen/core.test.ts`; S-4 probe (three identical ids); D-011 | DONE |
+| 9.2 Backup integrity check, daily schedule, 7+ retention, other-drive default, restore preview/password/safety copy/restart, recovery key on a new device | T-062 | `system.int.test.ts` (all cases incl. cross-device restore); `perf`/`soak` scripts create encrypted snapshots; DV-008/DV-009 | DONE |
+| 9.3 Device ID stability, Ed25519 payload/signature, NSQ1 Base32 format, checks at startup, clock rollback, expiry grace/read-only, renewal | T-021, T-064 | `license.int.test.ts` (all cases); `tools/keygen/core.test.ts`; S-4 probe (three identical ids); DV-011 | DONE |
 
 ## TASKS.md acceptance — phase summary
 
@@ -81,10 +81,10 @@ Each task's acceptance bullets are covered by the rows above plus the listed sui
 | 2 Core session flow | T-020..T-031, T-040 | Login/activation e2e; `students`, `sessions`, `attendance`, `payments` integration suites; `big-code-input`/`keypad` unit tests; screenshots |
 | 3 Daily operations | T-029, T-032, T-041..T-046 | `archive`, `expenses`, `handouts`, `exams`, `dashboard` suites; barcode decode tests; exports e2e; screenshots |
 | 4 Analytics | T-050..T-053 | `analytics`, `reports`, `system` suites; `perf/load.perf.test.ts`; screenshots |
-| 5 System | T-060..T-064, T-066 | `settings`, `users`, `system`, `license` suites; keygen tests + packaged smoke; T-066 dropped (D-006) |
+| 5 System | T-060..T-064, T-066 | `settings`, `users`, `system`, `license` suites; keygen tests + packaged smoke; T-066 dropped (DV-006) |
 | 6 Hardening | T-070..T-077 | Full visual pass + dark/125/150; perf budgets; disaster suite; security tests (`ipc`, license, CSP); NSIS installer + packaged smoke; this trace; soak runner; final gate |
 
 ## Gaps
 
-- No open functional gaps. Accepted differences are listed in `docs/review/DEVIATIONS.md` (D-001..D-020), with no OPEN rows.
-- Physical printer/scanner output and code-signing remain human release steps (D-010, D-012).
+- No open functional gaps. Accepted differences are listed in `docs/review/DEVIATIONS.md` (DV-001..DV-020), with no OPEN rows.
+- Physical printer/scanner output and code-signing remain human release steps (DV-010, DV-012).

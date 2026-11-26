@@ -25,7 +25,7 @@ Recorded at release build time (2026-11-09). All versions are pinned in `package
 | lucide-react | 0.544.0 |
 | IBM Plex Sans Arabic (bundled) | 5.3.0 |
 
-Drizzle ORM is **not** used: the data layer is raw SQL over `better-sqlite3-multiple-ciphers` (D-005). The packages were removed from `package.json`/`package-lock.json` at release.
+Drizzle ORM is **not** used: the data layer is raw SQL over `better-sqlite3-multiple-ciphers` (DV-005). The packages were removed from `package.json`/`package-lock.json` at release.
 
 ## Repository layout
 ```
@@ -61,4 +61,4 @@ e2e/ perf/ scripts/ docs/ reference/ build/
 - Windows 10/11 x64, PowerShell 7. npm must be invoked as `cmd /c "npm ..."` when the PowerShell execution policy blocks `npm.ps1`.
 - Arabic paths are supported; test configs use `fileURLToPath` for the `@shared` alias because `new URL().pathname` percent-encodes non-ASCII paths.
 - No network access is required at runtime. Build-time `npm ci` is the only network step.
-- Code signing is not configured (D-010); the installer is unsigned.
+- Code signing is not configured (DV-010); the installer is unsigned.

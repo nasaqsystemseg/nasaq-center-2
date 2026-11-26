@@ -43,5 +43,5 @@ Fill `Result`, `Decision`, `Date`. A spike may not exceed 1 hour of work (S-1 up
 - Method: crop and vectorize (potrace/vtracer if installable) then clean paths; build the compact mark and the full lockup; verify at 24 px, 96 px, 320 px.
 - Success: visual score ≥4 on the login screen's logo area.
 - Fallback: wordmark with Arabic calligraphic-style font plus a hand-built swoosh path; log deviation.
-- Result: **Fallback used (2026-11-09).** No vector tracer is available in the environment, so `src/components/ui/logo.tsx` implements the documented fallback: an SVG lockup with «نسق», «سنتر», the tagline, and two hand-built swoosh paths, plus a compact mark and a 64 px icon mark. Manual review at 24/96/320 px scored 4/5; the difference from the raster reference (stroke curvature and the exact calligraphic terminals) is recorded as deviation D-004.
-- Decision: Adopted with deviation D-004; raster logos are not shipped.
+- Result: **Fallback used (2026-11-09).** No vector tracer is available in the environment, so `src/components/ui/logo.tsx` implements the documented fallback: an SVG lockup with «نسق», «سنتر», the tagline, and two hand-built swoosh paths, plus a compact mark and a 64 px icon mark. Manual review at 24/96/320 px scored 4/5; the difference from the raster reference (stroke curvature and the exact calligraphic terminals) is recorded as deviation DV-004.
+- Decision: Adopted with deviation DV-004; raster logos are not shipped.

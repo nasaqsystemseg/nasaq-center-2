@@ -17,7 +17,7 @@ Found by scanning `electron/main/services/settings.ts` keys against all non-sett
 | attendance.soundsEnabled | تفعيل أصوات الحضور | Gates attendance tones together with system.sounds (both must be ON). |
 | system.sounds | تشغيل الأصوات | Global switch for every tone (attendance, collection, exams, errors). Replace direct `beep()`/`successTone()` calls with one `playTone(kind)` that checks both settings. |
 | collection.payFromAttendance | تسجيل الدفع من الحضور | OFF: «دفع اشتراك» is removed from the attendance operations menu. |
-| collection.printReceipt | طباعة الإيصال | ON: after a payment, offer/print an Arabic receipt (printToPDF/print dialog) with receipt number, student, month(s), amount only for users with money_view. OFF (default): none. Unlock the switch (deviation D-017). |
+| collection.printReceipt | طباعة الإيصال | ON: after a payment, offer/print an Arabic receipt (printToPDF/print dialog) with receipt number, student, month(s), amount only for users with money_view. OFF (default): none. Unlock the switch (deviation DV-017). |
 | collection.exemptionEnabled | تفعيل الإعفاء | OFF: exemption UI hidden; existing exemptions are ignored by the payment-status function until re-enabled (documented), nothing deleted. |
 | collection.exemptionType | نوع الإعفاء | Restricts creation to full / percent / both. |
 | general.preventWorkAfterClose | منع العمل بعد وقت الإغلاق | ON: outside `center.workStart`–`center.workEnd`, write operations by secretaries are refused with a clear message; admin continues, and may unlock a secretary action with the admin password. OFF (default): nothing. |

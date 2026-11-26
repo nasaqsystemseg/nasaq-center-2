@@ -1,4 +1,17 @@
-/** License key wire format shared by the app and the key generator. */
+/**
+ * License key wire format shared by the app and the key generator.
+ *
+ * Layout (big-endian, 87 bytes before Base32):
+ *   payload (23): version u8 | device id 12 bytes | issued day u32 |
+ *                 expiry day u32 | key id u16
+ *   signature (64): Ed25519 over the 23 payload bytes
+ *
+ * 87 bytes encode to 140 Base32 characters (28 groups of 5), rendered as
+ * `NSQ1-` followed by the 28 hyphen-separated groups: 5 + 140 + 27 = 172
+ * characters. SPEC §9.3's 130–150 estimate predates the Ed25519 signature;
+ * decision C-039 records the measured length and this comment is the code-side
+ * source of truth. Tests assert the 172-character shape.
+ */
 
 export const LICENSE_PREFIX = 'NSQ1-';
 export const LICENSE_VERSION = 1;

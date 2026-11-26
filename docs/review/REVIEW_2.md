@@ -11,7 +11,7 @@ The review was a **fresh pass by the building agent**, not by a separate person 
 - coverage was measured rather than estimated;
 - the two harness defects below were fixed and re-run, not explained away.
 
-This limitation is recorded in D-014 (now ACCEPTED, not silently closed) and repeated in the T-117 evidence file.
+This limitation is recorded in DV-014 (now ACCEPTED, not silently closed) and repeated in the T-117 evidence file.
 
 ## What was run
 
@@ -49,7 +49,7 @@ Severity follows AGENTS §10. HIGH/MEDIUM are fixed in this task; LOW/INFO are d
 | R2-04 | MEDIUM | Barcode at 150% | Four fixed card columns inside a narrower grid squeezed each card to ~90 px; names were truncated to "مصطفى ..." and barcodes shrank below the intended preview size. | Card grid is `grid-cols-2 xl:grid-cols-4`; outer layout stacks below `xl`. At 150% cards show full names and scannable bar widths. |
 | R2-05 | LOW | Settings at 150% | The work-hours fields used native `input type=time`, which rendered Latin "10:00 PM" and clipped the last glyph ("10:00 PI") at 1024 CSS px. | FIXED in T-118: the three work/backup fields now use the Arabic 12-hour `TimeField` (`10:00 م`, `09:00 ص`) with no clipping; the scaling scan reports 0 issues. |
 | R2-06 | LOW | Coverage | Statements 83.66% / branches 72.96% are below 85/80, concentrated in defensive branches and Electron-native wrappers. | Accepted for the line/function gate; recorded here and in the coverage report summary. |
-| R2-07 | LOW | Barcode visual ratio | 11.09% is above the new 8% guard; the overlay shows the accepted persistent sidebar (D-002) and demo data dominate the diff, not drift within the card grid. | T-118 investigated and documented it as the only 12% exception in `scripts/visual-thresholds.json`; every other screen now passes at 8%. |
+| R2-07 | LOW | Barcode visual ratio | 11.09% is above the new 8% guard; the overlay shows the accepted persistent sidebar (DV-002) and demo data dominate the diff, not drift within the card grid. | T-118 investigated and documented it as the only 12% exception in `scripts/visual-thresholds.json`; every other screen now passes at 8%. |
 | R2-08 | INFO | Screen consistency | The Phase-7 surfaces (groups manager, group form, grade form, exemption dialog, attendance edit mode) retain the token set, 44 px controls, chip shapes and RTL alignment; no ad-hoc colours or sizes were found in the re-read. | No action. |
 | R2-09 | INFO | Permissions/no hard deletes | Spot-audit of the changed services found cancellation fields preserved, money redaction applied in IPC output, and no renderer DB/file access. Existing contract/invariant suites cover the full channel surface. | No action. |
 
@@ -60,7 +60,7 @@ Severity follows AGENTS §10. HIGH/MEDIUM are fixed in this task; LOW/INFO are d
 - `vitest.coverage.config.ts` (new), `package.json` (`test:coverage`, pinned `@vitest/coverage-v8`), `.github/workflows/ci.yml`.
 - `scripts/visual.mjs` (theme ordering, CSS viewport scaling, comparison rules).
 - `src/screens/AttendanceScreen.tsx`, `CollectionScreen.tsx`, `BarcodeScreen.tsx` (responsive stacking at narrow CSS widths).
-- Docs: this file, `VISUAL_LOG.md`, `DEVIATIONS.md` (D-014), `DECISIONS.md` (C-037), `TASKS.md`, `NEXT.md`, `EVIDENCE/T-117.md`.
+- Docs: this file, `VISUAL_LOG.md`, `DEVIATIONS.md` (DV-014), `DECISIONS.md` (C-037), `TASKS.md`, `NEXT.md`, `EVIDENCE/T-117.md`.
 
 ## Trace to the task contract
 
@@ -72,4 +72,4 @@ Severity follows AGENTS §10. HIGH/MEDIUM are fixed in this task; LOW/INFO are d
 | Coverage with matching provider, ≥85% domain/services | Table above; 89.05% / 87.84% lines |
 | `test:coverage` in CI | `.github/workflows/ci.yml` |
 | Fix all HIGH/MEDIUM findings | R2-01..R2-04 fixed and re-verified |
-| Close D-014 with this evidence | D-014 updated to ACCEPTED with this file as evidence |
+| Close DV-014 with this evidence | DV-014 updated to ACCEPTED with this file as evidence |

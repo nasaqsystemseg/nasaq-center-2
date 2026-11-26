@@ -13,7 +13,7 @@ machine-readable `.json` results written by `scripts/visual-compare.mjs`.
   pass limit is a **12%** mismatch ratio.
 - The ratio measures pixel differences after resizing, not the 1–5 design rubric.
   It is a regression guard: demo data intentionally differs from the reference
-  images (D-014 / DEVIATIONS D-018), so text and row content account for most of
+  images (DECISIONS D-014 / DEVIATIONS DV-018), so text and row content account for most of
   the residual difference. Layout drift would push a screen over the limit.
 - The 1–5 rubric (layout, spacing, color, typography, details/states) was applied
   manually during T-070 and the pass decision is recorded in `docs/plan/TASKS.md`
@@ -289,7 +289,7 @@ All 16 screens and 6 surfaces meet every axis ≥ 4 and average ≥ 4.3.
 - Dark/scale captures no longer run the light-reference pixel comparator.
 
 Reviewer: building agent on a fresh pass (C-011/D-017 — no independent
-subagent exists in this environment). D-014 accepted on this evidence.
+subagent exists in this environment). DV-014 accepted on this evidence.
 
 ## T-118 — visual guard tightened to 8% (2026-11-26)
 
@@ -303,7 +303,7 @@ exception remains:
 
 | Screen | Ratio | Limit | Why |
 | --- | ---: | ---: | --- |
-| Barcode | 11.09% | 12% | Reference s15 has no persistent sidebar, while SPEC §1 item 15 / D-002 requires one, so every element is shifted; the rest is demo data. Print panel, card grid and controls were re-checked and match. |
+| Barcode | 11.09% | 12% | Reference s15 has no persistent sidebar, while SPEC §1 item 15 / DV-002 requires one, so every element is shifted; the rest is demo data. Print panel, card grid and controls were re-checked and match. |
 
 All other screens pass at 8%: login 4.92, dashboard 7.99, students 4.77,
 groups 3.74, attendance 5.95, archive 4.88, collection 5.97, payments 5.31,

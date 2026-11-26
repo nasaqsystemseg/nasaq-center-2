@@ -73,13 +73,13 @@ All fixes B-001..B-014 are closed. No open P0/P1/P2 defects. Accepted difference
 
 ## Known limitations (accepted)
 
-- **Excel import** is deferred and the menu item is disabled (D-006 / DECISIONS D-016).
-- **Optional student photo upload** is not exposed in the UI; avatars use initials and `photo_path` remains ready for a later UI (D-007).
-- **Installer is unsigned** — SmartScreen may warn; see the installation guide (D-010).
-- **Backups created before 1.0.0** have no `.recovery` sidecar and cannot be restored on a different device (D-009).
-- **Physical printer/scanner output** is verified through PDF/HTML and simulated wedge input, not hardware (D-012).
-- **The committed keygen private key is a development key.** A commercial release must generate a new keypair, keep the private key offline, and rebuild the app with the new public key (D-011).
-- Auto-update and kiosk mode are deferred per SPEC §10.1; the update card is informational (D-015).
+- **Excel import** is deferred and the menu item is disabled (DV-006 / DECISIONS D-016).
+- **Optional student photo upload** is not exposed in the UI; avatars use initials and `photo_path` remains ready for a later UI (DV-007).
+- **Installer is unsigned** — SmartScreen may warn; see the installation guide (DV-010).
+- **Backups created before 1.0.0** have no `.recovery` sidecar and cannot be restored on a different device (DV-009).
+- **Physical printer/scanner output** is verified through PDF/HTML and simulated wedge input, not hardware (DV-012).
+- **The committed keygen private key is a development key.** A commercial release must generate a new keypair, keep the private key offline, and rebuild the app with the new public key (DV-011).
+- Auto-update and kiosk mode are deferred per SPEC §10.1; the update card is informational (DV-015).
 
 ---
 
@@ -101,7 +101,7 @@ See `docs/user-guide/INSTALL_GUIDE_AR.md` (Arabic) for SmartScreen/Defender step
 | `release/Nasaq-Center-1.0.0-Setup.exe` | 147,737,972 bytes | `D307FE820B25FFD34FC290288A99FEC590126ED76D792B6AD191869D27A1720B` |
 | `release-keygen/Nasaq-Keygen-1.0.0-Setup.exe` | 147,018,081 bytes | `B94192BF033E45E3BAE6765452026438D940F75C87AC447ADAD902B828545324` |
 
-Both are unsigned development builds (D-010). Rebuild them from the tagged commit with `npm run package` and `npm run package:keygen`.
+Both are unsigned development builds (DV-010). Rebuild them from the tagged commit with `npm run package` and `npm run package:keygen`.
 
 ---
 
