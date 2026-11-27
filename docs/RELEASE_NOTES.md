@@ -1,3 +1,31 @@
+# Release Notes — Nasaq Center 1.1.3 (unreleased)
+
+**Source state:** 2026-11-27 · fixes only, schema version 4 unchanged
+**Installers:** not rebuilt — `release/` still holds the 1.1.2 binaries
+
+## 1.1.3 — search, licence state and error copy
+
+A review of 1.1.2 found ten defects that no test covered. All are fixed with regression
+tests (`docs/review/EVIDENCE/T-123.md`):
+
+- Arabic name search no longer lists every student who has a phone number (B-024).
+- The documented grade shortcut (`3ث`) works again, and `مج 1` no longer matches `مج 11`
+  (B-025, B-026).
+- Activating an expired key is refused instead of replacing a working licence (B-023).
+- The activation screen speaks Arabic: no raw `INVALID_SIGNATURE` in the panel (B-027).
+- «الأيام المتبقية» counts to expiry; the grace window has its own count (B-028).
+- The licence gate no longer writes to the database on every IPC call (B-029).
+- Every committed write broadcasts `data:changed`, so auto-refresh no longer depends on a
+  channel-name regex that missed 14 channels (B-030).
+- Missing error codes gained Arabic messages, and a contract test fails on the next
+  unmapped code (B-031).
+- Packaged builds only navigate to `file://` (B-032).
+
+Before publishing, rebuild the app and keygen, then re-run `node scripts/simulate-full.mjs`
+and `node scripts/smoke-packaged.mjs` against the new binaries.
+
+---
+
 # Release Notes — Nasaq Center 1.1.2
 
 **Release date:** 2026-11-27

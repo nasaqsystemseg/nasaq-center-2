@@ -3,7 +3,7 @@ import type { SettingsService } from './settings';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
 import { loadPaymentContext, statusForStudent } from './paymentStatus';
-import { normalizeArabic, normalizeDigits, parseSearchShortcut } from '@shared/domain/arabic';
+import { normalizeArabic, normalizeDigits, normalizeShortcut, parseSearchShortcut } from '@shared/domain/arabic';
 import { addDays, monthKey, todayDateOnly } from '@shared/domain/time';
 import type { PaymentState } from '@shared/domain/paymentStatus';
 import type { StudentDetail, StudentListItem } from '@shared/types';
@@ -120,6 +120,14 @@ export function listStudents(
   const shortcut = parseSearchShortcut(rawQuery, grades.map((g) => g.shortName));
   const normalizedQuery = normalizeArabic(rawQuery);
   const digits = normalizeDigits(rawQuery).replace(/\D/g, '');
+  // A text query carries no digits, and `includes('')` would be true for every
+  // phone; a phone search needs at least 3 digits to be meaningful (B-024).
+  const phoneDigits = digits.length >= 3 ? digits : null;
+  const groupNumber = shortcut.kind === 'group' ? Number(shortcut.value) : null;
+  const groupNumberOf = (name: string | null): number | null => {
+    const found = /(\d+)/.exec(normalizeArabic(name ?? ''));
+    return found ? Number(found[1]) : null;
+  };
 
   let filtered = rows.filter((row) => {
     if (query.gradeId != null && row.grade_id !== query.gradeId) return false;
@@ -127,13 +135,13 @@ export function listStudents(
     if (rawQuery) {
       let matches = false;
       if (shortcut.kind === 'code') matches = String(row.code).startsWith(digits);
-      else if (shortcut.kind === 'grade') matches = normalizeArabic(row.grade_short_name ?? '') === shortcut.value;
-      else if (shortcut.kind === 'group') matches = normalizeArabic(row.group_name ?? '').includes(shortcut.value);
+      else if (shortcut.kind === 'grade') matches = normalizeShortcut(row.grade_short_name ?? '') === shortcut.value;
+      else if (shortcut.kind === 'group') matches = groupNumber != null && groupNumberOf(row.group_name) === groupNumber;
       else {
         matches =
           row.name_normalized.includes(normalizedQuery) ||
           String(row.code).startsWith(digits || '\u0000') ||
-          (query.canSearchPhone === true && !!row.phone && normalizeDigits(row.phone).includes(normalizeDigits(rawQuery).replace(/\D/g, '')));
+          (query.canSearchPhone === true && phoneDigits != null && !!row.phone && normalizeDigits(row.phone).includes(phoneDigits));
       }
       if (!matches) return false;
     }
@@ -478,7 +486,7 @@ export function setStudentStatus(
   const row = getStudentRow(db, id);
   if (!row || row.status === 'archived') throw new Error('NOT_FOUND:student');
   if (!reason.trim()) throw new Error('REASON_REQUIRED');
-  if (row.status === status) throw new Error('ALREADY_' + status.toUpperCase());
+  if (row.status === status) throw new Error(status === 'paused' ? 'ALREADY_PAUSED' : 'ALREADY_ACTIVE');
   db.transaction(() => {
     db.prepare('UPDATE students SET status=? WHERE id=?').run(status, id);
     writeLog(db, {

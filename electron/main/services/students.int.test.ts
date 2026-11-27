@@ -43,6 +43,32 @@ describe('students.list — Arabic search', () => {
   });
 });
 
+describe('students.list — shortcut and phone edges', () => {
+  it('never matches every phone for a text query without digits (B-024)', () => {
+    const result = listStudents(f.db, f.settings, { q: 'احمد', canSearchPhone: true }, AT, []);
+    expect(result.items.map((s) => s.code)).toEqual([1001]);
+  });
+
+  it('matches a grade shortcut that mixes a digit and a letter (B-025)', () => {
+    f.db.prepare("UPDATE grades SET short_name='3ث' WHERE id=1").run();
+    const grade = [{ id: 1, shortName: '3ث' }];
+    expect(listStudents(f.db, f.settings, { q: '3ث' }, AT, grade).items.map((s) => s.code)).toEqual([1001, 1002]);
+    expect(listStudents(f.db, f.settings, { q: '3 ث' }, AT, grade).total).toBe(2);
+    expect(listStudents(f.db, f.settings, { q: '3ع' }, AT, grade).total).toBe(0);
+  });
+
+  it('matches a group by its number instead of a digit substring (B-026)', () => {
+    f.db
+      .prepare(
+        "INSERT INTO groups (id, name, grade_id, days_json, start_time, end_time, capacity, status) VALUES (11, 'مجموعة 11', 1, '[]', '14:00', '16:00', 10, 'active')",
+      )
+      .run();
+    updateStudent(f.db, f.settings, f.admin, f.students[1]!.id, { groupId: 11 }, AT);
+    expect(list({ q: 'مج 1' }).items.map((s) => s.code)).toEqual([1001]);
+    expect(list({ q: 'مج 11' }).items.map((s) => s.code)).toEqual([1002]);
+  });
+});
+
 describe('students.create — codes, capacity and logging', () => {
   it('assigns the next code and normalizes the name', () => {
     const { student, capacityWarning } = createStudent(

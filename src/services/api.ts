@@ -20,6 +20,12 @@ export class ApiError extends Error {
 const WRITE_CHANNEL =
   /\.(create|update|add|register|cancel|delete|remove|archive|move|restore|activate|deactivate|start|end|undo|pay|deliver|reserve|save|reset|set[A-Z]\w*|toggle|reorder|import|printReceipt|unlockAfterHours|createBackup|deleteBackup|updateCategory)(:|$)/;
 
+/** True when this channel already bumped `dataVersion` locally, so the
+ * `data:changed` broadcast must not bump it a second time. */
+export function isOptimisticWriteChannel(channel: string): boolean {
+  return WRITE_CHANNEL.test(channel);
+}
+
 async function invokeOnce<T>(channel: string, payload?: unknown): Promise<T> {
   const result = (await window.api.invoke(channel, payload)) as Envelope<T>;
   if (!result || typeof result !== 'object' || !('ok' in result)) {

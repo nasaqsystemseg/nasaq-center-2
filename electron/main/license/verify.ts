@@ -23,7 +23,10 @@ export interface LicenseCheck {
   issuedAt?: string;
   expiresAt?: string;
   graceEndsAt?: string;
+  /** Whole days until the paid period ends (excludes the grace window). */
   daysLeft?: number;
+  /** Whole days until the read-only fallback starts. */
+  graceDaysLeft?: number;
   readOnly: boolean;
 }
 
@@ -60,13 +63,17 @@ export function checkLicenseKey(key: string, deviceId: string, now: Date = new D
 
   const expiry = dayToDate(parsed.payload.expiryDay + 1); // end of expiry day
   const graceEnd = new Date(expiry.getTime() + GRACE_DAYS * 86_400_000);
-  const daysLeft = Math.ceil((graceEnd.getTime() - now.getTime()) / 86_400_000);
+  // "Days left" must describe the licence itself; measuring to the end of the
+  // grace window overstated a one-year key by seven days (B-028).
+  const daysLeft = Math.ceil((expiry.getTime() - now.getTime()) / 86_400_000);
+  const graceDaysLeft = Math.ceil((graceEnd.getTime() - now.getTime()) / 86_400_000);
   const base = {
     payload: parsed.payload,
     issuedAt: dayToDate(parsed.payload.issuedDay).toISOString(),
     expiresAt: expiry.toISOString(),
     graceEndsAt: graceEnd.toISOString(),
     daysLeft: Math.max(0, daysLeft),
+    graceDaysLeft: Math.max(0, graceDaysLeft),
   };
   if (now > graceEnd) return { ...base, status: 'expired', failure: 'EXPIRED', readOnly: true };
   if (now > expiry) return { ...base, status: 'grace', readOnly: false };

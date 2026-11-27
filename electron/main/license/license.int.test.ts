@@ -134,6 +134,34 @@ describe('license — service state', () => {
     expect(() => service.activate('NSQ1-ABC', 1)).toThrow('MALFORMED_KEY');
   });
 
+  it('reports days left to expiry, not through the grace window (B-028)', () => {
+    const check = checkLicenseKey(TEST_KEY, DEVICE_ID, LICENSE_NOW);
+    const expected = Math.ceil((new Date(check.expiresAt!).getTime() - LICENSE_NOW.getTime()) / 86_400_000);
+    expect(check.daysLeft).toBe(expected);
+    expect(check.graceDaysLeft).toBe(expected + 7);
+  });
+
+  it('refuses an expired key instead of replacing a working licence (B-023)', () => {
+    const service = new LicenseService(f.db, () => LICENSE_NOW, DEVICE_ID);
+    service.activate(TEST_KEY, 1);
+    const graceEnd = new Date(checkLicenseKey(TEST_KEY, DEVICE_ID, LICENSE_NOW).graceEndsAt!);
+    const laterClock = new Date(graceEnd.getTime() + 30 * 86_400_000);
+    const later = new LicenseService(f.db, () => laterClock, DEVICE_ID);
+    expect(() => later.activate(TEST_KEY, 1)).toThrow('EXPIRED');
+    const rows = f.db.prepare('SELECT COUNT(*) AS n FROM licenses').get() as { n: number };
+    expect(rows.n).toBe(1);
+  });
+
+  it('does not write the licence tables on repeated checks (B-029)', () => {
+    const service = new LicenseService(f.db, () => LICENSE_NOW, DEVICE_ID);
+    service.activate(TEST_KEY, 1);
+    service.status();
+    const before = f.db.pragma('total_changes', { simple: true }) as number;
+    service.status();
+    service.status();
+    expect(f.db.pragma('total_changes', { simple: true })).toBe(before);
+  });
+
   it('detects a backwards system clock', () => {
     let clock = LICENSE_NOW;
     const service = new LicenseService(f.db, () => clock, DEVICE_ID);

@@ -77,6 +77,7 @@ interface SystemInfo {
     activatedAt: string | null;
     expiresAt: string | null;
     daysLeft: number | null;
+    graceDaysLeft?: number | null;
   };
   errors: { at: string; action: string; message: string }[];
   health: { score: number; errors: number; performance: number; backup: number };
@@ -528,7 +529,18 @@ export function SystemScreen() {
                 <InfoRow label="نوع الترخيص" value="رسمي" />
                 <InfoRow label="تاريخ التفعيل" value={info.license.activatedAt ? formatDateTime(info.license.activatedAt) : '—'} />
                 <InfoRow label="تاريخ الانتهاء" value={info.license.expiresAt?.slice(0, 10) ?? '—'} />
-                <InfoRow label="الأيام المتبقية" value={info.license.daysLeft == null ? '—' : `${info.license.daysLeft} يوم`} />
+                <InfoRow
+                  label="الأيام المتبقية"
+                  value={
+                    info.license.daysLeft
+                      ? `${info.license.daysLeft} يوم`
+                      : info.license.graceDaysLeft
+                        ? `${info.license.graceDaysLeft} يوم سماح`
+                        : info.license.daysLeft == null
+                          ? '—'
+                          : '0 يوم'
+                  }
+                />
                 <div className="mt-1 flex items-center gap-1.5 rounded-[7px] bg-neutral-bg px-2 py-1.5">
                   <span className="truncate text-[9px] text-ink-muted" dir="ltr">{info.license.deviceId}</span>
                   <button type="button" onClick={() => void copyDevice()} aria-label="نسخ معرف الجهاز" className="shrink-0 text-ink-muted hover:text-primary-700">

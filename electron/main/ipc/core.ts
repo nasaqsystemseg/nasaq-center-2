@@ -15,6 +15,7 @@ export interface PublicLicense {
   expiresAt?: string;
   graceEndsAt?: string;
   daysLeft?: number;
+  graceDaysLeft?: number;
   readOnly: boolean;
 }
 
@@ -29,6 +30,7 @@ export function publicLicense(state: LicenseState): PublicLicense {
     expiresAt: state.expiresAt,
     graceEndsAt: state.graceEndsAt,
     daysLeft: state.daysLeft,
+    graceDaysLeft: state.graceDaysLeft,
     readOnly: state.readOnly,
   };
 }

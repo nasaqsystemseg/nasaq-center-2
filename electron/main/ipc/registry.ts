@@ -155,6 +155,13 @@ export class IpcRegistry {
         } catch (hookError) {
           console.error(`[ipc] afterWrite hook failed for ${name}:`, hookError);
         }
+        // The registry owns "this was a write"; the renderer must not have to
+        // guess it from the channel name (B-030).
+        try {
+          this.deps.broadcast('data:changed', { channel: name });
+        } catch (broadcastError) {
+          console.error(`[ipc] data:changed broadcast failed for ${name}:`, broadcastError);
+        }
       }
       auth.touch();
       return success(checked.data);

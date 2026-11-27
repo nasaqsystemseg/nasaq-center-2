@@ -3,7 +3,7 @@ import { CheckCircle2, Copy, FileUp, KeyRound, Laptop, ShieldCheck } from 'lucid
 import { AuthLayout } from './AuthLayout';
 import { Button } from '@/components/ui/button';
 import { invoke } from '@/services/api';
-import { errorText } from '@/lib/format';
+import { errorText, formatDateShort, licenseFailureText } from '@/lib/format';
 import type { Bootstrap } from '@/store/app';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -99,10 +99,15 @@ export function ActivationScreen({
 
         {license.status === 'grace' && license.expiresAt && (
           <div className="mt-4 rounded-[10px] border border-warning-border bg-warning-bg px-3 py-2.5 text-xs font-semibold text-warning">
-            انتهى الترخيص — لديك فترة سماح حتى {license.graceEndsAt?.slice(0, 10)} ويعمل البرنامج بوضع القراءة فقط بعدها.
+            انتهى الترخيص — لديك فترة سماح حتى{' '}
+            <bdi dir="ltr">{formatDateShort((license.graceEndsAt ?? '').slice(0, 10))}</bdi> ويعمل البرنامج بوضع القراءة فقط بعدها.
           </div>
         )}
-        {license.failure && <div className="mt-4 rounded-[10px] border border-danger-border bg-danger-bg px-3 py-2.5 text-xs font-semibold text-danger">{license.failure}</div>}
+        {license.failure && (
+          <div className="mt-4 rounded-[10px] border border-danger-border bg-danger-bg px-3 py-2.5 text-xs font-semibold text-danger">
+            {licenseFailureText(license.failure)}
+          </div>
+        )}
 
         <div className="mt-5">
           <label className="text-xs font-bold text-ink-body">مفتاح الترخيص</label>
@@ -124,7 +129,7 @@ export function ActivationScreen({
             تفعيل البرنامج
           </Button>
           <Button variant="secondary" size="lg" onClick={() => fileRef.current?.click()} icon={<FileUp size={17} />}>
-            استيراد ملف .nsqlic
+            استيراد ملف <bdi dir="ltr">.nsqlic</bdi>
           </Button>
           <input
             ref={fileRef}

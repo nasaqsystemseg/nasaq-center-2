@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { invoke } from '@/services/api';
+import { invoke, isOptimisticWriteChannel } from '@/services/api';
 import { useAppStore, type Bootstrap } from '@/store/app';
 import { TitleBar } from '@/components/layout/TitleBar';
 import { ToastHost } from '@/components/ui/toast';
@@ -70,6 +70,15 @@ export function App() {
       window.api.on('auth:unlocked', () => void refresh()),
       window.api.on('settings:changed', () => void refresh()),
       window.api.on('license:changed', () => void refresh()),
+      // Main broadcasts every committed write; channels the renderer already
+      // handled optimistically are skipped to avoid a double reload (B-030).
+      window.api.on('data:changed', (payload) => {
+        const channel = (payload as { channel?: string } | null)?.channel ?? '';
+        if (isOptimisticWriteChannel(channel)) return;
+        const state = useAppStore.getState();
+        if (state.bootstrap?.settings['system.instantRefresh'] === false) return;
+        state.bumpData();
+      }),
     ];
     return () => offs.forEach((off) => off());
   }, [refresh]);

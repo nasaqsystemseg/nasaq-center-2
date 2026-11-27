@@ -33,6 +33,17 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByTestId('settings-save').click();
     await expect(page.getByText(/تم حفظ/)).toBeVisible();
 
+    // 1c. The seeded weekly off-day suppresses today's session when the suite
+    // runs on that weekday (Friday by default). The journey needs a session
+    // today, so clear every off-day before creating the group.
+    await page.getByTestId('settings-tab-general').click();
+    for (const day of ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']) {
+      const chip = page.getByTestId(`off-day-${day}`);
+      if ((await chip.getAttribute('aria-pressed')) === 'true') await chip.click();
+    }
+    await page.getByTestId('settings-save').click();
+    await expect(page.getByText(/تم حفظ/).first()).toBeVisible();
+
     // 2. Create a group that meets every day so today has a session.
     await goTo(page, 'groups');
     await page.getByTestId('group-new').click();

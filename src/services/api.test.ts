@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { invoke } from './api';
+import { invoke, isOptimisticWriteChannel } from './api';
 import { useAppStore, type Bootstrap } from '@/store/app';
 
 type Envelope = { ok: true; data: unknown } | { ok: false; error: { code: string; message: string } };
@@ -43,6 +43,15 @@ describe('invoke — system.instantRefresh', () => {
     installApi(() => ({ ok: true, data: [] }));
     await invoke('students.list', { page: 1 });
     expect(useAppStore.getState().dataVersion).toBe(0);
+  });
+});
+
+describe('write channels — optimistic bump', () => {
+  it('knows which channels already bump locally (B-030)', () => {
+    expect(isOptimisticWriteChannel('students.update')).toBe(true);
+    expect(isOptimisticWriteChannel('students.moveGroup')).toBe(false);
+    expect(isOptimisticWriteChannel('exams.enterScore')).toBe(false);
+    expect(isOptimisticWriteChannel('students.list')).toBe(false);
   });
 });
 

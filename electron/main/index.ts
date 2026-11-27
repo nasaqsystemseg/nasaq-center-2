@@ -80,7 +80,9 @@ function createWindow(): void {
 
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith('http://localhost') && !url.startsWith('file://')) event.preventDefault();
+    // Packaged builds never need remote navigation; only the dev server does.
+    const allowed = url.startsWith('file://') || (isDev && url.startsWith('http://localhost'));
+    if (!allowed) event.preventDefault();
   });
 
   const devUrl = process.env.ELECTRON_RENDERER_URL;

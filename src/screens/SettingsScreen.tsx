@@ -740,6 +740,8 @@ export function SettingsScreen() {
                             <button
                               key={day.key}
                               type="button"
+                              data-testid={`off-day-${day.key}`}
+                              aria-pressed={checked}
                               onClick={() => set('center.offDays', checked ? offDays.filter((d) => d !== day.key) : [...offDays, day.key])}
                               className={`rounded-chip border px-2.5 py-1 text-[11px] font-semibold ${
                                 checked ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-line text-ink-muted'
@@ -1305,7 +1307,18 @@ export function SettingsScreen() {
                     <InfoLine label="الجهاز" value={bootstrap?.license.deviceIdFormatted ?? '—'} />
                     <InfoLine label="تاريخ التفعيل" value={bootstrap?.license.activatedAt ? formatDateTime(bootstrap.license.activatedAt) : '—'} />
                     <InfoLine label="تاريخ الانتهاء" value={bootstrap?.license.expiresAt ?? '—'} />
-                    <InfoLine label="الأيام المتبقية" value={bootstrap?.license.daysLeft == null ? '—' : String(bootstrap.license.daysLeft)} />
+                    <InfoLine
+                      label="الأيام المتبقية"
+                      value={
+                        bootstrap?.license.daysLeft
+                          ? String(bootstrap.license.daysLeft)
+                          : bootstrap?.license.graceDaysLeft
+                            ? `${bootstrap.license.graceDaysLeft} (سماح)`
+                            : bootstrap?.license.daysLeft == null
+                              ? '—'
+                              : '0'
+                      }
+                    />
                     <Banner tone="info">لتجديد الترخيص أو تغييره استخدم شاشة التفعيل عند تشغيل البرنامج.</Banner>
                   </Section>
                   <Section title="الأمان">

@@ -32,6 +32,7 @@ export interface Bootstrap {
     expiresAt?: string;
     graceEndsAt?: string;
     daysLeft?: number;
+    graceDaysLeft?: number;
     readOnly: boolean;
   };
   settings: BootstrapSettings;

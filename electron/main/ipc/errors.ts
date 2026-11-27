@@ -9,6 +9,17 @@ const MESSAGES: Record<string, string> = {
   NOT_FOUND: 'العنصر غير موجود',
   DUPLICATE: 'مسجل بالفعل',
   ALREADY_PAID: 'مدفوع بالفعل',
+  ALREADY_CANCELLED: 'ملغي بالفعل — لا يمكن تنفيذ الإجراء مرتين',
+  ALREADY_ACTIVE: 'الحالة المطلوبة مطبقة بالفعل',
+  ALREADY_PAUSED: 'الطالب موقوف بالفعل',
+  ALREADY_ARCHIVED: 'الطالب مؤرشف بالفعل',
+  NOT_DUE: 'الاشتراك غير مستحق بعد — أول شهر مستحق أحدث من الشهر الحالي',
+  NO_RECOVERY_FILE: 'النسخة الاحتياطية لا تحتوي ملف مفتاح الاسترجاع — استخدم نسخة أحدث',
+  BACKUP_SOURCE_UNSUPPORTED: 'تعذر إنشاء نسخة احتياطية من قاعدة البيانات الحالية',
+  DEGREE_OUT_OF_RANGE: 'الدرجة خارج النطاق المسموح للامتحان',
+  INVALID_RECOVERY_KEY: 'مفتاح الاسترجاع غير صحيح — راجع المفتاح المطبوع عند الإعداد',
+  INVALID_DEVICE_ID: 'رقم الجهاز غير صالح',
+  DEMO_SEED_REFUSES_NON_DEMO_DB: 'لا يمكن إدخال بيانات العرض في قاعدة عمل حقيقية',
   INVALID_DEPOSIT: 'قيمة العربون غير صحيحة',
   AMOUNT_EXCEEDS_REMAINING: 'المبلغ أكبر من المتبقي',
   ALREADY_EXEMPT: 'الطالب معفي',
@@ -99,6 +110,11 @@ export class AppError extends Error {
 
 export function toMessage(code: string): string {
   return MESSAGES[code] ?? MESSAGES.INTERNAL!;
+}
+
+/** Contract test hook: every code thrown in main must be present here. */
+export function hasMessage(code: string): boolean {
+  return Object.prototype.hasOwnProperty.call(MESSAGES, code);
 }
 
 export function failure(code: string): EnvelopeErr {

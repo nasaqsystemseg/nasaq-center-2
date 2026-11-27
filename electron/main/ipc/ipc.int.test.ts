@@ -37,7 +37,7 @@ function paths(root: string): AppPaths {
   };
 }
 
-function build(activate = true): IpcRegistry {
+function build(activate = true, onBroadcast: (event: string, payload: unknown) => void = () => {}): IpcRegistry {
   auth = new AuthService(f.db, f.settings, () => AT);
   license = new LicenseService(f.db, () => LICENSE_NOW, DEVICE_ID);
   if (activate) license.activate(TEST_KEY, 1);
@@ -49,7 +49,7 @@ function build(activate = true): IpcRegistry {
     paths: paths(dir),
     dbKey: 'test',
     now: () => AT,
-    broadcast: () => {},
+    broadcast: onBroadcast,
     version: '1.0.0',
     recoveryKey: 'recovery',
   });
@@ -67,6 +67,20 @@ beforeEach(() => {
 afterEach(() => {
   f.close();
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+describe('ipc — write broadcast', () => {
+  it('broadcasts data:changed after a committed write and never for reads (B-030)', async () => {
+    const events: { event: string; payload: unknown }[] = [];
+    const r = build(true, (event, payload) => events.push({ event, payload }));
+    auth.current = f.admin;
+    const write = await r.invoke('students.update', { id: f.students[0]!.id, notes: 'ملاحظة' });
+    expect(write.ok).toBe(true);
+    expect(events).toContainEqual({ event: 'data:changed', payload: { channel: 'students.update' } });
+    events.length = 0;
+    expect((await r.invoke('students.list', { page: 1 })).ok).toBe(true);
+    expect(events).toEqual([]);
+  });
 });
 
 describe('ipc — channel registry', () => {

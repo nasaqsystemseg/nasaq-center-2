@@ -105,7 +105,7 @@ export function errorText(error: unknown): string {
       INVALID_SIGNATURE:
         'المفتاح غير صالح لهذا الإصدار من البرنامج — استخدم أداة التفعيل المرفقة بعد استيراد مفتاحها الصحيح',
       DEVICE_MISMATCH: 'المفتاح صادر لجهاز آخر — استخدم رقم الجهاز الظاهر في هذه الشاشة',
-      MALFORMED_KEY: 'صيغة المفتاح غير صحيحة — انسخه كاملًا أو استورد ملف .nsqlic',
+      MALFORMED_KEY: 'صيغة المفتاح غير صحيحة — انسخ المفتاح كاملًا أو استورد ملف الترخيص (nsqlic)',
       UNSUPPORTED_VERSION: 'المفتاح من إصدار غير مدعوم — حدّث البرنامج أو اطلب مفتاحًا جديدًا',
       CLOCK_ROLLBACK: 'تاريخ الجهاز تغيّر للخلف — اضبط التاريخ الصحيح ثم أعد المحاولة',
       EXPIRED: 'انتهت صلاحية الترخيص — جدّده بمفتاح جديد',
@@ -162,6 +162,15 @@ export function errorText(error: unknown): string {
       REASON_REQUIRED: 'السبب مطلوب',
       ALREADY_ACTIVE: 'الطالب نشط بالفعل',
       ALREADY_PAUSED: 'الطالب موقوف بالفعل',
+      ALREADY_ARCHIVED: 'الطالب مؤرشف بالفعل',
+      ALREADY_CANCELLED: 'ملغي بالفعل — لا يمكن تنفيذ الإجراء مرتين',
+      NOT_DUE: 'الاشتراك غير مستحق بعد — أول شهر مستحق أحدث من الشهر الحالي',
+      NO_RECOVERY_FILE: 'النسخة الاحتياطية لا تحتوي ملف مفتاح الاسترجاع — استخدم نسخة أحدث',
+      BACKUP_SOURCE_UNSUPPORTED: 'تعذر إنشاء نسخة احتياطية من قاعدة البيانات الحالية',
+      DEGREE_OUT_OF_RANGE: 'الدرجة خارج النطاق المسموح للامتحان',
+      INVALID_RECOVERY_KEY: 'مفتاح الاسترجاع غير صحيح — راجع المفتاح المطبوع عند الإعداد',
+      INVALID_DEVICE_ID: 'رقم الجهاز غير صالح',
+      DEMO_SEED_REFUSES_NON_DEMO_DB: 'لا يمكن إدخال بيانات العرض في قاعدة عمل حقيقية',
       INVALID_SORT: 'الترتيب غير صحيح',
       LATE_NOT_ALLOWED: 'تسجيل «متأخر» غير مفعّل في الإعدادات',
       MAKEUP_DISABLED: 'التعويض غير مفعّل في الإعدادات',
@@ -191,6 +200,12 @@ export function errorText(error: unknown): string {
   }
   if (error instanceof Error) return error.message;
   return 'حدث خطأ غير متوقع';
+}
+
+/** Arabic text for a licence failure code carried by the bootstrap payload. */
+export function licenseFailureText(failure?: string | null): string {
+  if (!failure) return '';
+  return errorText(new ApiError(failure, failure));
 }
 
 export function initials(name: string): string {

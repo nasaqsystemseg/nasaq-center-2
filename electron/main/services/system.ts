@@ -505,6 +505,7 @@ export interface SystemInfo {
     activatedAt: string | null;
     expiresAt: string | null;
     daysLeft: number | null;
+    graceDaysLeft: number | null;
   };
   errors: { at: string; action: string; message: string }[];
   health: { score: number; errors: number; performance: number; backup: number };
@@ -585,6 +586,7 @@ export function systemInfo(db: DB, paths: AppPaths, version: string, license: Li
       activatedAt: licenseState.activatedAt,
       expiresAt: licenseState.expiresAt ?? null,
       daysLeft: licenseState.daysLeft ?? null,
+      graceDaysLeft: licenseState.graceDaysLeft ?? null,
     },
     errors,
     health: { score, ...health },
