@@ -1,0 +1,37 @@
+{
+  "generatedAt": "2026-11-27T19:17:50.713Z",
+  "results": [
+    {
+      "name": "expired: bootstrap reports expired and read-only",
+      "ok": true
+    },
+    {
+      "name": "expired: activation screen is shown in Arabic",
+      "ok": true
+    },
+    {
+      "name": "expired: a write is refused with LICENSE_READ_ONLY",
+      "ok": true
+    },
+    {
+      "name": "expired: backup stays allowed in read-only mode",
+      "ok": true
+    },
+    {
+      "name": "expired: activation with a valid key restores writing",
+      "ok": true
+    },
+    {
+      "name": "clock: a backwards clock is detected at boot",
+      "ok": true
+    },
+    {
+      "name": "clock: writes are refused while the clock is wrong",
+      "ok": true
+    },
+    {
+      "name": "clock: after repair the licence is active again",
+      "ok": true
+    }
+  ]
+}
