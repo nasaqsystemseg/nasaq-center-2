@@ -98,6 +98,17 @@ function summary(row: StudentRow, payment: ReturnType<typeof statusForStudent>, 
   };
 }
 
+function groupNumberOfName(name: string): number | null {
+  const found = /(\d+)/.exec(normalizeArabic(name));
+  return found ? Number(found[1]) : null;
+}
+
+/**
+ * The list is built and paginated in SQL. Loading every active row into memory
+ * and filtering it in JavaScript cost 0.6–2.2 s per page at 100k students
+ * (stress run, B-033 follow-up). Only the payment filter still needs a full
+ * pass, because payment state is computed by the shared domain rule.
+ */
 export function listStudents(
   db: DB,
   settings: SettingsService,
@@ -106,15 +117,20 @@ export function listStudents(
   grades: { id: number; shortName: string }[] = [],
 ): { items: StudentListItem[]; total: number; page: number; pageSize: number } {
   const status = query.status ?? 'active';
-  const rows = db
-    .prepare(`${BASE_SELECT} ${status === 'all' ? '' : 'WHERE s.status=?'} ORDER BY s.code ASC`)
-    .all(...(status === 'all' ? [] : [status])) as StudentRow[];
-
-  const filterByPayment = query.payment != null && query.payment !== 'all';
-  // Only load the expensive aggregates when a filter needs every student;
-  // otherwise they are scoped to the visible page after pagination.
-  const paymentCtx = filterByPayment ? loadPaymentContext(db, settings) : null;
-  const absences = query.highAbsenceOnly ? loadAbsenceMaps(db, settings, now) : null;
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (status !== 'all') {
+    where.push('s.status=?');
+    params.push(status);
+  }
+  if (query.gradeId != null) {
+    where.push('s.grade_id=?');
+    params.push(query.gradeId);
+  }
+  if (query.groupId != null) {
+    where.push('EXISTS (SELECT 1 FROM student_group_assignments a WHERE a.student_id=s.id AND a.to_date IS NULL AND a.group_id=?)');
+    params.push(query.groupId);
+  }
 
   const rawQuery = (query.q ?? '').trim();
   const shortcut = parseSearchShortcut(rawQuery, grades.map((g) => g.shortName));
@@ -123,51 +139,104 @@ export function listStudents(
   // A text query carries no digits, and `includes('')` would be true for every
   // phone; a phone search needs at least 3 digits to be meaningful (B-024).
   const phoneDigits = digits.length >= 3 ? digits : null;
-  const groupNumber = shortcut.kind === 'group' ? Number(shortcut.value) : null;
-  const groupNumberOf = (name: string | null): number | null => {
-    const found = /(\d+)/.exec(normalizeArabic(name ?? ''));
-    return found ? Number(found[1]) : null;
+  const wantsPhone = query.canSearchPhone === true && phoneDigits != null;
+  const codePrefix = (extra: unknown[]) => {
+    extra.push(digits.length, digits);
+    return 'substr(CAST(s.code AS TEXT),1,?)=?';
   };
 
-  let filtered = rows.filter((row) => {
-    if (query.gradeId != null && row.grade_id !== query.gradeId) return false;
-    if (query.groupId != null && row.group_id !== query.groupId) return false;
-    if (rawQuery) {
-      let matches = false;
-      if (shortcut.kind === 'code') matches = String(row.code).startsWith(digits);
-      else if (shortcut.kind === 'grade') matches = normalizeShortcut(row.grade_short_name ?? '') === shortcut.value;
-      else if (shortcut.kind === 'group') matches = groupNumber != null && groupNumberOf(row.group_name) === groupNumber;
-      else {
-        matches =
-          row.name_normalized.includes(normalizedQuery) ||
-          String(row.code).startsWith(digits || '\u0000') ||
-          (query.canSearchPhone === true && phoneDigits != null && !!row.phone && normalizeDigits(row.phone).includes(phoneDigits));
+  if (rawQuery) {
+    if (shortcut.kind === 'code') {
+      const codeArgs: unknown[] = [];
+      const code = codePrefix(codeArgs);
+      // A long numeric query is also a plausible phone number; without this an
+      // 11-digit phone number is read as a student code and finds nothing
+      // (B-033). Short numeric queries stay code-only.
+      if (wantsPhone && digits.length >= 7) {
+        where.push(`(${code} OR instr(COALESCE(s.phone,''), ?) > 0)`);
+        params.push(...codeArgs, phoneDigits);
+      } else {
+        where.push(code);
+        params.push(...codeArgs);
       }
-      if (!matches) return false;
+    } else if (shortcut.kind === 'grade') {
+      const ids = grades.filter((g) => normalizeShortcut(g.shortName) === shortcut.value).map((g) => g.id);
+      if (ids.length === 0) {
+        where.push('0');
+      } else {
+        where.push(`s.grade_id IN (${ids.map(() => '?').join(',')})`);
+        params.push(...ids);
+      }
+    } else if (shortcut.kind === 'group') {
+      const groupNumber = Number(shortcut.value);
+      const ids = (db.prepare('SELECT id, name FROM groups').all() as { id: number; name: string }[])
+        .filter((g) => groupNumberOfName(g.name) === groupNumber)
+        .map((g) => g.id);
+      if (ids.length === 0) {
+        where.push('0');
+      } else {
+        where.push(
+          `EXISTS (SELECT 1 FROM student_group_assignments a WHERE a.student_id=s.id AND a.to_date IS NULL AND a.group_id IN (${ids.map(() => '?').join(',')}))`,
+        );
+        params.push(...ids);
+      }
+    } else {
+      const matches = [`instr(s.name_normalized, ?) > 0`];
+      params.push(normalizedQuery);
+      if (digits.length > 0) {
+        const codeArgs: unknown[] = [];
+        matches.push(codePrefix(codeArgs));
+        params.push(...codeArgs);
+      }
+      if (wantsPhone) {
+        matches.push(`instr(COALESCE(s.phone,''), ?) > 0`);
+        params.push(phoneDigits);
+      }
+      where.push(`(${matches.join(' OR ')})`);
     }
-    if (query.highAbsenceOnly && !absences!.highAbsence.has(row.id)) return false;
-    if (filterByPayment) {
-      const p = statusForStudent(paymentCtx!, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
-      if (p.state !== query.payment) return false;
-    }
-    return true;
-  });
+  }
 
-  const direction = query.direction === 'desc' ? -1 : 1;
-  const sortKey = query.sort ?? 'code';
-  filtered = filtered.sort((a, b) => {
-    if (sortKey === 'name') return direction * a.name_normalized.localeCompare(b.name_normalized);
-    if (sortKey === 'registered') return direction * a.registered_at.localeCompare(b.registered_at);
-    return direction * (a.code - b.code);
-  });
+  const filterByPayment = query.payment != null && query.payment !== 'all';
+  if (query.highAbsenceOnly) {
+    const since = addDays(todayDateOnly(now), -30);
+    const threshold = Math.max(1, settings.getNumber('attendance.absenceThreshold'));
+    where.push(
+      `(SELECT COUNT(*) FROM attendances a WHERE a.student_id=s.id AND a.cancelled_at IS NULL AND a.status='absent' AND a.recorded_at >= ?) >= ?`,
+    );
+    params.push(since, threshold);
+  }
 
+  const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+  const direction = query.direction === 'desc' ? 'DESC' : 'ASC';
+  const sortColumn = query.sort === 'name' ? 's.name_normalized' : query.sort === 'registered' ? 's.registered_at' : 's.code';
+  const orderSql = `ORDER BY ${sortColumn} ${direction}, s.id ${direction}`;
   const pageSize = Math.min(Math.max(query.pageSize ?? 50, 1), 200);
   const page = Math.max(query.page ?? 1, 1);
-  const total = filtered.length;
-  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  let paged: StudentRow[];
+  let total: number;
+  let paymentCtx: ReturnType<typeof loadPaymentContext> | null = null;
+  if (filterByPayment) {
+    paymentCtx = loadPaymentContext(db, settings);
+    const rows = db.prepare(`${BASE_SELECT} ${whereSql} ${orderSql}`).all(...params) as StudentRow[];
+    const filtered = rows.filter((row) => {
+      const p = statusForStudent(paymentCtx!, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
+      return p.state === query.payment;
+    });
+    total = filtered.length;
+    paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+  } else {
+    total = (
+      db.prepare(`SELECT COUNT(*) AS n FROM students s ${whereSql}`).get(...params) as { n: number }
+    ).n;
+    paged = db
+      .prepare(`${BASE_SELECT} ${whereSql} ${orderSql} LIMIT ? OFFSET ?`)
+      .all(...params, pageSize, (page - 1) * pageSize) as StudentRow[];
+  }
+
   const pageIds = paged.map((row) => row.id);
   const pagePayments = paymentCtx ?? loadPaymentContext(db, settings, pageIds);
-  const pageAbsences = absences ?? loadAbsenceMaps(db, settings, now, pageIds);
+  const pageAbsences = loadAbsenceMaps(db, settings, now, pageIds);
 
   return {
     items: paged.map((row) => {

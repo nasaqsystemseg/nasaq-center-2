@@ -57,6 +57,14 @@ describe('students.list — shortcut and phone edges', () => {
     expect(listStudents(f.db, f.settings, { q: '3ع' }, AT, grade).total).toBe(0);
   });
 
+  it('finds a student by a digits-only phone number (B-033)', () => {
+    createStudent(f.db, f.settings, f.admin, { name: 'هاتف رقمي', phone: '01012345678', gradeId: 1 }, AT);
+    expect(listStudents(f.db, f.settings, { q: '01012345678', canSearchPhone: true }, AT, []).items.map((s) => s.code)).toContain(1004);
+    expect(listStudents(f.db, f.settings, { q: '1234567', canSearchPhone: true }, AT, []).items.map((s) => s.code)).toContain(1004);
+    // Without phone-view permission a long number stays a code search and finds nothing.
+    expect(listStudents(f.db, f.settings, { q: '01012345678' }, AT, []).total).toBe(0);
+  });
+
   it('matches a group by its number instead of a digit substring (B-026)', () => {
     f.db
       .prepare(

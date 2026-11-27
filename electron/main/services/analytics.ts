@@ -380,7 +380,12 @@ export function performanceData(
   const metrics = loadMetrics(db, settings, filters, now);
   const current = aggregate(metrics, settings);
   const prevRange = previousRange(from, to);
-  const previous = aggregate(loadMetrics(db, settings, { ...filters, from: prevRange.from, to: prevRange.to }, now), settings);
+  // The previous period is only compared on degrees/attendance/pass counts, so
+  // it must not compute a payment state for every student (twice the work).
+  const previous = aggregate(
+    loadMetrics(db, settings, { ...filters, from: prevRange.from, to: prevRange.to, skipPaymentState: true }, now),
+    settings,
+  );
   const revenue = canMoney ? revenueIn(db, from, to) : null;
   const previousRevenue = canMoney ? revenueIn(db, prevRange.from, prevRange.to) : null;
 
@@ -425,14 +430,13 @@ export function performanceData(
 
   const commitmentAttendance = current.present;
   const commitmentTotal = current.attendanceTotal;
-  const paymentCtx = loadPaymentContext(db, settings);
+  // `loadMetrics` already computed the shared payment state for each row; do
+  // not repeat that rule a second time for all 100k students.
   let paid = 0;
-  let paymentCount = 0;
   for (const m of metrics) {
-    const status = statusForStudent(paymentCtx, { id: m.studentId, registeredAt: m.registeredAt, gradeId: m.gradeId }, now);
-    paymentCount += 1;
-    if (status.state === 'paid' || status.state === 'exempt') paid += 1;
+    if (m.paymentState === 'paid' || m.paymentState === 'exempt') paid += 1;
   }
+  const paymentCount = metrics.length;
   const handoutCounts = db.prepare(
     `SELECT SUM(CASE WHEN action='deliver' AND cancelled_at IS NULL THEN 1 ELSE 0 END) AS delivered,
             COUNT(DISTINCT CASE WHEN action='reserve' THEN id END) AS reserved

@@ -147,6 +147,7 @@ export function PerformanceScreen() {
   const [studentSearch, setStudentSearch] = useState('');
   const [studentSort, setStudentSort] = useState('score-desc');
   const [studentRisk, setStudentRisk] = useState('all');
+  const [studentPage, setStudentPage] = useState(1);
   const [studentPanelId, setStudentPanelId] = useState<number | null>(null);
   const [groupPanelId, setGroupPanelId] = useState<number | null>(null);
   const [compareA, setCompareA] = useState('');
@@ -203,6 +204,15 @@ export function PerformanceScreen() {
     }
     return sorted;
   }, [data, studentRisk, studentSearch, studentSort]);
+
+  // Rendering 100k table rows froze the screen; the list is paged in the UI.
+  const STUDENTS_PAGE_SIZE = 50;
+  const studentPageCount = Math.max(1, Math.ceil(filteredStudents.length / STUDENTS_PAGE_SIZE));
+  const safeStudentPage = Math.min(studentPage, studentPageCount);
+  const pagedStudents = filteredStudents.slice(
+    (safeStudentPage - 1) * STUDENTS_PAGE_SIZE,
+    safeStudentPage * STUDENTS_PAGE_SIZE,
+  );
 
   const activeGroup = data?.groups.find((g) => g.groupId === groupPanelId) ?? null;
   const groupStudents = useMemo(
@@ -557,13 +567,13 @@ export function PerformanceScreen() {
               <Search size={15} className="absolute end-3 top-1/2 -translate-y-1/2 text-ink-muted" />
               <input
                 value={studentSearch}
-                onChange={(e) => setStudentSearch(e.target.value)}
+                onChange={(e) => { setStudentPage(1); setStudentSearch(e.target.value); }}
                 placeholder="ابحث بالاسم أو الكود..."
                 className="h-9 w-full rounded-[9px] border border-line bg-surface pe-9 ps-3 text-xs focus:outline-none focus:ring-2 focus:ring-primary-600/25"
               />
             </div>
             <div className="min-w-[130px]">
-              <Select compact label="الخطر" value={studentRisk} onChange={(e) => setStudentRisk(e.target.value)} options={[
+              <Select compact label="الخطر" value={studentRisk} onChange={(e) => { setStudentPage(1); setStudentRisk(e.target.value); }} options={[
                 { value: 'all', label: 'الكل' },
                 { value: 'red', label: 'مرتفع' },
                 { value: 'yellow', label: 'متوسط' },
@@ -571,7 +581,7 @@ export function PerformanceScreen() {
               ]} />
             </div>
             <div className="min-w-[160px]">
-              <Select compact label="الترتيب" value={studentSort} onChange={(e) => setStudentSort(e.target.value)} options={[
+              <Select compact label="الترتيب" value={studentSort} onChange={(e) => { setStudentPage(1); setStudentSort(e.target.value); }} options={[
                 { value: 'score-desc', label: 'أعلى Score' },
                 { value: 'score-asc', label: 'أقل Score' },
                 { value: 'degree-desc', label: 'أعلى درجات' },
@@ -580,7 +590,9 @@ export function PerformanceScreen() {
                 { value: 'attendance-asc', label: 'أقل حضور' },
               ]} />
             </div>
-            <span className="text-[11px] text-ink-muted">{filteredStudents.length} طالب</span>
+            <span className="text-[11px] text-ink-muted">
+              {filteredStudents.length} طالب · صفحة {safeStudentPage} من {studentPageCount}
+            </span>
           </Card>
 
           <Card className="overflow-hidden">
@@ -599,7 +611,7 @@ export function PerformanceScreen() {
                 </tr>
               </thead>
               <tbody>
-                {filteredStudents.map((s) => (
+                {pagedStudents.map((s) => (
                   <tr key={s.studentId} className="h-11 cursor-pointer border-b border-line/50 text-xs hover:bg-primary-50/50" onClick={() => setStudentPanelId(s.studentId)}>
                     <td className="px-3 font-semibold text-ink-strong">{s.name}</td>
                     <td className="num px-3 text-ink-muted">{formatCode(s.code)}</td>
@@ -615,6 +627,29 @@ export function PerformanceScreen() {
                 {filteredStudents.length === 0 && <tr><td colSpan={9}><EmptyState title="لا يوجد طلاب" description="لا توجد نتائج مطابقة للفلاتر" /></td></tr>}
               </tbody>
             </table>
+            {filteredStudents.length > STUDENTS_PAGE_SIZE && (
+              <div className="flex items-center justify-between border-t border-line px-3 py-2">
+                <button
+                  type="button"
+                  className="rounded-[7px] border border-line px-3 py-1 text-[11px] font-semibold disabled:opacity-40"
+                  disabled={safeStudentPage <= 1}
+                  onClick={() => setStudentPage(safeStudentPage - 1)}
+                >
+                  السابق
+                </button>
+                <span className="num text-[11px] text-ink-muted">
+                  {(safeStudentPage - 1) * STUDENTS_PAGE_SIZE + 1}–{Math.min(safeStudentPage * STUDENTS_PAGE_SIZE, filteredStudents.length)} من {filteredStudents.length}
+                </span>
+                <button
+                  type="button"
+                  className="rounded-[7px] border border-line px-3 py-1 text-[11px] font-semibold disabled:opacity-40"
+                  disabled={safeStudentPage >= studentPageCount}
+                  onClick={() => setStudentPage(safeStudentPage + 1)}
+                >
+                  التالي
+                </button>
+              </div>
+            )}
           </Card>
         </div>
       )}

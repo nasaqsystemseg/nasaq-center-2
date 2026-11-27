@@ -1,66 +1,66 @@
 {
-  "generatedAt": "2026-11-27T19:24:11.118Z",
+  "generatedAt": "2026-11-27T19:44:45.398Z",
   "app": "Electron dev build from out/ (real main process, encrypted SQLCipher profile)",
   "profile": "D:\\Documents\\freebuff\\نسق سنتر\\artifacts\\stress\\profile",
   "totals": {
     "scenarios": 138,
-    "passed": 137,
-    "failed": 1
+    "passed": 138,
+    "failed": 0
   },
   "groups": {
     "licence": {
       "total": 10,
       "failed": 0,
-      "maxMs": 20,
-      "sumMs": 91
+      "maxMs": 21,
+      "sumMs": 82
     },
     "students.read": {
       "total": 10,
       "failed": 0,
-      "maxMs": 943,
-      "sumMs": 6406
+      "maxMs": 146,
+      "sumMs": 788
     },
     "students.search": {
       "total": 10,
-      "failed": 1,
-      "maxMs": 817,
-      "sumMs": 6694
+      "failed": 0,
+      "maxMs": 104,
+      "sumMs": 837
     },
     "students.filter": {
       "total": 8,
       "failed": 0,
-      "maxMs": 924,
-      "sumMs": 5522
+      "maxMs": 854,
+      "sumMs": 4056
     },
     "groups.read": {
       "total": 2,
       "failed": 0,
-      "maxMs": 229,
-      "sumMs": 232
+      "maxMs": 213,
+      "sumMs": 217
     },
     "sessions.read": {
       "total": 5,
       "failed": 0,
       "maxMs": 69,
-      "sumMs": 79
+      "sumMs": 80
     },
     "reads": {
       "total": 20,
       "failed": 0,
-      "maxMs": 28648,
-      "sumMs": 40058
+      "maxMs": 25751,
+      "sumMs": 29315
     },
     "students.write": {
       "total": 7,
       "failed": 0,
-      "maxMs": 2580,
-      "sumMs": 3476
+      "maxMs": 2764,
+      "sumMs": 5399
     },
     "groups.write": {
       "total": 1,
       "failed": 0,
-      "maxMs": 202,
-      "sumMs": 202
+      "maxMs": 219,
+      "sumMs": 219
     },
     "grades.write": {
       "total": 1,
@@ -71,38 +71,38 @@
     "exams.write": {
       "total": 4,
       "failed": 0,
-      "maxMs": 721,
-      "sumMs": 1451
+      "maxMs": 5072,
+      "sumMs": 7727
     },
     "exams.read": {
       "total": 1,
       "failed": 0,
-      "maxMs": 81,
-      "sumMs": 81
+      "maxMs": 82,
+      "sumMs": 82
     },
     "payments.write": {
       "total": 6,
       "failed": 0,
-      "maxMs": 62,
-      "sumMs": 232
+      "maxMs": 128,
+      "sumMs": 339
     },
     "payments.read": {
       "total": 4,
       "failed": 0,
-      "maxMs": 27,
-      "sumMs": 37
+      "maxMs": 42,
+      "sumMs": 56
     },
     "expenses.write": {
       "total": 1,
       "failed": 0,
-      "maxMs": 11,
-      "sumMs": 11
+      "maxMs": 2368,
+      "sumMs": 2368
     },
     "settings.write": {
       "total": 2,
       "failed": 0,
-      "maxMs": 9,
-      "sumMs": 13
+      "maxMs": 11,
+      "sumMs": 18
     },
     "settings.read": {
       "total": 1,
@@ -113,161 +113,153 @@
     "handouts.write": {
       "total": 4,
       "failed": 0,
-      "maxMs": 15,
-      "sumMs": 28
+      "maxMs": 16,
+      "sumMs": 32
     },
     "handouts.read": {
       "total": 2,
       "failed": 0,
-      "maxMs": 12,
-      "sumMs": 15
+      "maxMs": 14,
+      "sumMs": 17
     },
     "backup": {
       "total": 3,
       "failed": 0,
-      "maxMs": 4456,
-      "sumMs": 5502
+      "maxMs": 1446,
+      "sumMs": 2491
     },
     "attendance.write": {
       "total": 12,
       "failed": 0,
-      "maxMs": 3818,
-      "sumMs": 4964
+      "maxMs": 3033,
+      "sumMs": 4369
     },
     "concurrency": {
       "total": 4,
       "failed": 0,
-      "maxMs": 34065,
-      "sumMs": 47870
+      "maxMs": 3738,
+      "sumMs": 6751
     },
     "integrity": {
       "total": 1,
       "failed": 0,
-      "maxMs": 5480,
-      "sumMs": 5480
+      "maxMs": 550,
+      "sumMs": 550
     },
     "sessions.write": {
       "total": 3,
       "failed": 0,
-      "maxMs": 812,
-      "sumMs": 2217
+      "maxMs": 5313,
+      "sumMs": 12458
     },
     "performance": {
       "total": 1,
       "failed": 0,
-      "maxMs": 31,
-      "sumMs": 31
+      "maxMs": 111,
+      "sumMs": 111
     },
     "ui": {
       "total": 14,
       "failed": 0,
-      "maxMs": 4619,
-      "sumMs": 21457
+      "maxMs": 4165,
+      "sumMs": 21815
     },
     "stability": {
       "total": 1,
       "failed": 0,
-      "maxMs": 12,
-      "sumMs": 12
+      "maxMs": 14,
+      "sumMs": 14
     }
   },
   "slowest": [
     {
-      "name": "concurrency: 50 parallel list reads",
-      "ms": 34065,
-      "ok": true
-    },
-    {
       "name": "reads: performance",
-      "ms": 28648,
+      "ms": 25751,
       "ok": true
     },
     {
-      "name": "concurrency: 20 parallel searches",
-      "ms": 13631,
+      "name": "sessions.write: generate a week of sessions",
+      "ms": 5313,
       "ok": true
     },
     {
-      "name": "reads: system info",
-      "ms": 8603,
+      "name": "exams.write: re-entering the score updates it",
+      "ms": 5072,
       "ok": true
     },
     {
-      "name": "integrity: pages 1-5 contain no duplicate students",
-      "ms": 5480,
+      "name": "sessions.write: cancel the next day with a reason",
+      "ms": 4745,
       "ok": true
     },
     {
       "name": "ui: navigate to performance",
-      "ms": 4619,
+      "ms": 4165,
       "ok": true
     },
     {
-      "name": "backup: create a verified snapshot",
-      "ms": 4456,
-      "ok": true
-    },
-    {
-      "name": "attendance.write: register a makeup for a missed session",
-      "ms": 3818,
-      "ok": true
-    },
-    {
-      "name": "students.write: bulk move 500 students",
-      "ms": 2580,
-      "ok": true
-    },
-    {
-      "name": "ui: type an Arabic search on the 100k list",
-      "ms": 2568,
+      "name": "concurrency: 20 parallel searches",
+      "ms": 3738,
       "ok": true
     },
     {
       "name": "ui: navigate to dashboard",
-      "ms": 2319,
+      "ms": 3101,
       "ok": true
     },
     {
-      "name": "ui: navigate to system",
-      "ms": 1814,
+      "name": "attendance.write: late payment blocks attendance when enabled",
+      "ms": 3033,
       "ok": true
     },
     {
-      "name": "ui: navigate to students",
-      "ms": 1469,
+      "name": "concurrency: 50 parallel list reads",
+      "ms": 2842,
       "ok": true
     },
     {
-      "name": "ui: navigate to groups",
-      "ms": 1450,
+      "name": "students.write: bulk move 500 students",
+      "ms": 2764,
       "ok": true
     },
     {
-      "name": "ui: navigate to attendance",
-      "ms": 1424,
+      "name": "sessions.write: create an extra open session",
+      "ms": 2400,
+      "ok": true
+    },
+    {
+      "name": "expenses.write: create and cancel an expense",
+      "ms": 2368,
+      "ok": true
+    },
+    {
+      "name": "ui: type an Arabic search on the 100k list",
+      "ms": 2212,
+      "ok": true
+    },
+    {
+      "name": "exams.write: enter a score by code",
+      "ms": 2163,
+      "ok": true
+    },
+    {
+      "name": "students.write: move the student to another group",
+      "ms": 2068,
       "ok": true
     }
   ],
-  "failures": [
-    {
-      "group": "students.search",
-      "name": "search \"0100000\"",
-      "ok": false,
-      "ms": 774,
-      "error": "no rows"
-    }
-  ],
+  "failures": [],
   "consoleErrors": [],
   "log": [
     "[app] ",
-    "[app:err] \r\nDevTools listening on ws://127.0.0.1:9351/devtools/browser/412026ef-afc8-4b7f-809e-7049db2812ec",
-    "SCHEMA_READY startupMs=4206",
+    "[app:err] \r\nDevTools listening on ws://127.0.0.1:9351/devtools/browser/e23e175d-f8a9-4e3a-86a0-d620e38a31f8",
+    "SCHEMA_READY startupMs=3958",
     "[app] exited null",
     "[app] ",
-    "[app:err] \r\nDevTools listening on ws://127.0.0.1:9351/devtools/browser/e5bd454f-6355-4555-84b0-a75f34e12cb5",
+    "[app:err] \r\nDevTools listening on ws://127.0.0.1:9351/devtools/browser/afa024cf-8109-42a7-a737-293084504eea",
     "[app] [sessions] generated 8422 upcoming sessions",
-    "LOGIN_OK startupMs=3333",
-    "OK   [licence] activate a valid key (17 ms)",
+    "LOGIN_OK startupMs=34900",
+    "OK   [licence] activate a valid key (7 ms)",
     "WORLD students=100000 groups=500 grades=6 sessions=500 today=2026-11-27",
     "OK   [licence] status is active with days left (3 ms)",
     "[app:err] [ipc] license.activate rejected: MALFORMED_KEY",
@@ -278,146 +270,146 @@
     "OK   [licence] rejects a key for another device (3 ms)",
     "[app:err] [ipc] license.activate rejected: EXPIRED",
     "OK   [licence] rejects an expired key (3 ms)",
-    "OK   [licence] accepts a key in its grace week (20 ms)",
-    "OK   [licence] accepts a key expiring in two days (11 ms)",
-    "OK   [licence] reactivates the long key (13 ms)",
-    "OK   [licence] exposes the public licence view (15 ms)",
-    "OK   [students.read] list {\"page\":1,\"pageSize\":50} (628 ms)",
-    "OK   [students.read] list {\"page\":2,\"pageSize\":50} (597 ms)",
-    "OK   [students.read] list {\"page\":10,\"pageSize\":50} (723 ms)",
-    "OK   [students.read] list {\"page\":100,\"pageSize\":50} (701 ms)",
-    "OK   [students.read] list {\"page\":1000,\"pageSize\":50} (592 ms)",
-    "OK   [students.read] list {\"page\":2000,\"pageSize\":50} (673 ms)",
-    "OK   [students.read] list {\"page\":1,\"pageSize\":200} (717 ms)",
-    "OK   [students.read] list {\"page\":1,\"pageSize\":200,\"sort\":\"name\",\"direction\":\"desc\"} (943 ms)",
-    "OK   [students.read] list {\"page\":1,\"pageSize\":200,\"sort\":\"registered\",\"direction\":\"desc\"} (824 ms)",
-    "OK   [students.search] search \"احمد\" (817 ms)",
-    "OK   [students.search] search \"أحمد\" (597 ms)",
-    "OK   [students.search] search \"منى\" (660 ms)",
-    "OK   [students.search] search \"مريم\" (616 ms)",
-    "OK   [students.search] search \"عبدالله\" (624 ms)",
-    "OK   [students.search] search \"الشريف\" (696 ms)",
-    "OK   [students.search] search \"1001\" (644 ms)",
-    "OK   [students.search] search \"100\" (597 ms)",
-    "FAIL [students.search] search \"0100000\" (774 ms): no rows",
-    "OK   [students.search] search \"100956\" (669 ms)",
-    "OK   [students.filter] {\"gradeId\":1} (642 ms)",
-    "OK   [students.filter] {\"groupId\":1} (635 ms)",
-    "OK   [students.filter] {\"status\":\"archived\"} (179 ms)",
-    "OK   [students.filter] {\"payment\":\"paid\"} (863 ms)",
-    "OK   [students.filter] {\"payment\":\"late\"} (844 ms)",
-    "OK   [students.filter] {\"payment\":\"due\"} (924 ms)",
-    "OK   [students.filter] {\"payment\":\"exempt\"} (768 ms)",
-    "OK   [students.filter] {\"highAbsenceOnly\":true} (667 ms)",
-    "OK   [students.read] get one student by code (8 ms)",
-    "OK   [groups.read] list 500 groups (229 ms)",
-    "OK   [groups.read] get one group (3 ms)",
+    "OK   [licence] accepts a key in its grace week (21 ms)",
+    "OK   [licence] accepts a key expiring in two days (13 ms)",
+    "OK   [licence] reactivates the long key (14 ms)",
+    "OK   [licence] exposes the public licence view (12 ms)",
+    "OK   [students.read] list {\"page\":1,\"pageSize\":50} (80 ms)",
+    "OK   [students.read] list {\"page\":2,\"pageSize\":50} (62 ms)",
+    "OK   [students.read] list {\"page\":10,\"pageSize\":50} (67 ms)",
+    "OK   [students.read] list {\"page\":100,\"pageSize\":50} (65 ms)",
+    "OK   [students.read] list {\"page\":1000,\"pageSize\":50} (81 ms)",
+    "OK   [students.read] list {\"page\":2000,\"pageSize\":50} (85 ms)",
+    "OK   [students.read] list {\"page\":1,\"pageSize\":200} (99 ms)",
+    "OK   [students.read] list {\"page\":1,\"pageSize\":200,\"sort\":\"name\",\"direction\":\"desc\"} (94 ms)",
+    "OK   [students.read] list {\"page\":1,\"pageSize\":200,\"sort\":\"registered\",\"direction\":\"desc\"} (146 ms)",
+    "OK   [students.search] search \"احمد\" (81 ms)",
+    "OK   [students.search] search \"أحمد\" (75 ms)",
+    "OK   [students.search] search \"منى\" (78 ms)",
+    "OK   [students.search] search \"مريم\" (75 ms)",
+    "OK   [students.search] search \"عبدالله\" (93 ms)",
+    "OK   [students.search] search \"الشريف\" (75 ms)",
+    "OK   [students.search] search \"1001\" (94 ms)",
+    "OK   [students.search] search \"100\" (76 ms)",
+    "OK   [students.search] search \"0100000\" (104 ms)",
+    "OK   [students.search] search \"100956\" (86 ms)",
+    "OK   [students.filter] {\"gradeId\":1} (74 ms)",
+    "OK   [students.filter] {\"groupId\":1} (130 ms)",
+    "OK   [students.filter] {\"status\":\"archived\"} (174 ms)",
+    "OK   [students.filter] {\"payment\":\"paid\"} (844 ms)",
+    "OK   [students.filter] {\"payment\":\"late\"} (854 ms)",
+    "OK   [students.filter] {\"payment\":\"due\"} (773 ms)",
+    "OK   [students.filter] {\"payment\":\"exempt\"} (829 ms)",
+    "OK   [students.filter] {\"highAbsenceOnly\":true} (378 ms)",
+    "OK   [students.read] get one student by code (9 ms)",
+    "OK   [groups.read] list 500 groups (213 ms)",
+    "OK   [groups.read] get one group (4 ms)",
     "OK   [sessions.read] today has 500 sessions (0 ms)",
     "OK   [sessions.read] session detail loads a 200-student roster (69 ms)",
     "OK   [sessions.read] session summary (3 ms)",
     "OK   [sessions.read] session counters (4 ms)",
-    "OK   [sessions.read] session edit trail (3 ms)",
-    "OK   [reads] dashboard (981 ms)",
-    "OK   [reads] payments list (107 ms)",
-    "OK   [reads] payments counts (58 ms)",
-    "OK   [reads] payments recent (45 ms)",
-    "OK   [reads] reports (351 ms)",
-    "OK   [reads] performance (28648 ms)",
-    "OK   [reads] alerts (589 ms)",
-    "OK   [reads] archive days (134 ms)",
-    "OK   [reads] system info (8603 ms)",
-    "OK   [reads] logs (7 ms)",
-    "OK   [reads] grades (88 ms)",
-    "OK   [reads] handouts (5 ms)",
-    "OK   [reads] exams (385 ms)",
-    "OK   [reads] expenses (12 ms)",
-    "OK   [reads] users (3 ms)",
+    "OK   [sessions.read] session edit trail (4 ms)",
+    "OK   [reads] dashboard (863 ms)",
+    "OK   [reads] payments list (91 ms)",
+    "OK   [reads] payments counts (56 ms)",
+    "OK   [reads] payments recent (47 ms)",
+    "OK   [reads] reports (275 ms)",
+    "OK   [reads] performance (25751 ms)",
+    "OK   [reads] alerts (550 ms)",
+    "OK   [reads] archive days (47 ms)",
+    "OK   [reads] system info (1073 ms)",
+    "OK   [reads] logs (6 ms)",
+    "OK   [reads] grades (84 ms)",
+    "OK   [reads] handouts (4 ms)",
+    "OK   [reads] exams (386 ms)",
+    "OK   [reads] expenses (20 ms)",
+    "OK   [reads] users (20 ms)",
     "OK   [reads] backup list (3 ms)",
-    "OK   [reads] backup info (4 ms)",
+    "OK   [reads] backup info (3 ms)",
     "OK   [reads] handout stats (3 ms)",
-    "OK   [reads] expenses summary (3 ms)",
+    "OK   [reads] expenses summary (4 ms)",
     "OK   [reads] payments revenue (29 ms)",
-    "OK   [students.write] create a student in a group (92 ms)",
-    "OK   [students.write] update the student name (15 ms)",
-    "OK   [students.write] move the student to another group (760 ms)",
-    "OK   [students.write] archive with a reason (10 ms)",
+    "OK   [students.write] create a student in a group (12 ms)",
+    "OK   [students.write] update the student name (7 ms)",
+    "OK   [students.write] move the student to another group (2068 ms)",
+    "OK   [students.write] archive with a reason (473 ms)",
     "[app:err] [ipc] invalid input for students.archive: Too small: expected string to have >=3 characters",
-    "OK   [students.write] archive without a reason is rejected (12 ms)",
-    "OK   [students.write] set status paused then active (7 ms)",
-    "OK   [groups.write] create a one-seat group (202 ms)",
+    "OK   [students.write] archive without a reason is rejected (58 ms)",
+    "OK   [students.write] set status paused then active (17 ms)",
+    "OK   [groups.write] create a one-seat group (219 ms)",
     "OK   [grades.write] create and update a grade (8 ms)",
     "OK   [exams.write] create an exam (12 ms)",
-    "OK   [exams.write] enter a score by code (693 ms)",
-    "OK   [exams.write] re-entering the score updates it (721 ms)",
+    "OK   [exams.write] enter a score by code (2163 ms)",
+    "OK   [exams.write] re-entering the score updates it (5072 ms)",
     "[app:err] [ipc] exams.enterScore rejected: DEGREE_OUT_OF_RANGE",
-    "OK   [exams.write] a score above the maximum is rejected (25 ms)",
-    "OK   [exams.read] exam summary and roster (81 ms)",
-    "OK   [payments.write] register one month (48 ms)",
-    "OK   [payments.write] a repeated month prepays the next one, never duplicates (62 ms)",
-    "OK   [payments.write] register three months (29 ms)",
-    "OK   [payments.read] payment detail (4 ms)",
-    "OK   [payments.read] student payment status (27 ms)",
-    "OK   [payments.read] payment months preview (3 ms)",
-    "OK   [payments.write] cancelling a payment lowers revenue (42 ms)",
-    "OK   [payments.write] a full exemption makes the student exempt (47 ms)",
-    "OK   [payments.write] create an exemption (4 ms)",
-    "OK   [payments.read] exemptions list (3 ms)",
-    "OK   [expenses.write] create and cancel an expense (11 ms)",
-    "OK   [settings.write] update a free setting (9 ms)",
+    "OK   [exams.write] a score above the maximum is rejected (480 ms)",
+    "OK   [exams.read] exam summary and roster (82 ms)",
+    "OK   [payments.write] register one month (128 ms)",
+    "OK   [payments.write] a repeated month prepays the next one, never duplicates (80 ms)",
+    "OK   [payments.write] register three months (33 ms)",
+    "OK   [payments.read] payment detail (5 ms)",
+    "OK   [payments.read] student payment status (42 ms)",
+    "OK   [payments.read] payment months preview (4 ms)",
+    "OK   [payments.write] cancelling a payment lowers revenue (47 ms)",
+    "OK   [payments.write] a full exemption makes the student exempt (46 ms)",
+    "OK   [payments.write] create an exemption (5 ms)",
+    "OK   [payments.read] exemptions list (5 ms)",
+    "OK   [expenses.write] create and cancel an expense (2368 ms)",
+    "OK   [settings.write] update a free setting (11 ms)",
     "[app:err] [ipc] settings.update rejected: INVALID_SETTING",
-    "OK   [settings.write] an invalid value is rejected (4 ms)",
+    "OK   [settings.write] an invalid value is rejected (7 ms)",
     "OK   [settings.read] read settings (4 ms)",
-    "OK   [handouts.write] reserve a handout with a deposit (4 ms)",
+    "OK   [handouts.write] reserve a handout with a deposit (5 ms)",
     "OK   [handouts.read] handout state (3 ms)",
-    "OK   [handouts.write] pay the remaining amount (6 ms)",
-    "OK   [handouts.write] deliver the handout (3 ms)",
-    "OK   [handouts.read] handout operations list (12 ms)",
-    "OK   [handouts.write] cancel a reservation with a reason (15 ms)",
-    "OK   [backup] create a verified snapshot (4456 ms)",
-    "OK   [backup] preview the snapshot (1043 ms)",
-    "OK   [backup] list snapshots (3 ms)",
-    "OK   [attendance.write] start the session (16 ms)",
-    "OK   [attendance.write] register a member (107 ms)",
+    "OK   [handouts.write] pay the remaining amount (7 ms)",
+    "OK   [handouts.write] deliver the handout (4 ms)",
+    "OK   [handouts.read] handout operations list (14 ms)",
+    "OK   [handouts.write] cancel a reservation with a reason (16 ms)",
+    "OK   [backup] create a verified snapshot (1446 ms)",
+    "OK   [backup] preview the snapshot (1041 ms)",
+    "OK   [backup] list snapshots (4 ms)",
+    "OK   [attendance.write] start the session (17 ms)",
+    "OK   [attendance.write] register a member (105 ms)",
     "[app:err] [ipc] attendance.register rejected: DUPLICATE",
-    "OK   [attendance.write] a duplicate registration is rejected (56 ms)",
+    "OK   [attendance.write] a duplicate registration is rejected (74 ms)",
     "[app:err] [ipc] attendance.register rejected: INVALID_STUDENT",
-    "OK   [attendance.write] an unknown code is rejected (5 ms)",
+    "OK   [attendance.write] an unknown code is rejected (6 ms)",
     "[app:err] [ipc] attendance.register rejected: OUTSIDE_GROUP",
     "OK   [attendance.write] an outsider needs a makeup flag (40 ms)",
-    "OK   [attendance.write] edit the registration status (58 ms)",
-    "OK   [attendance.write] cancel the registration with a reason (67 ms)",
+    "OK   [attendance.write] edit the registration status (56 ms)",
+    "OK   [attendance.write] cancel the registration with a reason (59 ms)",
     "OK   [attendance.write] re-add the registration (5 ms)",
-    "OK   [attendance.write] end the session (16 ms)",
+    "OK   [attendance.write] end the session (17 ms)",
     "[app:err] [ipc] sessions.end rejected: INVALID_SESSION_TRANSITION",
-    "OK   [attendance.write] end again is rejected (4 ms)",
-    "OK   [concurrency] 20 parallel searches (13631 ms)",
-    "OK   [concurrency] concurrent payments never charge the same month (165 ms)",
+    "OK   [attendance.write] end again is rejected (3 ms)",
+    "OK   [concurrency] 20 parallel searches (3738 ms)",
+    "OK   [concurrency] concurrent payments never charge the same month (162 ms)",
     "OK   [concurrency] write then read is consistent (9 ms)",
-    "OK   [integrity] pages 1-5 contain no duplicate students (5480 ms)",
-    "OK   [students.write] bulk move 500 students (2580 ms)",
-    "OK   [sessions.write] generate a week of sessions (812 ms)",
-    "OK   [sessions.write] create an extra open session (671 ms)",
-    "OK   [sessions.write] cancel the next day with a reason (734 ms)",
-    "OK   [attendance.write] register a makeup for a missed session (3818 ms)",
+    "OK   [integrity] pages 1-5 contain no duplicate students (550 ms)",
+    "OK   [students.write] bulk move 500 students (2764 ms)",
+    "OK   [sessions.write] generate a week of sessions (5313 ms)",
+    "OK   [sessions.write] create an extra open session (2400 ms)",
+    "OK   [sessions.write] cancel the next day with a reason (4745 ms)",
+    "OK   [attendance.write] register a makeup for a missed session (954 ms)",
     "[app:err] [ipc] attendance.register rejected: LATE_PAYMENT_BLOCKED",
-    "OK   [attendance.write] late payment blocks attendance when enabled (772 ms)",
-    "OK   [concurrency] 50 parallel list reads (34065 ms)",
-    "OK   [performance] renderer heap after the whole run (31 ms)",
-    "OK   [ui] navigate to dashboard (2319 ms)",
-    "OK   [ui] navigate to students (1469 ms)",
-    "OK   [ui] navigate to groups (1450 ms)",
-    "OK   [ui] navigate to attendance (1424 ms)",
-    "OK   [ui] navigate to collection (1106 ms)",
-    "OK   [ui] navigate to payments (713 ms)",
-    "OK   [ui] navigate to reports (1020 ms)",
-    "OK   [ui] navigate to performance (4619 ms)",
-    "OK   [ui] navigate to archive (1175 ms)",
-    "OK   [ui] navigate to system (1814 ms)",
-    "OK   [ui] navigate to settings (756 ms)",
-    "OK   [ui] type an Arabic search on the 100k list (2568 ms)",
-    "OK   [ui] open a student panel from the list (1006 ms)",
-    "OK   [ui] event loop stays responsive after the heavy run (18 ms)",
-    "OK   [stability] a final bootstrap still succeeds (12 ms)",
+    "OK   [attendance.write] late payment blocks attendance when enabled (3033 ms)",
+    "OK   [concurrency] 50 parallel list reads (2842 ms)",
+    "OK   [performance] renderer heap after the whole run (111 ms)",
+    "OK   [ui] navigate to dashboard (3101 ms)",
+    "OK   [ui] navigate to students (1241 ms)",
+    "OK   [ui] navigate to groups (1952 ms)",
+    "OK   [ui] navigate to attendance (1514 ms)",
+    "OK   [ui] navigate to collection (781 ms)",
+    "OK   [ui] navigate to payments (726 ms)",
+    "OK   [ui] navigate to reports (1032 ms)",
+    "OK   [ui] navigate to performance (4165 ms)",
+    "OK   [ui] navigate to archive (1273 ms)",
+    "OK   [ui] navigate to system (1910 ms)",
+    "OK   [ui] navigate to settings (769 ms)",
+    "OK   [ui] type an Arabic search on the 100k list (2212 ms)",
+    "OK   [ui] open a student panel from the list (1125 ms)",
+    "OK   [ui] event loop stays responsive after the heavy run (14 ms)",
+    "OK   [stability] a final bootstrap still succeeds (14 ms)",
     "[app] exited null"
   ]
 }
