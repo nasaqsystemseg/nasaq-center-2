@@ -23,7 +23,8 @@ fs.writeFileSync(path.join(profile, 'keys', 'private-key.enc.json'), JSON.string
 const app = await electron.launch({
   args: [path.join(ROOT, 'tools/keygen/out/main/main.js')],
   cwd: ROOT,
-  env: { ...process.env, NASAQ_KEYGEN_DATA_DIR: profile },
+  // Smoke drives a throwaway pair; the production guard would refuse it (B-022).
+  env: { ...process.env, NASAQ_KEYGEN_DATA_DIR: profile, NASAQ_KEYGEN_UNSAFE_ANY_PAIR: '1' },
   timeout: 60_000,
 });
 

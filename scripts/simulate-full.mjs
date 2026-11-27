@@ -276,7 +276,7 @@ async function runApp(foreignKey, keygenKey) {
       await page.locator('textarea').fill(foreignKey);
       await page.getByRole('button', { name: 'تفعيل البرنامج' }).click();
       // A key signed by any other pair must never activate the build.
-      await expect(page.getByText('توقيع المفتاح غير صالح')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText('المفتاح غير صالح لهذا الإصدار من البرنامج')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole('heading', { name: 'تفعيل نسق سنتر' })).toBeVisible();
       await expect(page.getByRole('heading', { level: 1, name: 'الرئيسية' })).toHaveCount(0);
     });

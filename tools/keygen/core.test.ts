@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { checkLicenseKey } from '../../electron/main/license/verify';
 import { createEncryptedKeyFile as createScriptKeyFile } from '../../scripts/lib/key-file';
 import {
+  APP_LICENSE_PUBLIC_KEY_B64,
+  APP_LICENSE_PUBLIC_KEY_FINGERPRINT,
+  assertKeyPairMatchesBuild,
+  keyPairMatchesBuild,
   createEncryptedKeyFile,
   dateFromDay,
   dayNumber,
@@ -20,6 +24,22 @@ import {
 const DEVICE = '0123456789abcdef01234567';
 const OTHER_DEVICE = 'fedcba9876543210fedcba98';
 const NOW = new Date('2026-05-24T10:00:00Z');
+
+describe('keygen core — build pairing (B-022)', () => {
+  it('accepts only the public key embedded in the app', () => {
+    const { file, material } = createEncryptedKeyFile('a-strong-passphrase');
+    expect(keyPairMatchesBuild(APP_LICENSE_PUBLIC_KEY_B64)).toBe(true);
+    expect(keyPairMatchesBuild(` ${APP_LICENSE_PUBLIC_KEY_B64} `)).toBe(true);
+    expect(keyPairMatchesBuild(file.publicKey)).toBe(false);
+    expect(keyPairMatchesBuild(material.publicKeyB64)).toBe(false);
+    expect(() => assertKeyPairMatchesBuild(file.publicKey)).toThrow('KEY_PAIR_NOT_FOR_BUILD');
+    expect(() => assertKeyPairMatchesBuild(APP_LICENSE_PUBLIC_KEY_B64)).not.toThrow();
+  });
+
+  it('prints a stable fingerprint of the build key', () => {
+    expect(APP_LICENSE_PUBLIC_KEY_FINGERPRINT).toBe('F927B2B9BA968C77');
+  });
+});
 
 describe('keygen core — encryption', () => {
   it('round-trips a passphrase-protected private key', () => {

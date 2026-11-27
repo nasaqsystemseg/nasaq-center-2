@@ -35,7 +35,11 @@
             <svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
           </div>
           <h1>فتح أداة التوليد</h1>
-          <p id="lockHint">أدخل كلمة سر المفتاح الخاص للمتابعة. المفتاح لا يغادر هذا الجهاز.</p>
+          <p id="lockHint">أدخل كلمة سر المفتاح الخاص للمتابعة. كلمة السر موجودة في ملف app-pair.passphrase المرفق مع ملف المفتاح. المفتاح لا يغادر هذا الجهاز.</p>
+          <div id="keyCheck" class="notice hidden" dir="auto"></div>
+          <div id="noKeyNote" class="notice warning hidden">
+            لا يوجد ملف مفتاح خاص على هذا الجهاز. استورد ملف المفتاح المرفق مع برنامج نسق سنتر من الزر أدناه، ثم افتحه بكلمة السر الخاصة به.
+          </div>
           <form id="unlockForm" class="stack">
             <label class="field">
               <span>كلمة سر المفتاح الخاص</span>
@@ -46,7 +50,7 @@
           </form>
           <form id="createKeyForm" class="stack hidden">
             <div class="notice warning">
-              لا يوجد ملف مفتاح خاص على هذا الجهاز. أنشئ مفتاحًا جديدًا بكلمة سر قوية، ثم أعد بناء برنامج السنتر بالمفتاح العام الجديد.
+              إنشاء زوج جديد لا يصلح للبرنامج المثبّت: أي مفتاح يصدر منه سيرفضه البرنامج. هذا الخيار للتطوير فقط، وبعد إنشائه يجب إعادة بناء برنامج السنتر بالمفتاح العام الجديد.
             </div>
             <label class="field">
               <span>كلمة سر جديدة (8 أحرف على الأقل)</span>
@@ -66,6 +70,7 @@
 
       <section id="mainView" class="main-view hidden">
         <div id="keyBanner" class="banner hidden"></div>
+        <div id="mainKeyLine" class="key-line" dir="ltr"></div>
 
         <section class="card create-card">
           <div class="create-grid">

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { LICENSE_PUBLIC_KEY_B64, LICENSE_PUBLIC_KEY_FINGERPRINT, keyPairMatchesBuild } from '../../shared/licensePublicKey';
 import {
   LICENSE_VERSION,
   PAYLOAD_BYTES,
@@ -36,6 +37,20 @@ const IV_BYTES = 12;
 export function normalizeDeviceId(input: string): string | null {
   const clean = input.replace(/[\s-]/g, '').toLowerCase();
   return isValidDeviceId(clean) ? clean : null;
+}
+
+/**
+ * The app and the keygen are one signing system: a key signed by any other
+ * pair is silently dead on the customer's machine (B-022). Every unlock,
+ * import and generation path checks the pair against the key embedded in the
+ * build, and only the smoke-test escape hatch may bypass it.
+ */
+export const APP_LICENSE_PUBLIC_KEY_B64 = LICENSE_PUBLIC_KEY_B64;
+export const APP_LICENSE_PUBLIC_KEY_FINGERPRINT = LICENSE_PUBLIC_KEY_FINGERPRINT;
+export { keyPairMatchesBuild };
+
+export function assertKeyPairMatchesBuild(publicKeyB64: string): void {
+  if (!keyPairMatchesBuild(publicKeyB64)) throw new Error('KEY_PAIR_NOT_FOR_BUILD');
 }
 
 export function createEncryptedKeyFile(passphrase: string): { file: EncryptedKeyFile; material: KeyMaterial } {

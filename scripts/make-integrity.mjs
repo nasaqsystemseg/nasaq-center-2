@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INTEGRITY_MANIFEST_PATH, buildIntegrityManifest } from '../electron/main/services/integrity.ts';
-import { LICENSE_PUBLIC_KEY_B64 } from '../electron/main/license/publicKey.ts';
+import { LICENSE_PUBLIC_KEY_B64 } from '../shared/licensePublicKey.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;

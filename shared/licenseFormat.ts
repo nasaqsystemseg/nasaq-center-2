@@ -110,7 +110,9 @@ export function formatLicenseKey(payload: Uint8Array, signature: Uint8Array): st
 }
 
 export function parseLicenseKey(key: string): { payloadBytes: Uint8Array; signature: Uint8Array; payload: LicensePayload } {
-  const trimmed = key.trim();
+  // `trim()` does not remove a UTF-8 BOM, and Windows editors/Notepad add one
+  // to a saved .nsqlic; strip it before the prefix check (B-022).
+  const trimmed = key.replace(/^\uFEFF/, '').trim();
   if (!/^NSQ1[-:\s]/i.test(trimmed)) throw new Error('MALFORMED_KEY');
   const body = trimmed.replace(/^NSQ1/i, '').replace(/[^A-Za-z2-7]/g, '');
   const bytes = base32Decode(body);

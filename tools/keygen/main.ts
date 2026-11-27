@@ -4,6 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3-multiple-ciphers';
 import {
+  APP_LICENSE_PUBLIC_KEY_B64,
+  APP_LICENSE_PUBLIC_KEY_FINGERPRINT,
+  assertKeyPairMatchesBuild,
+  keyPairMatchesBuild,
   createEncryptedKeyFile,
   dateFromDay,
   dayNumber,
@@ -66,6 +70,24 @@ function resourceKeyPath(): string {
 
 function userKeyPath(): string {
   return path.join(app.getPath('userData'), 'keys', 'private-key.enc.json');
+}
+
+function allowAnyPair(): boolean {
+  return process.env.NASAQ_KEYGEN_UNSAFE_ANY_PAIR === '1';
+}
+
+/** The smoke test drives a throwaway pair; a real operator may never do that. */
+function assertUsablePair(publicKeyB64: string): void {
+  if (!allowAnyPair()) assertKeyPairMatchesBuild(publicKeyB64);
+}
+
+function readKeyFilePublicKey(): string | null {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(keyFilePath, 'utf8')) as { publicKey?: unknown };
+    return typeof parsed.publicKey === 'string' ? parsed.publicKey : null;
+  } catch {
+    return null;
+  }
 }
 
 function resolveKeyPath(): string {
@@ -215,25 +237,39 @@ function createWindow(): void {
 }
 
 function registerIpc(): void {
-  ipcMain.handle('keygen:status', () => ({
-    hasKey: fs.existsSync(keyFilePath),
-    unlocked: !!material,
-    publicKey: material?.publicKeyB64 ?? null,
-    keyFileSource,
-    dbPath: db ? path.join(app.getPath('userData'), 'keygen.db') : null,
-    version: app.getVersion(),
-  }));
+  ipcMain.handle('keygen:status', () => {
+    const keyFilePublicKey = readKeyFilePublicKey();
+    return {
+      hasKey: fs.existsSync(keyFilePath),
+      unlocked: !!material,
+      publicKey: material?.publicKeyB64 ?? null,
+      keyFilePublicKey,
+      keyMatchesBuild: keyFilePublicKey ? keyPairMatchesBuild(keyFilePublicKey) : null,
+      appPublicKey: APP_LICENSE_PUBLIC_KEY_B64,
+      appKeyFingerprint: APP_LICENSE_PUBLIC_KEY_FINGERPRINT,
+      allowNewPair: allowAnyPair(),
+      keyFileSource,
+      dbPath: db ? path.join(app.getPath('userData'), 'keygen.db') : null,
+      version: app.getVersion(),
+    };
+  });
 
   ipcMain.handle('keygen:unlock', (_event, passphrase: unknown) => {
     if (typeof passphrase !== 'string' || passphrase.length < 1) throw new Error('INVALID_PASSPHRASE');
     const file = JSON.parse(fs.readFileSync(keyFilePath, 'utf8')) as EncryptedKeyFile;
-    material = decryptKeyFile(file, passphrase);
-    if (file.publicKey && file.publicKey !== material.publicKeyB64) throw new Error('KEY_FILE_MISMATCH');
-    return { publicKey: material.publicKeyB64 };
+    const next = decryptKeyFile(file, passphrase);
+    if (file.publicKey && file.publicKey !== next.publicKeyB64) throw new Error('KEY_FILE_MISMATCH');
+    // Refuse to open a pair that could only produce keys this build rejects.
+    assertUsablePair(next.publicKeyB64);
+    material = next;
+    return { publicKey: next.publicKeyB64, appKeyFingerprint: APP_LICENSE_PUBLIC_KEY_FINGERPRINT };
   });
 
   ipcMain.handle('keygen:create-key', (_event, passphrase: unknown) => {
     if (typeof passphrase !== 'string' || passphrase.length < 8) throw new Error('WEAK_PASSPHRASE');
+    // A fresh pair cannot have its public half inside the installed app, so
+    // every key it signed would be refused. Import the shipped pair instead.
+    if (!allowAnyPair()) throw new Error('NEW_PAIR_DISABLED');
     if (fs.existsSync(keyFilePath)) throw new Error('KEY_ALREADY_EXISTS');
     const created = createEncryptedKeyFile(passphrase);
     fs.mkdirSync(path.dirname(keyFilePath), { recursive: true });
@@ -252,6 +288,9 @@ function registerIpc(): void {
     if (result.canceled || !result.filePaths[0]) return { canceled: true, path: null, publicKey: null };
     const source = result.filePaths[0];
     const file = parseImportedKeyFile(fs.readFileSync(source, 'utf8'));
+    // Fail before touching the profile: a mismatched file is the exact cause
+    // of "the key does not activate" reports (B-022).
+    assertUsablePair(file.publicKey);
     const target = userKeyPath();
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(source, target);
@@ -275,6 +314,7 @@ function registerIpc(): void {
 
   ipcMain.handle('keygen:generate', (_event, input: Record<string, unknown>) => {
     if (!input || typeof input !== 'object') throw new Error('INVALID_INPUT');
+    assertUsablePair(requireMaterial().publicKeyB64);
     return generateRecord({
       name: String(input.name ?? ''),
       deviceId: String(input.deviceId ?? ''),
@@ -306,6 +346,7 @@ function registerIpc(): void {
   ipcMain.handle('keygen:renew', (_event, input: Record<string, unknown>) => {
     const id = Number(input?.id);
     if (!Number.isInteger(id)) throw new Error('INVALID_INPUT');
+    assertUsablePair(requireMaterial().publicKeyB64);
     const row = requireDb().prepare('SELECT * FROM generated_keys WHERE id=?').get(id) as KeyRow | undefined;
     if (!row) throw new Error('NOT_FOUND');
     return generateRecord({

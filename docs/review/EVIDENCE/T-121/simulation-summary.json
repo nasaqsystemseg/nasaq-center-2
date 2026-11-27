@@ -1,150 +1,150 @@
 {
-  "generatedAt": "2026-11-26T16:24:53.494Z",
+  "generatedAt": "2026-11-26T17:32:35.278Z",
   "steps": [
     {
       "name": "keygen-lock-screen",
       "ok": true,
-      "ms": 364
+      "ms": 404
     },
     {
       "name": "keygen-unlock",
       "ok": true,
-      "ms": 431
+      "ms": 407
     },
     {
       "name": "keygen-generate-license",
       "ok": true,
-      "ms": 288
+      "ms": 283
     },
     {
       "name": "keygen-copy-button",
       "ok": true,
-      "ms": 194
+      "ms": 211
     },
     {
       "name": "first-run-setup",
       "ok": true,
-      "ms": 655
+      "ms": 616
     },
     {
       "name": "recovery-key-shown-once",
       "ok": true,
-      "ms": 747
+      "ms": 270
     },
     {
       "name": "activation-screen-before-license",
       "ok": true,
-      "ms": 170
+      "ms": 165
     },
     {
       "name": "activation-rejects-foreign-signed-key",
       "ok": true,
-      "ms": 244
+      "ms": 257
     },
     {
       "name": "activation-accepts-keygen-key",
       "ok": true,
-      "ms": 643
+      "ms": 374
     },
     {
       "name": "dashboard-after-activation",
       "ok": true,
-      "ms": 181
+      "ms": 166
     },
     {
       "name": "system-screen-license-and-disk",
       "ok": true,
-      "ms": 568
+      "ms": 566
     },
     {
       "name": "settings-add-grade-and-collection-rules",
       "ok": true,
-      "ms": 951
+      "ms": 1067
     },
     {
       "name": "settings-create-secretary-account",
       "ok": true,
-      "ms": 1152
+      "ms": 1145
     },
     {
       "name": "groups-create-and-edit-template",
       "ok": true,
-      "ms": 1659
+      "ms": 1764
     },
     {
       "name": "students-create-with-photo",
       "ok": true,
-      "ms": 1315
+      "ms": 1433
     },
     {
       "name": "session-start-attendance-and-payment",
       "ok": true,
-      "ms": 3415
+      "ms": 3557
     },
     {
       "name": "session-end-and-archive-edit",
       "ok": true,
-      "ms": 2355
+      "ms": 2409
     },
     {
       "name": "cancel-and-re-add-registration-with-trail",
       "ok": true,
-      "ms": 919
+      "ms": 941
     },
     {
       "name": "exemption-then-secretary-sees-paid-only",
       "ok": true,
-      "ms": 3753
+      "ms": 4091
     },
     {
       "name": "handouts-deposit-reserve-pay-cancel",
       "ok": true,
-      "ms": 3532
+      "ms": 3232
     },
     {
       "name": "exams-create-score-and-range-guard",
       "ok": true,
-      "ms": 1033
+      "ms": 1047
     },
     {
       "name": "expenses-record-and-manage-categories",
       "ok": true,
-      "ms": 1352
+      "ms": 1269
     },
     {
       "name": "reports-and-payments-log",
       "ok": true,
-      "ms": 2591
+      "ms": 2197
     },
     {
       "name": "alerts-performance-barcode",
       "ok": true,
-      "ms": 1468
+      "ms": 1454
     },
     {
       "name": "settings-export-and-changelog",
       "ok": true,
-      "ms": 768
+      "ms": 829
     },
     {
       "name": "backup-create-and-list",
       "ok": true,
-      "ms": 1055
+      "ms": 1032
     },
     {
       "name": "restart-returns-to-login",
       "ok": true,
-      "ms": 741
+      "ms": 811
     },
     {
       "name": "license-survives-restart-and-db-is-encrypted",
       "ok": true,
-      "ms": 173
+      "ms": 142
     },
     {
       "name": "final-data-check",
       "ok": true,
-      "ms": 141
+      "ms": 140
     }
   ],
   "shots": "D:\\Documents\\freebuff\\نسق سنتر\\artifacts\\simulation\\screens"

@@ -18,6 +18,10 @@ const ERROR_TEXT = {
   KEY_NOT_FOUND: 'ملف المفتاح الخاص غير موجود',
   KEY_FILE_MISMATCH: 'ملف المفتاح لا يطابق المفتاح العام',
   INVALID_KEY_FILE: 'الملف ليس مفتاحًا خاصًا مشفّرًا صالحًا',
+  KEY_PAIR_NOT_FOR_BUILD:
+    'ملف المفتاح هذا لا يطابق مفتاح برنامج نسق سنتر المثبّت — لن يقبل البرنامج أي مفتاح يصدر منه. استورد ملف المفتاح الصحيح المرفق مع البرنامج.',
+  NEW_PAIR_DISABLED:
+    'لا يمكن إنشاء زوج مفاتيح جديد داخل الأداة لأن البرنامج المثبّت لا يحتوي مفتاحه العام. استورد ملف المفتاح المرفق مع البرنامج.',
   LOCKED: 'افتح الأداة بكلمة السر أولًا',
   INVALID_DEVICE_ID: 'كود الجهاز يجب أن يكون 24 خانة hex (6 مجموعات × 4)',
   INVALID_NAME: 'اسم المفتاح مطلوب',
@@ -97,20 +101,49 @@ async function copyText(text) {
 
 /* ---------------- lock / unlock ---------------- */
 
+function renderKeyCheck() {
+  const el = $('keyCheck');
+  const status = state.status;
+  if (!status) return el.classList.add('hidden');
+  const fingerprint = status.appKeyFingerprint || '—';
+  if (status.hasKey && status.keyMatchesBuild === false) {
+    el.className = 'notice error';
+    el.textContent = `المفتاح الخاص المحمّل لا يطابق مفتاح برنامج نسق سنتر المثبّت (بصمة البرنامج ${fingerprint}). أي مفتاح يصدر منه سيرفضه البرنامج. استورد ملف المفتاح الصحيح من الزر أدناه.`;
+    el.classList.remove('hidden');
+    return;
+  }
+  if (status.hasKey && status.keyMatchesBuild === true) {
+    el.className = 'notice success';
+    el.textContent = `المفتاح الخاص مطابق للبرنامج (بصمة ${fingerprint}).`;
+    el.classList.remove('hidden');
+    return;
+  }
+  el.className = 'notice';
+  el.textContent = `بصمة مفتاح البرنامج: ${fingerprint}`;
+  el.classList.remove('hidden');
+}
+
 function showLock() {
   show('lock');
-  $('unlockForm').classList.remove('hidden');
+  const hasKey = Boolean(state.status?.hasKey);
+  $('unlockForm').classList.toggle('hidden', !hasKey);
   $('createKeyForm').classList.add('hidden');
+  $('noKeyNote').classList.toggle('hidden', hasKey);
+  $('lockHint').textContent =
+    'أدخل كلمة سر المفتاح الخاص للمتابعة. كلمة السر موجودة في ملف app-pair.passphrase المرفق مع ملف المفتاح. المفتاح لا يغادر هذا الجهاز.';
   $('unlockPassphrase').value = '';
   $('unlockError').classList.add('hidden');
-  window.setTimeout(() => $('unlockPassphrase').focus(), 50);
+  renderKeyCheck();
+  if (hasKey) window.setTimeout(() => $('unlockPassphrase').focus(), 50);
 }
 
 function showCreateKey() {
   show('lock');
   $('unlockForm').classList.add('hidden');
   $('createKeyForm').classList.remove('hidden');
+  $('noKeyNote').classList.add('hidden');
   $('lockHint').textContent = 'أنشئ المفتاح الخاص أول مرة. احتفظ بالملف وكلمة السر في مكانين منفصلين.';
+  renderKeyCheck();
   window.setTimeout(() => $('createPassphrase').focus(), 50);
 }
 
@@ -182,6 +215,8 @@ async function createKey(event) {
 async function showMain() {
   show('main');
   $('keyBanner').classList.add('hidden');
+  const fingerprint = state.status?.appKeyFingerprint ?? '—';
+  $('mainKeyLine').textContent = `مفتاح البرنامج المتوافق: ${fingerprint}`;
   await loadList();
   $('keyName').focus();
 }
@@ -492,7 +527,8 @@ async function boot() {
     state.status = await api.status();
     if (state.status.unlocked) await showMain();
     else if (state.status.hasKey) showLock();
-    else showCreateKey();
+    else if (state.status.allowNewPair) showCreateKey();
+    else showLock();
   } catch (err) {
     show('lock');
     $('unlockError').textContent = errorText(err);

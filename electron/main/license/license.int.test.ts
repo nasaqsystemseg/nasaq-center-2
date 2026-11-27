@@ -5,6 +5,7 @@ import { createFixture, type Fixture } from '../services/test-fixture';
 import { checkLicenseKey } from './verify';
 import { LicenseService } from './service';
 import { LICENSE_PREFIX, formatLicenseKey, parseLicenseKey, base32Decode, base32Encode } from '../../../shared/licenseFormat';
+import { createEncryptedKeyFile, dayNumber, generateActivationKey } from '../../../tools/keygen/core';
 
 const DEVICE_ID = '0123456789abcdef01234567';
 const OTHER_DEVICE = 'fedcba9876543210fedcba98';
@@ -74,6 +75,28 @@ describe('license — verification', () => {
     expect(checkLicenseKey(TEST_KEY, DEVICE_ID, new Date(graceEnd.getTime() + 86_400_000))).toMatchObject({
       status: 'expired',
       failure: 'EXPIRED',
+      readOnly: true,
+    });
+  });
+
+  it('strips a UTF-8 BOM from a pasted key file (B-022)', () => {
+    expect(parseLicenseKey(`\uFEFF${TEST_KEY}`).payload.deviceId).toBe(DEVICE_ID);
+    expect(checkLicenseKey(`\uFEFF${TEST_KEY}`, DEVICE_ID, LICENSE_NOW).status).toBe('active');
+  });
+
+  it('rejects a key signed by a pair other than the build key (B-022)', () => {
+    const { material } = createEncryptedKeyFile('a-strong-passphrase');
+    const issuedDay = dayNumber(LICENSE_NOW);
+    const foreign = generateActivationKey(material.privateKey, {
+      deviceId: DEVICE_ID,
+      issuedDay,
+      expiryDay: issuedDay + 365,
+      keyId: 1,
+    });
+    expect(formatLicenseKey.length).toBeGreaterThan(0);
+    expect(checkLicenseKey(foreign, DEVICE_ID, LICENSE_NOW)).toMatchObject({
+      status: 'invalid',
+      failure: 'INVALID_SIGNATURE',
       readOnly: true,
     });
   });

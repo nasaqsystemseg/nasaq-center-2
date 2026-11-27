@@ -1,22 +1,25 @@
-# NEXT — v1.1.1 (activation repair) shipped
+# NEXT — v1.1.2 (keygen pairing guard) shipped
 
 **State:** All 75 tasks in `docs/plan/TASKS.md` are DONE (`Stages: L=1 D=1|- T=1 R=1`); `node scripts/progress.mjs` reports **100.0% (377/377)**; `node scripts/gate.mjs G5` exits 0 on the tagged tree; `docs/review/DEVIATIONS.md` has no OPEN rows and `docs/review/BUGS.md` has no open P0–P2.
 
-**Tag:** `v1.1.1` (2026-11-26) — patch on top of `v1.1.0` for the activation blocker found by the packaged end-to-end simulation.
-**Evidence:** `docs/review/EVIDENCE/T-121.md` + `simulation.log` / `simulation-summary.json`.
+**Tag:** `v1.1.2` (2026-11-27) — patch on top of `v1.1.1`: the keygen could still sign with a pair the app does not trust, so generated keys were refused and the owner had no key-file passphrase (B-022, C-042).
+**Evidence:** `docs/review/EVIDENCE/T-122.md`, `docs/review/EVIDENCE/T-121.md` + `simulation.log` / `simulation-summary.json`.
 
-**Last session (T-121):** drove the packaged build with `node scripts/simulate-full.mjs` from an empty profile: keygen → licence → activation → grades, secretary, group, student + photo, session, attendance, payment, archive edit/cancel/re-add, exemption and secretary view, handout deposit, exam, expense, reports, alerts, performance, barcode, settings export, backup, restart, encryption. 29/29 steps passed; revenue 25,000 piasters (cancelled deposit excluded); licence survived the restart. The run exposed two defects:
+**Last session (T-122):** the owner reported activation still failing and the keygen asking for a passphrase he never received. Reproduction showed the tool profile held a pair whose public key differs from the build's, and the key it had already issued fails signature verification. Fixed by binding the keygen to the build key (C-042, B-022), mapping activation failures to Arabic, accepting BOM-prefixed `.nsqlic`, and shipping the operator bundle with the pair, its passphrase and a ready licence. Verified: `npm run verify` (148 unit / 284 integration), simulation 29/29 on 1.1.2, and a freshly signed licence for the reported device verifies with the app's public key.
+
+**Previous session (T-121):** drove the packaged build with `node scripts/simulate-full.mjs` from an empty profile: keygen → licence → activation → grades, secretary, group, student + photo, session, attendance, payment, archive edit/cancel/re-add, exemption and secretary view, handout deposit, exam, expense, reports, alerts, performance, barcode, settings export, backup, restart, encryption. 29/29 steps passed; revenue 25,000 piasters (cancelled deposit excluded); licence survived the restart. The run exposed two defects:
 
 - **B-021 (P1)** — activation with the keygen was impossible: the app embedded a development public key whose private half was removed at T-110, and the keygen had no import path. Fixed by the 1.1.1 development re-key (C-041) and a validated «استيراد مفتاح خاص موجود» flow; the simulation now generates the key in the packaged keygen and activates the app with it, while a foreign-signed key is rejected.
 - **B-020 (P3)** — closed panels queried `{ id: 0 }` and logged an IPC validation error on nearly every navigation. Fixed with `enabled` flags and covered by `src/components/panel-queries.test.tsx`; the final simulation logged zero `invalid input` lines.
 
-**Verification on the 1.1.1 tree:** `npm run verify` exit 0 (141 unit / 282 integration); `PACKAGED_SMOKE_OK`; keygen smoke OK (172-char key); `node scripts/simulate-full.mjs` 29/29; `node scripts/gate.mjs G5` exit 0. The installer hashes are in `docs/RELEASE_NOTES.md`.
+**Verification on the 1.1.2 tree:** `npm run verify` exit 0 (148 unit / 284 integration); `PACKAGED_SMOKE_OK`; keygen smoke OK (172-char key); `node scripts/simulate-full.mjs` 29/29; `node scripts/gate.mjs G5` exit 0. The installer hashes are in `docs/RELEASE_NOTES.md`.
 
 **Artifacts:**
-- `release/Nasaq-Center-1.1.1-Setup.exe` — 145,797,150 bytes — sha256 `fd18fbb62fa0da829a371ce5a2dbc1af661245275d2fff5688675ba958345626`
-- `release-keygen/Nasaq-Keygen-1.1.1-Setup.exe` — 145,036,134 bytes — sha256 `92b73fa618081d71815b5c0a5e1eee22ccf68f77de7e55f5410941c6cfe3b5df`
+- `release/Nasaq-Center-1.1.2-Setup.exe` — 145,797,938 bytes — sha256 `6c83659686954ab97af17f5e96aad02b04e3653dc9a3d8847977f6a271f302d8`
+- `release-keygen/Nasaq-Keygen-1.1.2-Setup.exe` — 145,037,574 bytes — sha256 `8766220021652f43a94843873dfcc436cc79478c7d458d069b2ca937cf656005`
+- Operator bundle: `release-keygen/تشغيل التفعيل/` (`app-pair.enc.json`, `app-pair.passphrase.txt`, ready licence, `اقرأني.txt`).
 
-**Development signing pair:** the private half of the 1.1.1 pair is **not in git**; it is `artifacts/dev-keys/app-pair.enc.json` with its passphrase in `artifacts/dev-keys/app-pair.passphrase` on this machine only. Import it in the keygen with «استيراد مفتاح خاص موجود» to issue keys this build accepts. Losing those files means rotating a new pair (and regenerating `docs/dev/test-license.txt`, the embedded public key and the release-guard fingerprint).
+**Development signing pair:** the private half is **not in git**; it is `artifacts/dev-keys/app-pair.enc.json` with its passphrase in `artifacts/dev-keys/app-pair.passphrase` on this machine only. The keygen now refuses any other pair (C-042), so import this file and open it with that passphrase. Losing those files means rotating a new pair (and regenerating `docs/dev/test-license.txt`, the embedded public key and the release-guard fingerprint).
 
 **Outstanding owner actions (not code):**
 1. Rotate to the production pair offline (`docs/RELEASE_KEY_ROTATION.md`), keep the private key on two offline media, import it into the keygen, then rebuild both installers with the rotated public key. `npm run package:release` refuses the tree while the development fingerprint is embedded.

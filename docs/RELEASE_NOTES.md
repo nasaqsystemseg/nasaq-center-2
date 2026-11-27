@@ -1,9 +1,40 @@
-# Release Notes — Nasaq Center 1.1.1
+# Release Notes — Nasaq Center 1.1.2
 
-**Release date:** 2026-11-26
-**Tag:** `v1.1.1`
+**Release date:** 2026-11-27
+**Tag:** `v1.1.2`
 **Platform:** Windows 10/11 x64
 **Data format:** SQLCipher database, schema version 4 (forward migration from 1.0.0)
+
+---
+
+## 1.1.2 — the keygen can no longer issue dead keys
+
+1.1.1 made activation possible in principle but the keygen still accepted any key pair.
+On the reporting machine the tool held a pair unrelated to the one embedded in the app, so
+every 172-character key it produced was refused with `INVALID_SIGNATURE`; the owner was
+also asked for a key-file passphrase that had never been handed over (B-022).
+
+- The build's public key and fingerprint (`F927 B2B9 BA96 8C77`) are now one shared
+  constant. The keygen refuses to unlock, import, generate or renew with any other pair
+  (`KEY_PAIR_NOT_FOR_BUILD`) and refuses to create a new pair (`NEW_PAIR_DISABLED`);
+  only `scripts/keygen-smoke.mjs` may bypass with an explicit environment flag.
+- The tool shows whether the loaded key matches the installed build, with a red banner
+  and the passphrase-file name on the lock screen.
+- Activation errors now appear in Arabic (`INVALID_SIGNATURE`, `DEVICE_MISMATCH`,
+  `MALFORMED_KEY`, `UNSUPPORTED_VERSION`, `CLOCK_ROLLBACK`, `EXPIRED`) instead of raw
+  codes, and a UTF-8 BOM in a Notepad-saved `.nsqlic` is accepted.
+- The operator bundle `release-keygen/تشغيل التفعيل/` contains the encrypted development
+  pair, its passphrase file, a ready 365-day licence for the reported device and an
+  Arabic `اقرأني.txt`.
+
+`node scripts/simulate-full.mjs` re-ran the whole packaged journey on 1.1.2: **29/29**, a
+foreign-signed key is refused, the keygen key activates the app (373 days left) and the
+licence survives the restart.
+
+**Artifacts (local/dev builds, unsigned):**
+
+- `release/Nasaq-Center-1.1.2-Setup.exe` — 145,797,938 bytes — sha256 `6c83659686954ab97af17f5e96aad02b04e3653dc9a3d8847977f6a271f302d8`
+- `release-keygen/Nasaq-Keygen-1.1.2-Setup.exe` — 145,037,574 bytes — sha256 `8766220021652f43a94843873dfcc436cc79478c7d458d069b2ca937cf656005`
 
 ---
 
