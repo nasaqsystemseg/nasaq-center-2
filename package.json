@@ -31,7 +31,8 @@
     "package:keygen": "electron-vite build -c tools/keygen/electron.vite.config.ts && electron-builder --win nsis --x64 -c tools/keygen/electron-builder.yml",
     "package:release": "node scripts/check-release-key.mjs && npm run package",
     "gen:tokens": "node scripts/gen-tokens.mjs",
-    "simulate": "node scripts/simulate-full.mjs"
+    "simulate": "node scripts/simulate-full.mjs",
+    "sync:watch": "node scripts/autosync.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
