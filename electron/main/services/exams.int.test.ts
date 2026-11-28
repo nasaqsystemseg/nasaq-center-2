@@ -52,6 +52,17 @@ describe('exams — creation and roster', () => {
     const gradeOnly = createExam(f.db, f.admin, { name: 'عام', gradeId: 1, maxDegree: 50, date: '2026-01-20' }, AT);
     expect(examRoster(f.db, gradeOnly.id).students).toHaveLength(2);
   });
+
+  it('counts the exam group — not the whole grade — in studentsCount and the entry summary', () => {
+    // A third student in the same grade but in no group must not inflate the
+    // progress of a group exam (review م-01).
+    f.insertStudent(1099, 'طالب بلا مجموعة', 1);
+    expect(getExam(f.db, examId).studentsCount).toBe(2);
+    expect(examSummary(f.db, examId).total).toBe(2);
+    expect(examSummary(f.db, examId).entered).toBe(0);
+    const gradeOnly = createExam(f.db, f.admin, { name: 'عام', gradeId: 1, maxDegree: 50, date: '2026-01-20' }, AT);
+    expect(getExam(f.db, gradeOnly.id).studentsCount).toBe(3);
+  });
 });
 
 describe('exams — score entry', () => {

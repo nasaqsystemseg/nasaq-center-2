@@ -52,7 +52,9 @@ export const SETTINGS: SettingDefinition[] = [
   // Attendance
   { key: 'attendance.barcodeEnabled', schema: bool, default: true, label: 'تفعيل الباركود', group: 'attendance' },
   { key: 'attendance.keypadEnabled', schema: bool, default: true, label: 'تفعيل الكيباد', group: 'attendance' },
-  { key: 'attendance.allowLate', schema: bool, default: false, label: 'تسجيل متأخر', group: 'attendance' },
+  // Lateness is part of the normal school day, so the «متأخر» action is on by
+  // default; the setting still lets a centre turn it off.
+  { key: 'attendance.allowLate', schema: bool, default: true, label: 'تسجيل متأخر', group: 'attendance' },
   { key: 'attendance.absenceThreshold', schema: int(1, 30), default: 4, label: 'عدد الغيابات للتنبيه', group: 'attendance' },
   { key: 'attendance.consecutiveAbsenceThreshold', schema: int(1, 20), default: 3, label: 'الغيابات المتتالية', group: 'attendance' },
   { key: 'attendance.makeupEnabled', schema: bool, default: true, label: 'تفعيل التعويض', group: 'attendance' },

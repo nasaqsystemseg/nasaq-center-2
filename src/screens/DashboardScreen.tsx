@@ -186,9 +186,9 @@ export function DashboardScreen() {
           onClick={() => navigate('students')}
         />
         <KpiCard
-          title="غياب اليوم"
+          title="غيابات اليوم"
           value={data.kpis.absentToday}
-          subtitle="عدد الحصص الغائبة"
+          subtitle="عدد حالات الغياب في حصص اليوم"
           tone="warning"
           icon={<AlertTriangle size={22} />}
           sparkline={<Sparkline values={absentSeries} color="#F59E0B" />}

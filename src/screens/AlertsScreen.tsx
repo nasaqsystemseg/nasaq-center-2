@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookMarked,
@@ -16,6 +16,7 @@ import { Chip } from '@/components/ui/chip';
 import { Select } from '@/components/ui/input';
 import { Tabs } from '@/components/ui/tabs';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/feedback';
+import { StudentPanel } from '@/components/students/StudentPanel';
 import { useQuery } from '@/services/api';
 import { useAppStore } from '@/store/app';
 import { errorText, formatDateTime } from '@/lib/format';
@@ -70,6 +71,9 @@ export function AlertsScreen() {
   const [type, setType] = useState('all');
   const [priority, setPriority] = useState('all');
   const [search, setSearch] = useState('');
+  const [studentId, setStudentId] = useState<number | null>(null);
+  const PAGE_SIZE = 25;
+  const [page, setPage] = useState(0);
 
   const { data, loading, error, reload } = useQuery<{ items: AlertRow[]; total: number }>('alerts.list', { limit: 200 });
 
@@ -84,6 +88,14 @@ export function AlertsScreen() {
     }
     return rows;
   }, [items, type, priority, search]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [type, priority, search]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const paged = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   const counts = useMemo(
     () => ({
@@ -173,7 +185,7 @@ export function AlertsScreen() {
       {filtered.length > 0 && (
         <Card className="mt-3 overflow-hidden">
           <div className="divide-y divide-line/60">
-            {filtered.map((row) => {
+            {paged.map((row) => {
               const meta = TYPE_META[row.type];
               return (
                 <div key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-primary-50/40">
@@ -186,21 +198,59 @@ export function AlertsScreen() {
                     </div>
                     <div className="mt-0.5 text-[11px] text-ink-muted">{row.message}</div>
                   </div>
-                  <span className="num shrink-0 text-[10px] text-ink-faint">{row.at ? formatDateTime(row.at) : '—'}</span>
+                  {row.at && (
+                    <span className="num shrink-0 text-[10px] text-ink-faint">{formatDateTime(row.at)}</span>
+                  )}
                   <button
                     type="button"
-                    onClick={() => navigate(ACTION_ROUTE[row.action] as never)}
+                    data-testid={`alert-open-${row.id}`}
+                    onClick={() => {
+                      if (row.studentId) setStudentId(row.studentId);
+                      else navigate(ACTION_ROUTE[row.action] as never);
+                    }}
                     className="flex shrink-0 items-center gap-0.5 rounded-chip border border-primary-600/40 px-2.5 py-1 text-[10px] font-bold text-primary-700 hover:bg-primary-50"
                   >
-                    {ACTION_LABEL[row.action]}
+                    {row.studentId ? 'فتح الطالب' : ACTION_LABEL[row.action]}
                     <ChevronLeft size={12} />
                   </button>
                 </div>
               );
             })}
           </div>
+          <div className="flex items-center justify-between border-t border-line px-4 py-2">
+            <button
+              type="button"
+              onClick={() => setPage(Math.max(0, safePage - 1))}
+              disabled={safePage <= 0}
+              className="rounded-[7px] border border-line px-3 py-1 text-[10px] font-semibold disabled:opacity-40"
+            >
+              السابق
+            </button>
+            <span className="num text-[10px] text-ink-muted">
+              {safePage + 1} / {pageCount} — {filtered.length} تنبيه
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage(Math.min(pageCount - 1, safePage + 1))}
+              disabled={safePage >= pageCount - 1}
+              className="rounded-[7px] border border-line px-3 py-1 text-[10px] font-semibold disabled:opacity-40"
+            >
+              التالي
+            </button>
+          </div>
         </Card>
       )}
+
+      <StudentPanel
+        studentId={studentId}
+        open={studentId != null}
+        contextChip={null}
+        onClose={() => setStudentId(null)}
+        onEdit={() => undefined}
+        onPay={() => undefined}
+        onArchive={() => undefined}
+        onChanged={() => reload()}
+      />
     </>
   );
 }

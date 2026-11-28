@@ -17,3 +17,9 @@ tools/keygen/keys/
 # Raw verification transcripts are evidence and are tracked.
 !docs/review/EVIDENCE/T-120/*.log
 !docs/review/EVIDENCE/T-121/*.log
+
+# local source snapshots (large binary archives)
+snapshots/
+
+# heavy handoff archives stay local (GitHub rejects >100MB files)
+handoff/*.zip

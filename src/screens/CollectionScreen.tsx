@@ -160,11 +160,25 @@ export function CollectionScreen() {
 
   const lookup = async (value = code) => {
     setLookupError(null);
+    if (!value.trim()) return;
+    // Scanning a code before choosing the class resolves the student's own class,
+    // so collection keeps the «امسح وامشِ» flow (the price still comes from it).
     if (!gradeId) {
-      setLookupError('اختر الصف أولًا');
+      try {
+        const detail = await invoke<StudentDetail>('students.get', { code: Number(value) });
+        setGradeId(String(detail.gradeId));
+        setStudent(detail);
+        setCode(String(detail.code));
+        setMonthsCount(1);
+        setSessionsCount(1);
+        setLastReceipt(null);
+        toast('info', `تم اختيار صف الطالب: ${detail.gradeName}`);
+      } catch (err) {
+        setStudent(null);
+        setLookupError(errorText(err));
+      }
       return;
     }
-    if (!value.trim()) return;
     try {
       const detail = await invoke<StudentDetail>('students.get', { code: Number(value) });
       if (detail.gradeId !== Number(gradeId)) {
@@ -274,7 +288,7 @@ export function CollectionScreen() {
 
       {!gradeId && (
         <Banner tone="warning" className="mb-3" icon={<AlertCircle size={16} />}>
-          يرجى اختيار الصف أولًا — السعر مرتبط بالصف.
+اختر الصف أو اكتب كود الطالب ليُختار صفه تلقائيًا — السعر مرتبط بالصف.
         </Banner>
       )}
 
@@ -363,7 +377,7 @@ export function CollectionScreen() {
             ) : (
               <div className="flex h-[112px] flex-col items-center justify-center gap-1 text-center">
                 <Users size={28} className="text-ink-faint" />
-                <div className="text-xs font-semibold text-ink-body">{gradeId ? 'اكتب كود الطالب أو امسحه' : 'اختر الصف أولًا'}</div>
+                <div className="text-xs font-semibold text-ink-body">اكتب كود الطالب أو امسحه</div>
                 <div className="text-[10px] text-ink-muted">سيظهر كارت الطالب وحالة الدفع هنا</div>
               </div>
             )}
@@ -380,9 +394,8 @@ export function CollectionScreen() {
                 }}
                 onSubmit={submitCode}
                 placeholder="اكتب كود الطالب..."
-                disabled={!gradeId}
                 error={Boolean(lookupError)}
-                hint={lookupError ?? 'اضغط Enter بعد إدخال الكود'}
+                hint={lookupError ?? (gradeId ? 'اضغط Enter بعد إدخال الكود' : 'اكتب الكود ليُختار صف الطالب تلقائيًا')}
                 autoFocus
               />
             </div>
@@ -401,9 +414,11 @@ export function CollectionScreen() {
             </div>
           </div>
 
-          <div className="flex items-start gap-3">
+          <div className="flex items-stretch gap-3">
+            {/* The keypad sits directly under the code field (start/right) and
+                the side panel under the pay button, as in the reference. */}
             {keypadEnabled && (
-              <div className="mx-auto w-[335px] rounded-card border border-line bg-surface p-3 shadow-card">
+              <div className="flex flex-1 flex-col justify-center rounded-card border border-line bg-surface p-3 shadow-card">
                 <Keypad
                   value={code}
                   onChange={(next) => {
@@ -411,12 +426,11 @@ export function CollectionScreen() {
                     setLookupError(null);
                   }}
                   onSubmit={submitCode}
-                  disabled={!gradeId}
                 />
               </div>
             )}
-            <div className="flex flex-1 flex-col gap-2">
-              <Card className="p-3">
+            <div className={`flex flex-col gap-2 ${keypadEnabled ? 'w-[310px] shrink-0' : 'flex-1'}`}>
+              <Card className="flex-1 p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-[11px] font-bold text-ink-body">{mode === 'per_session' ? 'عدد الحصص' : 'عدد الأشهر'}</span>
                   {mode === 'per_session' ? (

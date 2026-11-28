@@ -381,4 +381,16 @@ ALTER TABLE payments ADD COLUMN request_id TEXT;
 CREATE UNIQUE INDEX ux_payments_request ON payments(request_id) WHERE request_id IS NOT NULL;
     `,
   },
+  {
+    version: 6,
+    name: 'enable-late-registration',
+    sql: `
+-- ن-01: «تسجيل متأخر» is part of a normal school day. Every database created
+-- before 1.2.2 kept the old false default, so the card had no «متأخر» action.
+-- Turn it on once; the settings toggle can still turn it off afterwards.
+INSERT INTO settings (key, value_json, updated_at)
+VALUES ('attendance.allowLate', 'true', datetime('now'))
+ON CONFLICT(key) DO UPDATE SET value_json='true', updated_at=datetime('now');
+    `,
+  },
 ];

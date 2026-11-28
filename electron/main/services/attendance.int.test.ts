@@ -243,6 +243,7 @@ describe('attendance — edits on a finished session', () => {
 
 describe('attendance — settings enforcement (T-107)', () => {
   it('rejects late when attendance.allowLate is OFF and accepts it when ON', () => {
+    f.settings.update({ 'attendance.allowLate': false }, f.admin.id);
     expect(() => register(1001, { late: true })).toThrow('LATE_NOT_ALLOWED');
     f.settings.update({ 'attendance.allowLate': true }, f.admin.id);
     const result = register(1001, { late: true });
@@ -280,6 +281,7 @@ describe('attendance — settings enforcement (T-107)', () => {
   });
 
   it('refuses late and makeup edits while the matching setting is OFF', () => {
+    f.settings.update({ 'attendance.allowLate': false }, f.admin.id);
     const result = register(1001);
     expect(() =>
       updateAttendance(f.db, f.settings, f.admin, result.attendanceId, { status: 'late', reason: 'تعديل' }, AT),
@@ -291,6 +293,7 @@ describe('attendance — settings enforcement (T-107)', () => {
   });
 
   it('refuses late and makeup additions after the session ends while the setting is OFF', () => {
+    f.settings.update({ 'attendance.allowLate': false }, f.admin.id);
     startSession(f.db, f.admin, f.sessionId, AT);
     endSession(f.db, f.admin, f.sessionId, AT);
     expect(() =>

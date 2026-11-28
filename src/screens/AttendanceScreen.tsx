@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock3,
+  Eye,
+  EyeOff,
   History,
   MoreVertical,
   PencilLine,
@@ -101,6 +103,10 @@ export function AttendanceScreen() {
   const keypadEnabled = useSettingBool('attendance.keypadEnabled', true);
   const payFromAttendance = useSettingBool('collection.payFromAttendance', true);
   const blockLatePayment = useSettingBool('attendance.blockLatePayment', false);
+  const canAbsent = usePerm('attendance.edit_after_end');
+  // «وضع تركيز الفصل» keeps payment states and amounts off the screen a student
+  // is standing in front of; the toggle brings them back for one click.
+  const [focusMode, setFocusMode] = useState(false);
 
   const { data: sessions, loading: sessionsLoading, reload: reloadSessions } = useQuery<SessionListItem[]>('sessions.list', { date: todayDate }, [todayDate]);
   const [sessionId, setSessionId] = useState<number | null>(null);
@@ -128,9 +134,17 @@ export function AttendanceScreen() {
     }
     setSessionId((current) => {
       if (current != null && sessions.some((s) => s.id === current)) return current;
+      // Coming back to the screen keeps the session the teacher was last on,
+      // including one finished moments ago that still needs a correction.
+      const stored = Number(window.localStorage.getItem('attendance.sessionId') ?? '');
+      if (stored && sessions.some((s) => s.id === stored)) return stored;
       return (sessions.find((s) => s.status === 'running') ?? sessions.find((s) => s.status === 'upcoming') ?? sessions[0])!.id;
     });
   }, [sessions]);
+
+  useEffect(() => {
+    if (sessionId != null) window.localStorage.setItem('attendance.sessionId', String(sessionId));
+  }, [sessionId]);
 
   const { data: detail, loading: detailLoading, error: detailError, reload: reloadDetail } = useQuery<SessionDetail>(
     'sessions.detail',
@@ -146,6 +160,7 @@ export function AttendanceScreen() {
   // A student outside the group can be registered as a makeup and optionally
   // linked to one of their real absences (SPEC 5.6 / 8.5).
   const makeupOptionsEnabled = Boolean(card && !card.inGroup && !card.inSession && makeupEnabled);
+  const cardOutsider = Boolean(card && !card.inGroup && !card.inSession && selected?.kind !== 'extra_open');
   const { data: makeupOptionsData } = useQuery<MakeupCandidate[]>(
     'attendance.makeupOptions',
     { studentId: card?.studentId ?? 0 },
@@ -197,9 +212,13 @@ export function AttendanceScreen() {
     };
   }, [code, sessionId]);
 
-  const register = async (options: { makeup?: boolean; late?: boolean; makesUpSessionId?: number } = {}) => {
+  const register = async (options: { makeup?: boolean; late?: boolean; absent?: boolean; makesUpSessionId?: number } = {}) => {
     if (!sessionId || !card || busy) return;
     const makeup = options.makeup ?? false;
+    if (options.absent && !canAbsent) {
+      toast('warning', 'تسجيل الغياب اليدوي يحتاج صلاحية تعديل الحضور');
+      return;
+    }
     if (makeup && !makeupEnabled) {
       toast('warning', 'التعويض غير مفعّل — الطالب غير مسجل في هذه المجموعة');
       return;
@@ -222,7 +241,15 @@ export function AttendanceScreen() {
     }
     setBusy(true);
     try {
-      if (editMode) {
+      if (options.absent) {
+        await invoke('attendance.add', {
+          sessionId,
+          code: card.code,
+          status: 'absent',
+          reason: 'تسجيل غياب من شاشة الحضور',
+        });
+        toast('success', `تم تسجيل غياب ${card.name}`);
+      } else if (editMode) {
         await invoke('attendance.add', {
           sessionId,
           code: card.code,
@@ -479,7 +506,23 @@ export function AttendanceScreen() {
         <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[225px_minmax(0,1fr)_330px]">
           <div className="flex flex-col gap-3">
             <Card>
-              <CardHeader title="إحصائيات الحصة" />
+              <CardHeader
+                title="إحصائيات الحصة"
+                action={
+                  <button
+                    type="button"
+                    data-testid="attendance-focus-toggle"
+                    title={focusMode ? 'إظهار حالات الدفع' : 'إخفاء حالات الدفع من الشاشة'}
+                    onClick={() => setFocusMode((v) => !v)}
+                    className={`flex h-7 items-center gap-1 rounded-chip border px-2 text-[10px] font-bold ${
+                      focusMode ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-line text-ink-muted'
+                    }`}
+                  >
+                    {focusMode ? <EyeOff size={12} /> : <Eye size={12} />}
+                    {focusMode ? 'تركيز' : 'المالية'}
+                  </button>
+                }
+              />
               <div className="divide-y divide-line/60">
                 <StatLine label="حاضر" value={stats.present} tone="text-success" />
                 <StatLine label="غائب" value={stats.absent} tone="text-danger" />
@@ -586,9 +629,11 @@ export function AttendanceScreen() {
                             <span>المجموعة الأساسية: {card.groupName ?? '—'}</span>
                           </div>
                         </div>
-                        <PaymentChip state={canMoney ? card.paymentState : card.paymentStateForSecretary} />
+                        {!focusMode && (
+                          <PaymentChip state={canMoney ? card.paymentState : card.paymentStateForSecretary} />
+                        )}
                       </div>
-                      {card.paymentState === 'late' && (
+                      {!focusMode && card.paymentState === 'late' && (
                         <div className="mt-3 flex items-center justify-between gap-2 rounded-[9px] border border-danger-border bg-danger-bg px-3 py-2 text-[11px] font-semibold text-danger">
                           <span className="flex items-center gap-1.5">
                             <AlertTriangle size={14} />
@@ -694,26 +739,60 @@ export function AttendanceScreen() {
                     />
                   </div>
                   <div className="flex w-[150px] flex-col gap-1.5">
-                    <Button
-                      size="xl"
-                      className="h-code rounded-control"
-                      icon={<CheckCircle2 size={20} />}
-                      onClick={registerFromCard}
-                      loading={busy}
-                      disabled={entryLocked || !sessionId}
-                    >
-                      تسجيل حضور
-                    </Button>
-                    {allowLate && card && !card.alreadyRegistered && (
+                    {cardOutsider ? (
                       <Button
-                        variant="secondary"
-                        size="sm"
-                        data-testid="attendance-late"
-                        onClick={() => void register({ late: true })}
-                        disabled={entryLocked || busy}
+                        size="xl"
+                        className="h-code rounded-control"
+                        icon={<CheckCircle2 size={20} />}
+                        onClick={() =>
+                          void register({
+                            makeup: true,
+                            makesUpSessionId: makeupSource ? Number(makeupSource) : undefined,
+                          })
+                        }
+                        loading={busy}
+                        disabled={entryLocked || !sessionId || !makeupEnabled || !canMakeup}
+                        data-testid="attendance-makeup-primary"
                       >
-                        حضر متأخرًا
+                        تسجيل تعويض
                       </Button>
+                    ) : (
+                      <Button
+                        size="xl"
+                        className="h-code rounded-control"
+                        icon={<CheckCircle2 size={20} />}
+                        onClick={registerFromCard}
+                        loading={busy}
+                        disabled={entryLocked || !sessionId}
+                      >
+                        تسجيل حضور
+                      </Button>
+                    )}
+                    {card && !cardOutsider && !card.alreadyRegistered && (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {allowLate && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            data-testid="attendance-late"
+                            onClick={() => void register({ late: true })}
+                            disabled={entryLocked || busy}
+                          >
+                            متأخر
+                          </Button>
+                        )}
+                        {canAbsent && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            data-testid="attendance-absent"
+                            onClick={() => void register({ absent: true })}
+                            disabled={entryLocked || busy}
+                          >
+                            غائب
+                          </Button>
+                        )}
+                      </div>
                     )}
                     <span className="text-center text-[10px] text-ink-muted">Enter</span>
                   </div>
@@ -755,7 +834,7 @@ export function AttendanceScreen() {
                         <>
                           <div className="fixed inset-0 z-30" onClick={() => setShowOps(false)} />
                           <div className="absolute start-0 top-11 z-40 w-full overflow-hidden rounded-[10px] border border-line bg-surface py-1 shadow-popup">
-                            {canPay && payFromAttendance && (
+                            {!focusMode && canPay && payFromAttendance && (
                               <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-right text-[11px] text-ink-body hover:bg-primary-50" onClick={openPay}>
                                 <Wallet size={14} className="text-primary-700" />
                                 دفع اشتراك
@@ -862,7 +941,7 @@ export function AttendanceScreen() {
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5">
-                        <PaymentChip state={student.paymentState} size="sm" />
+                        {!focusMode && <PaymentChip state={student.paymentState} size="sm" />}
                         {student.attendance ? (
                           <Chip color={student.attendance.status === 'absent' ? 'danger' : student.attendance.status === 'late' ? 'warning' : 'success'} size="sm">
                             {student.attendance.status === 'absent' ? 'غائب' : student.attendance.status === 'late' ? 'متأخر' : 'حضر'}

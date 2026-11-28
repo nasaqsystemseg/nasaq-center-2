@@ -12,9 +12,88 @@ import { GroupForm } from '@/components/groups/GroupForm';
 import { GroupManager } from '@/components/groups/GroupManager';
 import { invoke, useQuery } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
-import { addDays, errorText, formatDateLong, today } from '@/lib/format';
+import { addDays, errorText, formatDateLong, formatTime12, today } from '@/lib/format';
 import { settingBool } from '@/lib/settings';
 import type { Group, SessionListItem } from '@shared/types';
+
+const WEEK_COLUMNS = [
+  { key: 'sat', label: 'السبت' },
+  { key: 'sun', label: 'الأحد' },
+  { key: 'mon', label: 'الإثنين' },
+  { key: 'tue', label: 'الثلاثاء' },
+  { key: 'wed', label: 'الأربعاء' },
+  { key: 'thu', label: 'الخميس' },
+  { key: 'fri', label: 'الجمعة' },
+] as const;
+
+/** The whole week at a glance: one column per day, one card per group. */
+function WeeklyGrid({
+  groups,
+  loading,
+  onOpenGroup,
+}: {
+  groups: Group[];
+  loading: boolean;
+  onOpenGroup: (group: Group) => void;
+}) {
+  if (loading) return <Skeleton className="h-[420px]" />;
+  const active = groups.filter((group) => group.status === 'active');
+  const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
+  return (
+    <div className="overflow-x-auto rounded-card border border-line bg-surface">
+      <div className="grid min-w-[1000px] grid-cols-7 divide-x divide-line/60">
+        {WEEK_COLUMNS.map((day) => {
+          const dayGroups = active
+            .filter((group) => group.days.includes(day.key))
+            .slice()
+            .sort((a, b) => a.startTime.localeCompare(b.startTime));
+          return (
+            <div
+              key={day.key}
+              className={`min-h-[380px] p-2 ${day.key === todayKey ? 'bg-primary-50/40' : ''}`}
+              data-testid={`week-column-${day.key}`}
+            >
+              <div className="mb-2 flex items-center justify-between border-b border-line/60 pb-1.5">
+                <span className="flex items-center gap-1 text-xs font-bold text-ink-strong">
+                  {day.label}
+                  {day.key === todayKey && <span className="text-[9px] font-semibold text-primary-700">(اليوم)</span>}
+                </span>
+                <span className="num rounded-full bg-neutral-bg px-1.5 text-[10px] font-bold text-ink-muted">
+                  {dayGroups.length}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                {dayGroups.map((group) => (
+                  <button
+                    type="button"
+                    key={group.id}
+                    onClick={() => onOpenGroup(group)}
+                    title={`تعديل ${group.name}`}
+                    className="rounded-[9px] border border-primary-600/25 bg-primary-50/50 px-2 py-1.5 text-right hover:border-primary-600 hover:bg-primary-50"
+                  >
+                    <div className="truncate text-[11px] font-bold text-ink-strong">{group.name}</div>
+                    <div className="truncate text-[9px] text-ink-muted">{group.gradeShortName}</div>
+                    <div className="num mt-0.5 text-[10px] font-semibold text-primary-700">
+                      {formatTime12(group.startTime)} - {formatTime12(group.endTime)}
+                    </div>
+                    <div className="num text-[9px] text-ink-muted">
+                      {group.studentsCount}/{group.capacity} طالب
+                    </div>
+                  </button>
+                ))}
+                {dayGroups.length === 0 && (
+                  <div className="rounded-[9px] border border-dashed border-line px-2 py-4 text-center text-[9px] text-ink-faint">
+                    لا توجد مجموعات
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 interface SectionProps {
   title: string;
@@ -80,6 +159,7 @@ export function GroupsScreen() {
   const [startTime, setStartTime] = useState('14:00');
   const [endTime, setEndTime] = useState('16:00');
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<'day' | 'week'>('day');
   const [managerOpen, setManagerOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<Group | null>(null);
@@ -196,9 +276,40 @@ export function GroupsScreen() {
             إجمالي الحضور: <b className="num text-ink-strong">{totalPresent}</b> من <b className="num text-ink-strong">{totalRoster}</b>
           </span>
         </div>
-        <span className="text-[11px] text-ink-muted">{formatDateLong(date)} · {sections.running.length} حصة شغالة الآن</span>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-ink-muted">{formatDateLong(date)} · {sections.running.length} حصة شغالة الآن</span>
+          <div className="flex items-center gap-0.5 rounded-[9px] border border-line p-0.5">
+            <button
+              type="button"
+              data-testid="groups-view-day"
+              onClick={() => setView('day')}
+              className={`h-7 rounded-chip px-2.5 text-[10px] font-bold ${view === 'day' ? 'bg-primary-600 text-white' : 'text-ink-muted'}`}
+            >
+              اليوم
+            </button>
+            <button
+              type="button"
+              data-testid="groups-view-week"
+              onClick={() => setView('week')}
+              className={`h-7 rounded-chip px-2.5 text-[10px] font-bold ${view === 'week' ? 'bg-primary-600 text-white' : 'text-ink-muted'}`}
+            >
+              الأسبوع
+            </button>
+          </div>
+        </div>
       </div>
 
+      {view === 'week' ? (
+        <WeeklyGrid
+          groups={groups ?? []}
+          loading={groupsLoading}
+          onOpenGroup={(group) => {
+            setEditingGroup(group);
+            setFormOpen(true);
+          }}
+        />
+      ) : (
+        <>
       {loading && (
         <div className="grid grid-cols-3 gap-7">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -226,6 +337,8 @@ export function GroupsScreen() {
           <SessionSection title="الحصص القادمة" dot="bg-primary-600" sessions={sections.upcoming} selectedId={selectedId} onSelect={setSelectedId} emptyText="لا توجد حصص قادمة" />
           <SessionSection title="الحصص المنتهية" dot="bg-ink-faint" sessions={sections.finished} selectedId={selectedId} onSelect={setSelectedId} emptyText="لا توجد حصص منتهية" />
           <SessionSection title="الحصص الملغية" dot="bg-danger" sessions={sections.cancelled} selectedId={selectedId} onSelect={setSelectedId} emptyText="لا توجد حصص ملغية" faded />
+        </>
+      )}
         </>
       )}
 

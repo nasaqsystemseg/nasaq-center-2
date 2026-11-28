@@ -1,4 +1,16 @@
-# NEXT — v1.1.2 (keygen pairing guard) shipped
+# NEXT — v1.2.2 (second-review fixes) built and verified
+
+**Session 2026-11-28 (round two):** the eight criticisms from the teacher round on 1.2.1 are fixed and verified in the running app (`artifacts/persona/phase17.mjs` + `phase17.log`, shots `s17-*`, no page errors): migration 6 enables `attendance.allowLate` on existing databases so the card shows «متأخر» again; the collection banner no longer contradicts the auto-class hint; payment lateness is labelled «متأخر سداد»; alerts page 25 at a time instead of 146 rows; the weekly grid marks today and opens the group editor; the dashboard KPI says «غيابات اليوم»; the student exam chart shows with a single exam; and the collection keypad/side columns are equal height. `npm run verify` green (161 unit / 307 integration). Snapshot: `snapshots/Nasaq-Center-1.2.2-2026-11-28-1324.zip`.
+
+---
+
+# Previous — v1.2.0 (teacher-review fixes) built and verified
+
+**Session 2026-11-28 (review fixes):** the teacher-persona review was taken as the work list. Nine defects are fixed and verified in the running app (`artifacts/persona/phase13.mjs`, log + `shots/s13-*.png`): exam entry counter counts the exam group (2/42 instead of 1/84), late/absent buttons during a session, the outside-group card's primary action is «تسجيل تعويض», score replacement needs a second Enter with an explicit «10 ← 7» confirmation, attendance remembers the last session, a weekly grid (`اليوم/الأسبوع`), a «تركيز» toggle that hides payment states, collection resolves the class from a scanned code, and alert rows open the student. Added: weekly schedule, focus mode, exam roster Excel export, student exam-progress chart (built, not visually opened). Not added yet: session note/homework, per-student homework, printable student report, group export, reminders. Source snapshots: `snapshots/Nasaq-Center-1.1.2-baseline.zip` and `snapshots/Nasaq-Center-1.2.0-2026-11-28-1303.zip` (notes beside them; regenerate with `node scripts/snapshot.mjs --notes docs/releases/1.2.0.md`). `npm run verify` green (161 unit / 307 integration).
+
+---
+
+# Previous — v1.1.2 (keygen pairing guard) shipped
 
 **State:** All 75 tasks in `docs/plan/TASKS.md` are DONE (`Stages: L=1 D=1|- T=1 R=1`); `node scripts/progress.mjs` reports **100.0% (377/377)**; `node scripts/gate.mjs G5` exits 0 on the tagged tree; `docs/review/DEVIATIONS.md` has no OPEN rows and `docs/review/BUGS.md` has no open P0–P2.
 

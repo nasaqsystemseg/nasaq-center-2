@@ -42,7 +42,8 @@ export function PaymentChip({ state, size = 'md' }: { state: 'paid' | 'due' | 'l
   const map = {
     paid: { color: 'success' as const, label: 'مدفوع' },
     due: { color: 'warning' as const, label: 'مستحق' },
-    late: { color: 'danger' as const, label: 'متأخر' },
+    // Payment lateness, not attendance lateness (that chip lives on its own).
+    late: { color: 'danger' as const, label: 'متأخر سداد' },
     exempt: { color: 'purple' as const, label: 'معفي' },
     // N-11: a student whose subscription has not started yet is never «مدفوع».
     not_due: { color: 'info' as const, label: 'غير مستحق بعد' },

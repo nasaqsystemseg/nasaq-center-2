@@ -32,7 +32,8 @@ function examSelect(): string {
   return `SELECT e.id, e.name, e.grade_id AS gradeId, g.name AS gradeName, e.group_id AS groupId, gr.name AS groupName,
             e.max_degree AS maxDegree, e.pass_degree AS passDegree, e.date, e.created_at AS createdAt,
             (SELECT COUNT(*) FROM students s WHERE s.grade_id=e.grade_id AND s.status='active'
-              ${'' /* group filter is added per query below */}) AS studentsCount,
+              AND (e.group_id IS NULL OR EXISTS (SELECT 1 FROM student_group_assignments a
+                WHERE a.student_id=s.id AND a.group_id=e.group_id AND a.to_date IS NULL))) AS studentsCount,
             (SELECT COUNT(*) FROM exam_scores es WHERE es.exam_id=e.id) AS enteredCount,
             (SELECT AVG(es.degree * 100.0 / e.max_degree) FROM exam_scores es WHERE es.exam_id=e.id) AS averagePercent,
             (SELECT AVG(CASE WHEN es.degree >= COALESCE(e.pass_degree, e.max_degree * 0.5) THEN 100.0 ELSE 0 END)
@@ -243,11 +244,19 @@ export function examSummary(db: DB, examId: number): {
     passRate: number | null;
     lastAt: string | null;
   };
-  const total = (
-    db
-      .prepare("SELECT COUNT(*) AS n FROM students WHERE grade_id=? AND status='active'")
-      .get(exam.gradeId) as { n: number }
-  ).n;
+  // The exam roster is the grade, narrowed to the exam group when it has one
+  // (SPEC 5.8): the entry counter and the roster must agree.
+  const total =
+    exam.groupId != null
+      ? (
+          db
+            .prepare(
+              `SELECT COUNT(*) AS n FROM students s WHERE s.grade_id=? AND s.status='active'
+               AND EXISTS (SELECT 1 FROM student_group_assignments a WHERE a.student_id=s.id AND a.group_id=? AND a.to_date IS NULL)`,
+            )
+            .get(exam.gradeId, exam.groupId) as { n: number }
+        ).n
+      : (db.prepare("SELECT COUNT(*) AS n FROM students WHERE grade_id=? AND status='active'").get(exam.gradeId) as { n: number }).n;
   return {
     maxDegree: exam.maxDegree,
     average: row.average,

@@ -425,6 +425,24 @@ export function StudentPanel({
           {tab === 'exams' && (
             <Card>
               <CardHeader title="درجات الامتحانات" subtitle={`${examRows.length} امتحان`} />
+              {examRows.length >= 1 && (
+                <div className="border-b border-line/60 p-3">
+                  <div className="mb-1 text-[10px] font-semibold text-ink-muted">تطوّر الدرجات عبر الامتحانات</div>
+                  <BarChartBox
+                    data={examRows
+                      .slice(0, 6)
+                      .slice()
+                      .reverse()
+                      .map((exam) => ({
+                        exam: exam.name.length > 12 ? `${exam.name.slice(0, 12)}…` : exam.name,
+                        percent: exam.percent,
+                      }))}
+                    xKey="exam"
+                    bars={[{ key: 'percent', name: 'النسبة %', color: '#2563EB' }]}
+                    height={170}
+                  />
+                </div>
+              )}
               <div className="max-h-[520px] overflow-y-auto">
                 {examRows.length === 0 && <EmptyState title="لا توجد درجات مسجلة" />}
                 {examRows.map((exam) => (

@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Download,
   Info,
   Keyboard,
   Plus,
@@ -52,6 +53,7 @@ export function ExamsScreen() {
   const toast = useAppStore((s) => s.toast);
   const canCreate = usePerm('settings.manage');
   const canEnter = usePerm('exams.enter');
+  const canExport = usePerm('reports.export');
   const keypadEnabled = useSettingBool('attendance.keypadEnabled', true);
 
   const [examId, setExamId] = useState('');
@@ -64,6 +66,8 @@ export function ExamsScreen() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [rosterFilter, setRosterFilter] = useState<'all' | 'entered' | 'missing'>('all');
+  // A second Enter is required before an existing score is overwritten.
+  const [replacePending, setReplacePending] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
   const degreeRef = useRef<HTMLInputElement>(null);
 
@@ -130,8 +134,12 @@ export function ExamsScreen() {
       return;
     }
     setStudent(found);
+    setReplacePending(false);
     if (found.degree != null) {
-      setMessage({ tone: 'warning', text: 'درجة مكررة — تم تسجيل درجة لهذا الطالب من قبل' });
+      setMessage({
+        tone: 'warning',
+        text: `الدرجة المسجّلة: ${found.degree} — أي درجة جديدة ستستبدلها. اكتب الدرجة ثم اضغط Enter للتأكيد.`,
+      });
       setDegree(String(found.degree));
     } else {
       setMessage(null);
@@ -145,6 +153,7 @@ export function ExamsScreen() {
     setDegree('');
     setStudent(null);
     setMessage(null);
+    setReplacePending(false);
     focusCode();
   };
 
@@ -170,9 +179,19 @@ export function ExamsScreen() {
       setMessage({ tone: 'danger', text: 'كود غير موجود — الطالب غير مسجل في هذا الامتحان' });
       return;
     }
+    if (target.degree != null && target.degree !== degreeValue && !replacePending) {
+      setReplacePending(true);
+      setMessage({
+        tone: 'warning',
+        text: `تأكيد الاستبدال: ${target.degree} ← ${degreeValue} — اضغط Enter مرة أخرى للتأكيد.`,
+      });
+      degreeRef.current?.focus();
+      return;
+    }
     setBusy(true);
     try {
       await invoke('exams.enterScore', { examId: exam.id, studentId: target.studentId, degree: degreeValue });
+      setReplacePending(false);
       playTone('success');
       toast('success', `تم تسجيل درجة ${target.name}`);
       resetEntry();
@@ -210,6 +229,36 @@ export function ExamsScreen() {
       setExamId(String(created.id));
     } catch (err) {
       setFormError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportRoster = async () => {
+    if (!exam) return;
+    setBusy(true);
+    try {
+      await invoke('exports.table', {
+        fileName: `كشف درجات ${exam.name}`,
+        sheetName: 'الدرجات',
+        title: exam.name,
+        subtitle: `${exam.gradeName}${exam.groupName ? ` · ${exam.groupName}` : ' · كل المجموعات'} — الدرجة الكاملة ${exam.maxDegree}`,
+        columns: [
+          { header: 'الكود', key: 'code', width: 12 },
+          { header: 'الطالب', key: 'name', width: 32 },
+          { header: 'الدرجة', key: 'degree', width: 10 },
+          { header: 'النسبة %', key: 'percent', width: 12 },
+        ],
+        rows: rosterRows.map((row) => ({
+          code: row.code,
+          name: row.name,
+          degree: row.degree ?? '',
+          percent: row.percent ?? '',
+        })),
+      });
+      toast('success', 'تم تصدير كشف الدرجات');
+    } catch (err) {
+      toast('error', errorText(err));
     } finally {
       setBusy(false);
     }
@@ -355,7 +404,7 @@ export function ExamsScreen() {
                     <input
                       ref={degreeRef}
                       value={degree}
-                      onChange={(e) => setDegree(e.target.value.replace(/[^\d.]/g, ''))}
+                      onChange={(e) => { setDegree(e.target.value.replace(/[^\d.]/g, '')); setReplacePending(false); }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
@@ -483,7 +532,20 @@ export function ExamsScreen() {
                     <Users size={14} className="text-primary-700" />
                     طلاب الامتحان
                   </h3>
-                  <Chip size="sm" color="primary">{rosterRows.length}</Chip>
+                  <div className="flex items-center gap-1.5">
+                    {canExport && rosterRows.length > 0 && (
+                      <button
+                        type="button"
+                        data-testid="exam-export"
+                        onClick={() => void exportRoster()}
+                        title="تصدير كشف الدرجات إلى Excel"
+                        className="flex h-6 items-center gap-1 rounded-chip border border-line px-1.5 text-[10px] font-semibold text-ink-muted hover:border-primary-600 hover:text-primary-700"
+                      >
+                        <Download size={11} /> Excel
+                      </button>
+                    )}
+                    <Chip size="sm" color="primary">{rosterRows.length}</Chip>
+                  </div>
                 </div>
                 <div className="flex gap-1 border-b border-line/60 px-3 py-2">
                   {([
