@@ -105,7 +105,11 @@ function insertSessionsInRange(
   const startDate = options.allowPast || fromDate >= today ? fromDate : today;
   const offDays = settings.getArray<string>('center.offDays');
   const groups = listGroups(db).filter((group) => options.groupId == null || group.id === options.groupId);
-  const exists = db.prepare("SELECT 1 FROM sessions WHERE group_id=? AND date=? AND status!='cancelled'");
+  // N-01: a cancelled session keeps its (group, date) slot. Ignoring cancelled
+  // rows here made every list refresh regenerate the session the admin had
+  // just cancelled. Manual extra sessions remain possible through
+  // createExtraSession, which does not go through this check.
+  const exists = db.prepare('SELECT 1 FROM sessions WHERE group_id=? AND date=?');
   const insert = db.prepare(
     `INSERT OR IGNORE INTO sessions (group_id, date, start_time, end_time, kind, no_roster, status, created_at)
      VALUES (?,?,?,?, 'regular', 0, 'upcoming', ?)`,

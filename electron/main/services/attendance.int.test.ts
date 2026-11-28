@@ -67,21 +67,21 @@ describe('attendance — registration', () => {
     expect(row).toEqual({ type: 'makeup', status: 'present' });
   });
 
-  it('links a makeup to an existing absence of the same student', () => {
+  it('links a makeup to the missed session of an absence of the same student', () => {
     const past = f.insertSession({ groupId: 1, date: '2026-01-19', status: 'finished', roster: [f.students[0]!.id] });
-    const absenceId = Number(
-      f.db
-        .prepare(
-          `INSERT INTO attendances (student_id, session_id, status, type, auto_generated, recorded_at)
-           VALUES (?,?, 'absent', 'regular', 1, ?)`,
-        )
-        .run(f.students[0]!.id, past, AT.toISOString()).lastInsertRowid,
-    );
-    const result = register(1001, { makeup: true, makesUpSessionId: absenceId });
+    f.db
+      .prepare(
+        `INSERT INTO attendances (student_id, session_id, status, type, auto_generated, recorded_at)
+         VALUES (?,?, 'absent', 'regular', 1, ?)`,
+      )
+      .run(f.students[0]!.id, past, AT.toISOString());
+    // N-02: the link stores the missed SESSION id (a FK to sessions), not the
+    // attendance row id.
+    const result = register(1001, { makeup: true, makesUpSessionId: past });
     const row = f.db.prepare('SELECT makes_up_session_id FROM attendances WHERE id=?').get(result.attendanceId) as {
       makes_up_session_id: number;
     };
-    expect(row.makes_up_session_id).toBe(absenceId);
+    expect(row.makes_up_session_id).toBe(past);
   });
 
   it('accepts any code in an open extra session and records a late status', () => {
@@ -303,10 +303,10 @@ describe('attendance — settings enforcement (T-107)', () => {
   });
 });
 
-describe('attendance — makeup candidates (T-115)', () => {
-  function absenceFor(studentId: number, date: string): number {
+describe('attendance — makeup candidates (T-115, N-02)', () => {
+  function absenceFor(studentId: number, date: string): { attendanceId: number; sessionId: number } {
     const sessionId = f.insertSession({ groupId: 1, date, status: 'finished', roster: [studentId] });
-    return Number(
+    const attendanceId = Number(
       f.db
         .prepare(
           `INSERT INTO attendances (student_id, session_id, status, type, auto_generated, recorded_at)
@@ -314,6 +314,7 @@ describe('attendance — makeup candidates (T-115)', () => {
         )
         .run(studentId, sessionId, AT.toISOString()).lastInsertRowid,
     );
+    return { attendanceId, sessionId };
   }
 
   it('lists only this student’s active, unlinked absences, newest first', () => {
@@ -322,7 +323,7 @@ describe('attendance — makeup candidates (T-115)', () => {
     absenceFor(f.students[1]!.id, '2026-01-16');
 
     let rows = listMakeupCandidates(f.db, f.students[0]!.id);
-    expect(rows.map((row) => row.attendanceId)).toEqual([newer, older]);
+    expect(rows.map((row) => row.sessionId)).toEqual([newer.sessionId, older.sessionId]);
     expect(rows[0]).toMatchObject({ date: '2026-01-15', groupName: 'مجموعة 1', startTime: '10:00' });
 
     // A linked makeup (or a cancelled absence) removes the candidate.
@@ -331,13 +332,43 @@ describe('attendance — makeup candidates (T-115)', () => {
       f.db,
       f.settings,
       f.admin,
-      { sessionId: f.sessionId, code: 1001, makeup: true, makesUpSessionId: candidate.attendanceId },
+      { sessionId: f.sessionId, code: 1001, makeup: true, makesUpSessionId: candidate.sessionId },
       AT,
     );
+    // N-02: the stored value is the missed SESSION, never the attendance row id.
+    const stored = f.db
+      .prepare('SELECT makes_up_session_id AS made FROM attendances WHERE session_id=? AND student_id=? AND cancelled_at IS NULL')
+      .get(f.sessionId, f.students[0]!.id) as { made: number };
+    expect(stored.made).toBe(newer.sessionId);
     rows = listMakeupCandidates(f.db, f.students[0]!.id);
-    expect(rows.map((row) => row.attendanceId)).toEqual([older]);
+    expect(rows.map((row) => row.sessionId)).toEqual([older.sessionId]);
 
-    cancelAttendance(f.db, f.admin, older, 'غياب مسجل بالخطأ', AT);
+    cancelAttendance(f.db, f.admin, older.attendanceId, 'غياب مسجل بالخطأ', AT);
     expect(listMakeupCandidates(f.db, f.students[0]!.id)).toEqual([]);
+  });
+
+  it('links the right session when attendance ids are far larger than session ids (N-02)', () => {
+    const missed = absenceFor(f.students[0]!.id, '2026-01-12');
+    // A realistic archive grows attendance ids far beyond the session ids.
+    f.db.prepare('UPDATE attendances SET id=? WHERE id=?').run(10050, missed.attendanceId);
+
+    registerAttendance(
+      f.db,
+      f.settings,
+      f.admin,
+      { sessionId: f.sessionId, code: 1001, makeup: true, makesUpSessionId: missed.sessionId },
+      AT,
+    );
+
+    const stored = f.db
+      .prepare('SELECT makes_up_session_id AS made FROM attendances WHERE session_id=? AND student_id=? AND cancelled_at IS NULL')
+      .get(f.sessionId, f.students[0]!.id) as { made: number };
+    expect(stored.made).toBe(missed.sessionId);
+    // The foreign key holds: every makes_up_session_id points at a real session.
+    expect(f.db.pragma('foreign_key_check')).toEqual([]);
+    const archived = f.db
+      .prepare('SELECT se.date FROM attendances m JOIN sessions se ON se.id=m.makes_up_session_id WHERE m.id > 10000')
+      .get() as { date: string };
+    expect(archived.date).toBe('2026-01-12');
   });
 });

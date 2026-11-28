@@ -2,9 +2,10 @@ import type { DB } from '../db/connection';
 import type { SettingsService } from './settings';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
-import { loadPaymentContext, paymentStatusForStudent, statusForStudent } from './paymentStatus';
-import { addMonths, currentMonthKey, isValidMonth } from '@shared/domain/time';
-import { nextPaymentMonths, subscriptionCharges } from '@shared/domain/paymentStatus';
+import { loadPaymentContext, paymentStatusForStudent, statusForStudent, type StudentPricing } from './paymentStatus';
+import { addMonths, isValidMonth, toLocalISO } from '@shared/domain/time';
+import { applyPercent } from '@shared/domain/money';
+import { exemptionForMonth, nextPaymentMonths, unpaidMonthsFrom } from '@shared/domain/paymentStatus';
 import type { Exemption } from '@shared/types';
 
 export interface RegisterPaymentInput {
@@ -13,6 +14,13 @@ export interface RegisterPaymentInput {
   sessions?: number;
   customAmountCents?: number;
   note?: string;
+  /**
+   * N-04: paying while the current month is already paid needs this explicit
+   * flag, so a double Enter can never buy the next month silently.
+   */
+  advance?: boolean;
+  /** N-04: idempotency key — the same id never creates a second payment. */
+  requestId?: string;
 }
 
 export interface RegisterPaymentResult {
@@ -21,6 +29,8 @@ export interface RegisterPaymentResult {
   sessionsCount: number | null;
   amountCents: number;
   paymentIds: number[];
+  /** True when an identical request id was already recorded (nothing written). */
+  replayed?: boolean;
 }
 
 export function nextReceipt(db: DB): number {
@@ -37,17 +47,66 @@ function studentForPayment(db: DB, id: number): {
   name: string;
   code: number;
   grade_name: string | null;
+  billing_start_month: string | null;
+  first_month_ratio_bp: number | null;
+  first_month_method: string | null;
+  first_month_locked_at: string | null;
 } {
   const row = db
     .prepare(
-      `SELECT s.id, s.registered_at, s.grade_id, s.name, s.code, g.name AS grade_name
+      `SELECT s.id, s.registered_at, s.grade_id, s.name, s.code, g.name AS grade_name,
+              s.billing_start_month, s.first_month_ratio_bp, s.first_month_method, s.first_month_locked_at
        FROM students s LEFT JOIN grades g ON g.id=s.grade_id WHERE s.id=? AND s.status!='archived'`,
     )
     .get(id) as
-    | { id: number; registered_at: string; grade_id: number | null; name: string; code: number; grade_name: string | null }
+    | {
+        id: number;
+        registered_at: string;
+        grade_id: number | null;
+        name: string;
+        code: number;
+        grade_name: string | null;
+        billing_start_month: string | null;
+        first_month_ratio_bp: number | null;
+        first_month_method: string | null;
+        first_month_locked_at: string | null;
+      }
     | undefined;
   if (!row) throw new Error('NOT_FOUND:student');
   return row;
+}
+
+/** Distributes a custom receipt total over its months, proportional to the list lines. */
+function distributeAmount(total: number, weights: number[]): number[] {
+  if (weights.length === 0) return [];
+  const sum = weights.reduce((acc, w) => acc + w, 0);
+  if (sum <= 0) {
+    const per = Math.floor(total / weights.length);
+    return weights.map((_, index) => (index === weights.length - 1 ? total - per * (weights.length - 1) : per));
+  }
+  const parts = weights.map((w) => Math.floor((total * w) / sum));
+  const used = parts.reduce((acc, value) => acc + value, 0);
+  parts[parts.length - 1] = (parts[parts.length - 1] ?? 0) + (total - used);
+  return parts;
+}
+
+/** N-04: replays the result of an already recorded request id instead of paying again. */
+function replayRequest(db: DB, requestId: string): RegisterPaymentResult | null {
+  const rows = db
+    .prepare(
+      `SELECT id, receipt_no, period_month, sessions_count, amount_cents FROM payments
+       WHERE request_id=? ORDER BY id`,
+    )
+    .all(requestId) as { id: number; receipt_no: number; period_month: string | null; sessions_count: number | null; amount_cents: number }[];
+  if (rows.length === 0) return null;
+  return {
+    receiptNo: rows[0]!.receipt_no,
+    months: rows.map((r) => r.period_month).filter((m): m is string => !!m),
+    sessionsCount: rows[0]!.sessions_count,
+    amountCents: rows.reduce((acc, r) => acc + r.amount_cents, 0),
+    paymentIds: rows.map((r) => r.id),
+    replayed: true,
+  };
 }
 
 /** THE single write path for a subscription payment (monthly or per session). */
@@ -60,9 +119,22 @@ export function registerSubscriptionPayment(
   canCustomAmount: boolean,
 ): RegisterPaymentResult {
   const student = studentForPayment(db, input.studentId);
+  // N-04: the same request id never writes a second payment.
+  if (input.requestId) {
+    const replay = replayRequest(db, input.requestId);
+    if (replay) return replay;
+  }
   if (student.grade_id == null) throw new Error('NOT_FOUND:grade');
-  const ctx = loadPaymentContext(db, settings);
-  const status = statusForStudent(ctx, { id: student.id, registeredAt: student.registered_at, gradeId: student.grade_id }, now);
+  const ctx = loadPaymentContext(db, settings, [student.id]);
+  const pricing: StudentPricing = {
+    id: student.id,
+    registeredAt: student.registered_at,
+    gradeId: student.grade_id,
+    billingStartMonth: student.billing_start_month,
+    firstMonthRatioBp: student.first_month_ratio_bp,
+    firstMonthMethod: student.first_month_method,
+  };
+  const status = statusForStudent(ctx, pricing, now);
   const grade = db.prepare('SELECT subscription_price_cents, session_price_cents FROM grades WHERE id=?').get(student.grade_id) as {
     subscription_price_cents: number;
     session_price_cents: number;
@@ -70,20 +142,38 @@ export function registerSubscriptionPayment(
   const custom = input.customAmountCents != null;
   if (custom && !canCustomAmount) throw new Error('FORBIDDEN:custom_amount');
   if (custom && input.customAmountCents! < 0) throw new Error('INVALID_INPUT');
+  // N-10: a zero amount is only meaningful with a written reason.
+  if (custom && input.customAmountCents === 0 && !input.note?.trim()) throw new Error('NOTE_REQUIRED');
+  const at = toLocalISO(now);
 
   if (ctx.mode === 'per_session') {
     const count = Math.max(1, Math.min(60, input.sessions ?? 1));
-    const amount = custom ? input.customAmountCents! : grade.session_price_cents * count;
-    const receipt = nextReceipt(db);
+    // N-03: a percent exemption discounts per-session payments too, so the
+    // recorded amount equals what the collection dialog shows.
+    const unit = applyPercent(grade.session_price_cents, status.exemptionPercent);
+    const amount = custom ? input.customAmountCents! : unit * count;
     const ids: number[] = [];
-    const at = now.toISOString();
+    let receipt = 0;
     db.transaction(() => {
+      receipt = nextReceipt(db);
       const result = db
         .prepare(
-          `INSERT INTO payments (student_id, receipt_no, kind, sessions_count, unit_price_cents, amount_cents, is_custom, note, created_by, created_at, status)
-           VALUES (?,?, 'subscription', ?,?,?,?,?,?,?, 'active')`,
+          `INSERT INTO payments (student_id, receipt_no, kind, sessions_count, unit_price_cents, list_price_cents, amount_cents, ratio_bp, is_prorated, is_custom, note, created_by, created_at, status, request_id)
+           VALUES (?,?, 'subscription', ?,?,?,?, 10000, 0, ?,?,?,?, 'active', ?)`,
         )
-        .run(student.id, receipt, count, grade.session_price_cents, amount, custom ? 1 : 0, input.note ?? null, actor.id, at);
+        .run(
+          student.id,
+          receipt,
+          count,
+          grade.session_price_cents,
+          grade.session_price_cents,
+          amount,
+          custom ? 1 : 0,
+          input.note ?? null,
+          actor.id,
+          at,
+          input.requestId ?? null,
+        );
       ids.push(Number(result.lastInsertRowid));
       writeLog(db, {
         action: 'payments.register',
@@ -98,16 +188,21 @@ export function registerSubscriptionPayment(
   }
 
   if (status.state === 'exempt') throw new Error('ALREADY_EXEMPT');
-  if (status.state === 'not_due') throw new Error('NOT_DUE');
-  if (status.state === 'paid') {
-    // Only future months are allowed after the current one is paid.
-  }
   const months = Math.max(1, Math.min(12, input.months ?? 1));
   const paid = new Set(status.paidMonths);
-  const start = status.periodMonth >= status.startMonth ? status.periodMonth : status.startMonth;
-  let candidates = nextPaymentMonths(start, months, paid);
-  // If the current month is already paid, start from the next month.
-  if (paid.has(start)) candidates = nextPaymentMonths(addMonths(start, 1), months, paid);
+  const startMonth = status.startMonth;
+  // N-06: collection starts from the earliest unpaid month, so a skipped month
+  // cannot be left behind while the next one shows «مدفوع».
+  const allowArrears = settings.getBool('collection.allowArrears');
+  const unpaid = unpaidMonthsFrom(startMonth, status.periodMonth, status.paidMonths);
+  let start: string | null = allowArrears ? (unpaid[0] ?? null) : paid.has(status.periodMonth) ? null : status.periodMonth;
+  if (start == null) {
+    // N-04: the current month is already paid — buying the next one is only
+    // allowed through an explicit advance payment.
+    if (!input.advance) throw new Error('ALREADY_PAID');
+    start = addMonths(status.periodMonth, 1);
+  }
+  const candidates = nextPaymentMonths(start, months, paid);
   if (candidates.length === 0) throw new Error('ALREADY_PAID');
   for (const month of candidates) {
     const exists = db
@@ -116,35 +211,53 @@ export function registerSubscriptionPayment(
     if (exists) throw new Error('ALREADY_PAID');
   }
 
-  const receipts = subscriptionCharges(grade.subscription_price_cents, candidates, ctx.exemptions.get(student.id) ?? []).map((charge) => ({
-    month: charge.month,
-    amount: charge.amount,
-    percent: charge.percent,
-  }));
-  const total = custom ? input.customAmountCents! : receipts.reduce((acc, r) => acc + r.amount, 0);
-  const receipt = nextReceipt(db);
+  // N-15: the first (start) month may be prorated; the exemption applies after.
+  const firstCharge = ctx.firstMonthFor(pricing, grade.subscription_price_cents);
+  const lines = candidates.map((month) => {
+    const prorated = firstCharge != null && month === firstCharge.startMonth && !firstCharge.deferred && firstCharge.ratioBp < 10000;
+    const base = prorated ? firstCharge!.amountCents : grade.subscription_price_cents;
+    const ratioBp = prorated ? firstCharge!.ratioBp : 10000;
+    const exemption = exemptionForMonth(ctx.exemptions.get(student.id) ?? [], month);
+    if (exemption?.type === 'full') return { month, base, amount: 0, percent: 100, ratioBp };
+    const percent = exemption?.type === 'percent' ? (exemption.percent ?? 0) : 0;
+    return { month, base, amount: applyPercent(base, percent), percent, ratioBp };
+  });
+  const total = custom ? input.customAmountCents! : lines.reduce((acc, line) => acc + line.amount, 0);
+  // N-05: a custom total is spread over the months of the receipt, not dumped
+  // on the first row.
+  const parts = custom ? distributeAmount(total, lines.map((line) => line.amount)) : lines.map((line) => line.amount);
   const ids: number[] = [];
-  const at = now.toISOString();
+  let receipt = 0;
   db.transaction(() => {
+    // N-10: the receipt number is consumed inside the same transaction.
+    receipt = nextReceipt(db);
     const insert = db.prepare(
-      `INSERT INTO payments (student_id, receipt_no, kind, period_month, unit_price_cents, amount_cents, is_custom, note, created_by, created_at, status)
-       VALUES (?,?, 'subscription', ?,?,?,?,?,?,?, 'active')`,
+      `INSERT INTO payments (student_id, receipt_no, kind, period_month, unit_price_cents, list_price_cents, amount_cents, ratio_bp, is_prorated, is_custom, note, created_by, created_at, status, request_id)
+       VALUES (?,?, 'subscription', ?,?,?,?,?,?,?,?,?,?, 'active', ?)`,
     );
-    receipts.forEach((row, index) => {
-      const amount = custom ? (index === 0 ? total : 0) : row.amount;
+    lines.forEach((line, index) => {
       const result = insert.run(
         student.id,
         receipt,
-        row.month,
+        line.month,
         grade.subscription_price_cents,
-        amount,
+        // §5: list_price_cents is the full price; ratio_bp holds the proration.
+        grade.subscription_price_cents,
+        parts[index] ?? 0,
+        line.ratioBp,
+        line.ratioBp < 10000 ? 1 : 0,
         custom ? 1 : 0,
         input.note ?? null,
         actor.id,
         at,
+        input.requestId ?? null,
       );
       ids.push(Number(result.lastInsertRowid));
     });
+    // N-15: the first-month decision locks after the first payment.
+    if (student.first_month_locked_at == null) {
+      db.prepare('UPDATE students SET first_month_locked_at=? WHERE id=?').run(at, student.id);
+    }
     writeLog(db, {
       action: 'payments.register',
       entity: 'payments',
@@ -152,47 +265,61 @@ export function registerSubscriptionPayment(
       details: {
         studentId: student.id,
         receipt,
-        months: receipts.map((r) => r.month),
+        months: lines.map((l) => l.month),
         amount: total,
         custom,
+        prorated: lines.some((l) => l.ratioBp < 10000),
         mode: 'monthly',
       },
       userId: actor.id,
       at,
     });
   })();
-  return { receiptNo: receipt, months: receipts.map((r) => r.month), sessionsCount: null, amountCents: total, paymentIds: ids };
+  return { receiptNo: receipt, months: lines.map((l) => l.month), sessionsCount: null, amountCents: total, paymentIds: ids };
 }
 
+/**
+ * Cancels a whole receipt (every month row of the same receipt number), never a
+ * hard delete. N-05: one mandatory reason, all months together.
+ */
 export function cancelPayment(db: DB, actor: SessionUser, paymentId: number, reason: string, now: Date): void {
   if (actor.role !== 'admin') throw new Error('FORBIDDEN');
   if (reason.trim().length < 3) throw new Error('REASON_REQUIRED');
   const row = db.prepare('SELECT * FROM payments WHERE id=?').get(paymentId) as
-    | { id: number; student_id: number; amount_cents: number; status: string; kind: string; period_month: string | null }
+    | { id: number; student_id: number; receipt_no: number; amount_cents: number; status: string; kind: string; period_month: string | null }
     | undefined;
   if (!row) throw new Error('NOT_FOUND:payment');
   if (row.status === 'cancelled') throw new Error('ALREADY_CANCELLED');
-  const at = now.toISOString();
+  const receiptRows = db
+    .prepare('SELECT id, amount_cents, period_month, status FROM payments WHERE receipt_no=? AND kind=? ORDER BY id')
+    .all(row.receipt_no, row.kind) as { id: number; amount_cents: number; period_month: string | null; status: string }[];
+  const active = receiptRows.filter((r) => r.status === 'active');
+  const at = toLocalISO(now);
   db.transaction(() => {
-    db.prepare("UPDATE payments SET status='cancelled', cancelled_at=?, cancelled_by=?, cancel_reason=? WHERE id=?").run(
-      at,
-      actor.id,
-      reason.trim(),
-      paymentId,
-    );
-    // A cancelled handout payment invalidates its linked operation state (money is no longer revenue).
-    db.prepare(
-      "UPDATE handout_operations SET cancelled_at=?, cancelled_by=?, cancel_reason=? WHERE payment_id=? AND cancelled_at IS NULL",
-    ).run(at, actor.id, reason.trim(), paymentId);
+    for (const activeRow of active) {
+      db.prepare("UPDATE payments SET status='cancelled', cancelled_at=?, cancelled_by=?, cancel_reason=? WHERE id=?").run(
+        at,
+        actor.id,
+        reason.trim(),
+        activeRow.id,
+      );
+      // A cancelled handout payment invalidates its linked operation state (money is no longer revenue).
+      db.prepare(
+        "UPDATE handout_operations SET cancelled_at=?, cancelled_by=?, cancel_reason=? WHERE payment_id=? AND cancelled_at IS NULL",
+      ).run(at, actor.id, reason.trim(), activeRow.id);
+    }
     writeLog(db, {
       action: 'payments.cancel',
       entity: 'payments',
       entityId: paymentId,
       details: {
         studentId: row.student_id,
-        amount: row.amount_cents,
+        receiptNo: row.receipt_no,
+        amount: active.reduce((acc, r) => acc + r.amount_cents, 0),
+        months: active.map((r) => r.period_month).filter((m): m is string => !!m),
         kind: row.kind,
         periodMonth: row.period_month,
+        cancelledRows: active.map((r) => r.id),
         reason: reason.trim(),
       },
       userId: actor.id,
@@ -431,8 +558,13 @@ export function studentPaidMonths(db: DB, studentId: number): string[] {
   ).map((r) => r.period_month);
 }
 
+/**
+ * The next `count` unpaid months starting from the student's first due month, so
+ * arrears (N-06) appear first and the pay dialog can collect them.
+ */
 export function unpaidMonthsFor(db: DB, settings: SettingsService, studentId: number, count: number, now: Date): string[] {
-  return nextPaymentMonths(currentMonthKey(now), count, studentPaidMonths(db, studentId));
+  const status = paymentStatusForStudent(db, settings, studentId, now);
+  return nextPaymentMonths(status.startMonth, count, status.paidMonths);
 }
 
 export function registerExemption(

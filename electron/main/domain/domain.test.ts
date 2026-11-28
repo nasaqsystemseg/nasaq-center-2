@@ -67,7 +67,8 @@ describe('payment status — monthly', () => {
     const s = getPaymentStatus(base({ registeredAt: '2025-05-20', now: new Date(2025, 4, 20) }));
     expect(s.startMonth).toBe('2025-06');
     expect(s.state).toBe('not_due');
-    expect(s.stateForSecretary).toBe('paid');
+    // N-11: «غير مستحق بعد» is never shown as paid, not even to the secretary.
+    expect(s.stateForSecretary).toBe('not_due');
     expect(getPaymentStatus(base({ registeredAt: '2025-05-15', now: new Date(2025, 4, 20) })).startMonth).toBe('2025-05');
   });
 
@@ -108,9 +109,11 @@ describe('payment status — monthly', () => {
 
 describe('payment status — per session', () => {
   const per = (over: Partial<PaymentStatusInput> = {}) => base({ mode: 'per_session', ...over });
-  it('is paid when balance is zero or positive', () => {
-    expect(getPaymentStatus(per({ attendanceCount: 2, payments: [{ kind: 'subscription', periodMonth: null, sessionsCount: 2, amountCents: 10000, status: 'active' }] })).state).toBe('paid');
+  it('is paid only with a positive balance (N-14)', () => {
     expect(getPaymentStatus(per({ attendanceCount: 1, payments: [{ kind: 'subscription', periodMonth: null, sessionsCount: 2, amountCents: 10000, status: 'active' }] })).state).toBe('paid');
+    // A zero balance is due: a student who paid nothing is never «مدفوع».
+    expect(getPaymentStatus(per({ attendanceCount: 2, payments: [{ kind: 'subscription', periodMonth: null, sessionsCount: 2, amountCents: 10000, status: 'active' }] })).state).toBe('due');
+    expect(getPaymentStatus(per({ attendanceCount: 0 })).state).toBe('due');
   });
   it('is due at −N and late below −N', () => {
     expect(getPaymentStatus(per({ attendanceCount: 1, debtSessions: 1 })).state).toBe('due');

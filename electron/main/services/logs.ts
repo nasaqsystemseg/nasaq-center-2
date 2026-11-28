@@ -1,4 +1,16 @@
 import type { DB } from '../db/connection';
+import { toLocalISO } from '@shared/domain/time';
+
+/**
+ * N-08: one timestamp format everywhere — the center's local clock. Callers
+ * that still pass a UTC ISO string are converted here, so the archive day
+ * buckets never mix two clocks.
+ */
+function localTimestamp(value: string): string {
+  if (!value.endsWith('Z')) return value;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : toLocalISO(parsed);
+}
 
 export interface LogInput {
   action: string;
@@ -18,7 +30,7 @@ export function writeLog(db: DB, entry: LogInput): void {
     entry.entityId == null ? null : String(entry.entityId),
     entry.details == null ? null : JSON.stringify(entry.details),
     entry.userId,
-    entry.at,
+    localTimestamp(entry.at),
   );
 }
 

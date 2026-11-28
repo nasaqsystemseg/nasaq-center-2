@@ -17,6 +17,7 @@ import {
   paymentStatusFor,
 } from '../services/payments';
 import { currentMonthKey } from '@shared/domain/time';
+import { unpaidMonthsFrom } from '@shared/domain/paymentStatus';
 import { dateOnly, monthKey, unknownOutput } from './shared';
 import { paymentReceiptHtml } from '../services/receipt';
 import { readLogoDataUrl } from '../services/logo';
@@ -58,6 +59,10 @@ export function registerPaymentHandlers(registry: IpcRegistry): void {
       sessions: z.number().int().min(1).max(60).optional(),
       customAmountCents: z.number().int().min(0).optional(),
       note: z.string().max(500).optional(),
+      /** N-04: explicit advance payment for the month after an already-paid one. */
+      advance: z.boolean().optional(),
+      /** N-04: idempotency key for a single click/Enter. */
+      requestId: z.string().min(8).max(80).optional(),
     }),
     output: unknownOutput,
     permission: 'collection.register_payment',
@@ -196,12 +201,19 @@ export function registerPaymentHandlers(registry: IpcRegistry): void {
     handler: (ctx, input) => {
       const status = paymentStatusFor(ctx.db, ctx.settings, input.studentId, ctx.now());
       const money = hasPermission(ctx.db, ctx.user, 'money_view');
+      // N-06: how many past months are still unpaid (collection always starts
+      // from the earliest one).
+      const arrears = unpaidMonthsFrom(status.startMonth, status.periodMonth, status.paidMonths);
       return {
         ...status,
         state: money ? status.state : status.stateForSecretary,
         amountDueCents: money ? status.amountDueCents : 0,
         amountPaidCents: money ? status.amountPaidCents : 0,
         exemptionPercent: money ? status.exemptionPercent : 0,
+        // §5: the secretary sees no ratio at all.
+        startMonthRatioBp: money ? status.startMonthRatioBp : 0,
+        arrearsMonths: arrears.length,
+        arrears,
       };
     },
   });

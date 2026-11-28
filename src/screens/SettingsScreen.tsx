@@ -1004,6 +1004,70 @@ export function SettingsScreen() {
                     />
                     <Banner tone="info">الإعفاء من صلاحيات الأدمن فقط، وكل تغيير يُسجَّل في سجل العمليات.</Banner>
                   </Section>
+                  <Section title="اشتراك الشهر الأول">
+                    {/* REPAIR_PHASE8 §5 (N-06, N-15) — admin only. */}
+                    <SwitchRow
+                      label="تحصيل الأشهر الفائتة"
+                      checked={bool(draft['collection.allowArrears'], true)}
+                      onChange={(v) => set('collection.allowArrears', v)}
+                    />
+                    <Select
+                      label="الطالب الجديد"
+                      value={str(draft['collection.lateJoinMode'], 'prorate')}
+                      onChange={(e) => set('collection.lateJoinMode', e.target.value)}
+                      options={[
+                        { value: 'prorate', label: 'اشتراك جزئي (حسب اليوم)' },
+                        { value: 'next_month', label: 'يبدأ الشهر القادم بعد يوم محدد' },
+                        { value: 'full', label: 'شهر كامل دائمًا' },
+                      ]}
+                    />
+                    <Select
+                      label="طريقة حساب الجزئي"
+                      value={str(draft['collection.prorateMethod'], 'half')}
+                      onChange={(e) => set('collection.prorateMethod', e.target.value)}
+                      options={[
+                        { value: 'half', label: 'نصف الشهر' },
+                        { value: 'daily', label: 'بالأيام المتبقية' },
+                        { value: 'sessions', label: 'بحصص المجموعة المتبقية' },
+                      ]}
+                    />
+                    <div className="grid grid-cols-3 gap-2">
+                      <Input
+                        label="شهر كامل حتى يوم"
+                        type="number"
+                        min={1}
+                        max={28}
+                        className="num"
+                        value={String(num(draft['collection.fullMonthUntilDay'], 15))}
+                        onChange={(e) => set('collection.fullMonthUntilDay', Number(e.target.value))}
+                      />
+                      <Input
+                        label="الشهر القادم بعد يوم"
+                        type="number"
+                        min={1}
+                        max={31}
+                        className="num"
+                        value={String(num(draft['collection.nextMonthAfterDay'], 25))}
+                        onChange={(e) => set('collection.nextMonthAfterDay', Number(e.target.value))}
+                      />
+                      <Input
+                        label="التقريب (قرش)"
+                        type="number"
+                        min={1}
+                        max={10000}
+                        className="num"
+                        value={String(num(draft['collection.prorateRounding'], 100))}
+                        onChange={(e) => set('collection.prorateRounding', Number(e.target.value))}
+                      />
+                    </div>
+                    <Banner tone="info">
+                      معاينة: انضمام يوم 20 بسعر {formatMoney(grades?.[0]?.subscriptionPriceCents ?? 40000)}{' '}
+                      {str(draft['collection.prorateMethod'], 'half') === 'half'
+                        ? `← ${formatMoney(Math.round((grades?.[0]?.subscriptionPriceCents ?? 40000) / 2))}`
+                        : '← يُحسب تلقائيًا حسب الطريقة والشهر'}
+                      . يُجمَّد قرار الشهر الأول على الطالب عند التسجيل، وتُقفل بعد أول دفعة.
+                    </Banner>
+                  </Section>
                   <div className="col-span-2">
                     <Section title="الصفوف والأسعار">
                       <div className="flex flex-wrap items-center justify-between gap-2">

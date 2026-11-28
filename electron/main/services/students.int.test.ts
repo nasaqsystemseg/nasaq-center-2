@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFixture, AT, type Fixture } from './test-fixture';
-import { archiveStudent, createStudent, listStudents, setStudentStatus, updateStudent, groupMemberIds } from './students';
+import {
+  archiveStudent,
+  createStudent,
+  listStudents,
+  restoreStudent,
+  setStudentBillingStart,
+  setStudentStatus,
+  updateStudent,
+  groupMemberIds,
+} from './students';
+import { paymentStatusForStudent } from './paymentStatus';
 
 let f: Fixture;
 
@@ -199,5 +209,76 @@ describe('students.setStatus — pause and resume with a reason', () => {
     const student = f.students[1]!;
     archiveStudent(f.db, f.admin, student.id, 'أرشفة', AT);
     expect(() => setStudentStatus(f.db, f.admin, student.id, 'paused', 'إيقاف', AT)).toThrow('NOT_FOUND:student');
+  });
+});
+
+describe('students.restore — N-07', () => {
+  it('brings an archived student back active with the same code and no group', () => {
+    const student = f.students[0]!;
+    archiveStudent(f.db, f.admin, student.id, 'أرشفة بالخطأ', AT);
+    expect(() => restoreStudent(f.db, f.secretary, student.id, 'خطأ', AT)).toThrow('FORBIDDEN');
+    expect(() => restoreStudent(f.db, f.admin, student.id, '  ', AT)).toThrow('REASON_REQUIRED');
+
+    restoreStudent(f.db, f.admin, student.id, 'أرشفة بالخطأ', AT);
+
+    const row = f.db.prepare('SELECT status, code, archived_at, archived_by FROM students WHERE id=?').get(student.id) as {
+      status: string;
+      code: number;
+      archived_at: string | null;
+      archived_by: number | null;
+    };
+    expect(row).toEqual({ status: 'active', code: 1001, archived_at: null, archived_by: null });
+    const groups = f.db
+      .prepare('SELECT COUNT(*) AS n FROM student_group_assignments WHERE student_id=? AND to_date IS NULL')
+      .get(student.id) as { n: number };
+    expect(groups.n).toBe(0);
+    const log = f.db.prepare("SELECT details_json FROM logs WHERE action='students.restore'").get() as { details_json: string };
+    expect(JSON.parse(log.details_json)).toMatchObject({ reason: 'أرشفة بالخطأ', code: 1001 });
+    expect(() => restoreStudent(f.db, f.admin, student.id, 'مرة أخرى', AT)).toThrow('NOT_ARCHIVED');
+  });
+});
+
+describe('first month frozen at registration — N-15', () => {
+  it('stores the prorated decision and ignores later settings changes', () => {
+    const created = createStudent(
+      f.db,
+      f.settings,
+      f.admin,
+      { name: 'طالب منتصف الشهر', gradeId: 1, groupId: f.groupId, registeredAt: '2026-01-20T10:00:00' },
+      AT,
+    );
+    const row = f.db
+      .prepare('SELECT billing_start_month, first_month_ratio_bp, first_month_method FROM students WHERE id=?')
+      .get(created.student.id) as { billing_start_month: string; first_month_ratio_bp: number; first_month_method: string };
+    expect(row).toEqual({ billing_start_month: '2026-01', first_month_ratio_bp: 5000, first_month_method: 'half' });
+    expect(paymentStatusForStudent(f.db, f.settings, created.student.id, AT).amountDueCents).toBe(25000);
+
+    // Changing the method afterwards must not move an existing student.
+    f.settings.update({ 'collection.prorateMethod': 'daily' }, f.admin.id);
+    expect(paymentStatusForStudent(f.db, f.settings, created.student.id, AT).amountDueCents).toBe(25000);
+  });
+
+  it('lets the admin set the start month with a reason and locks it after the first payment', () => {
+    const student = f.students[0]!;
+    expect(() =>
+      setStudentBillingStart(f.db, f.secretary, student.id, { startMonth: '2026-02' }, 'تأجيل', AT),
+    ).toThrow('FORBIDDEN');
+    expect(() => setStudentBillingStart(f.db, f.admin, student.id, { startMonth: '2026-02' }, '  ', AT)).toThrow(
+      'REASON_REQUIRED',
+    );
+    expect(() =>
+      setStudentBillingStart(f.db, f.admin, student.id, { startMonth: '2026-13' }, 'شهر خاطئ', AT),
+    ).toThrow('INVALID_INPUT');
+
+    setStudentBillingStart(f.db, f.admin, student.id, { startMonth: '2026-03', ratioBp: 10000 }, 'تأجيل الاشتراك', AT);
+    const row = f.db.prepare('SELECT billing_start_month FROM students WHERE id=?').get(student.id) as {
+      billing_start_month: string;
+    };
+    expect(row.billing_start_month).toBe('2026-03');
+
+    f.db.prepare("UPDATE students SET first_month_locked_at='2026-01-20T10:00:00' WHERE id=?").run(student.id);
+    expect(() =>
+      setStudentBillingStart(f.db, f.admin, student.id, { startMonth: '2026-04' }, 'محاولة بعد الدفع', AT),
+    ).toThrow('BILLING_START_LOCKED');
   });
 });

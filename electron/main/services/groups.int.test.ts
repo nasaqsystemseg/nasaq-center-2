@@ -9,7 +9,7 @@ import {
   listGroups,
   updateGroup,
 } from './groups';
-import { cancelSessionsForDate, listSessionsForDate } from './sessions';
+import { cancelSession, cancelSessionsForDate, listSessionsForDate } from './sessions';
 import { createStudent, moveStudentsToGroup } from './students';
 
 let f: Fixture;
@@ -133,6 +133,35 @@ describe('session generation boundaries', () => {
     expect(ensureSessionsForDate(f.db, f.settings, YESTERDAY, AT)).toBe(0);
     expect(listSessionsForDate(f.db, YESTERDAY).filter((s) => s.groupId === f.groupId)).toHaveLength(0);
     expect(generateSessionsForRange(f.db, f.settings, YESTERDAY, TODAY, { now: AT })).toBe(0);
+  });
+
+  it('never regenerates a cancelled session (N-01)', () => {
+    const today = listSessionsForDate(f.db, TODAY).filter((row) => row.groupId === f.groupId);
+    expect(today.length).toBe(1);
+    cancelSession(f.db, f.admin, today[0]!.id, 'إجازة عارضة', AT);
+
+    // Every list refresh used to regenerate what the admin had just cancelled.
+    for (let i = 0; i < 3; i += 1) {
+      ensureSessionsForDate(f.db, f.settings, TODAY, AT);
+      listSessionsForDate(f.db, TODAY);
+    }
+
+    const after = listSessionsForDate(f.db, TODAY).filter((row) => row.groupId === f.groupId);
+    expect(after).toHaveLength(1);
+    expect(after[0]!.status).toBe('cancelled');
+  });
+
+  it('keeps a cancelled whole day cancelled (N-01)', () => {
+    const day = '2026-01-27';
+    ensureSessionsForDate(f.db, f.settings, day, AT);
+    const cancelled = cancelSessionsForDate(f.db, f.admin, day, 'عطلة رسمية', AT);
+    expect(cancelled.cancelled).toBeGreaterThan(0);
+
+    ensureSessionsForDate(f.db, f.settings, day, AT);
+    ensureSessionsForDate(f.db, f.settings, day, AT);
+    const rows = listSessionsForDate(f.db, day);
+    expect(rows.every((row) => row.status === 'cancelled')).toBe(true);
+    expect(rows).toHaveLength(cancelled.cancelled);
   });
 
   it('does not generate before the group creation date', () => {

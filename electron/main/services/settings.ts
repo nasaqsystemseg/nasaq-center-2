@@ -70,6 +70,25 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'collection.reservationMode', schema: z.enum(['none', 'deposit', 'full']), default: 'none', label: 'نمط حجز المذكرة', group: 'collection' },
   { key: 'collection.exemptionEnabled', schema: bool, default: true, label: 'تفعيل الإعفاء', group: 'collection' },
   { key: 'collection.exemptionType', schema: z.enum(['full', 'percent', 'both']), default: 'both', label: 'نوع الإعفاء', group: 'collection' },
+  // N-06 / N-15 (REPAIR_PHASE8 §4-5).
+  { key: 'collection.allowArrears', schema: bool, default: true, label: 'تحصيل الأشهر الفائتة', group: 'collection' },
+  {
+    key: 'collection.lateJoinMode',
+    schema: z.enum(['next_month', 'prorate', 'full']),
+    default: 'prorate',
+    label: 'اشتراك الطالب الجديد',
+    group: 'collection',
+  },
+  {
+    key: 'collection.prorateMethod',
+    schema: z.enum(['half', 'daily', 'sessions']),
+    default: 'half',
+    label: 'طريقة حساب الشهر الأول',
+    group: 'collection',
+  },
+  { key: 'collection.fullMonthUntilDay', schema: int(1, 28), default: 15, label: 'شهر كامل حتى يوم', group: 'collection' },
+  { key: 'collection.nextMonthAfterDay', schema: int(1, 31), default: 25, label: 'يبدأ الشهر القادم بعد يوم', group: 'collection' },
+  { key: 'collection.prorateRounding', schema: int(1, 10000), default: 100, label: 'تقريب مبلغ الاشتراك الجزئي (قرش)', group: 'collection' },
 
   // Groups
   { key: 'groups.preventTimeConflict', schema: bool, default: true, label: 'منع تعارض الأوقات', group: 'groups' },

@@ -108,7 +108,7 @@ describe('AttendanceScreen — makeup link (T-115)', () => {
       return Promise.resolve(null);
     });
     h.queries['attendance.makeupOptions'] = [
-      { attendanceId: 9, sessionId: 3, date: '2026-01-10', groupName: 'مجموعة ب', startTime: '10:00' },
+      { sessionId: 3, date: '2026-01-10', groupName: 'مجموعة ب', startTime: '10:00' },
     ];
   });
 
@@ -123,13 +123,13 @@ describe('AttendanceScreen — makeup link (T-115)', () => {
 
     const select = screen.getByLabelText('ربط بحصة غياب سابقة (اختياري)') as HTMLSelectElement;
     expect(select.textContent).toContain('مجموعة ب');
-    fireEvent.change(select, { target: { value: '9' } });
+    fireEvent.change(select, { target: { value: '3' } });
     fireEvent.click(screen.getByTestId('attendance-makeup-confirm'));
 
     await waitFor(() =>
       expect(h.invoke).toHaveBeenCalledWith(
         'attendance.register',
-        expect.objectContaining({ makeup: true, makesUpSessionId: 9 }),
+        expect.objectContaining({ makeup: true, makesUpSessionId: 3 }),
       ),
     );
   });

@@ -132,10 +132,12 @@ export function registerAttendance(
   // First scan on an upcoming session starts it and snapshots the roster (SPEC 5.6).
   if (session.status === 'upcoming') startSession(db, actor, input.sessionId, now);
 
+  // N-02: `makes_up_session_id` references sessions(id). The input is the id of
+  // the SESSION the student missed; the absence is found by (session, student).
   const makesUpSessionId = input.makesUpSessionId ?? null;
   if (makesUpSessionId != null) {
     const missed = db
-      .prepare("SELECT 1 FROM attendances WHERE id=? AND student_id=? AND status='absent' AND cancelled_at IS NULL")
+      .prepare("SELECT 1 FROM attendances WHERE session_id=? AND student_id=? AND status='absent' AND cancelled_at IS NULL")
       .get(makesUpSessionId, student.id);
     if (!missed) throw new Error('NOT_FOUND:attendance');
   }
@@ -337,8 +339,7 @@ export function undoLastRegistration(db: DB, actor: SessionUser, sessionId: numb
 }
 
 export interface MakeupCandidate {
-  /** The absence registration id, which is what `makesUpSessionId` stores. */
-  attendanceId: number;
+  /** The session of the absence — exactly what `makesUpSessionId` stores (N-02). */
   sessionId: number;
   date: string;
   groupName: string | null;
@@ -352,12 +353,12 @@ export interface MakeupCandidate {
 export function listMakeupCandidates(db: DB, studentId: number, limit = 20): MakeupCandidate[] {
   return db
     .prepare(
-      `SELECT a.id AS attendanceId, se.id AS sessionId, se.date, gr.name AS groupName, se.start_time AS startTime
+      `SELECT se.id AS sessionId, se.date, gr.name AS groupName, se.start_time AS startTime
        FROM attendances a JOIN sessions se ON se.id=a.session_id
        LEFT JOIN groups gr ON gr.id=se.group_id
        WHERE a.student_id=? AND a.status='absent' AND a.cancelled_at IS NULL
          AND NOT EXISTS (
-           SELECT 1 FROM attendances m WHERE m.makes_up_session_id=a.id AND m.cancelled_at IS NULL
+           SELECT 1 FROM attendances m WHERE m.makes_up_session_id=se.id AND m.student_id=a.student_id AND m.cancelled_at IS NULL
          )
        ORDER BY se.date DESC, se.start_time DESC LIMIT ?`,
     )

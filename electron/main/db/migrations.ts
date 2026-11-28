@@ -344,4 +344,41 @@ ALTER TABLE expense_categories ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;
 UPDATE expense_categories SET sort = id;
     `,
   },
+  {
+    version: 5,
+    name: 'phase8-repair',
+    sql: `
+-- N-02: makes_up_session_id is a FK to sessions(id) but the old code stored an
+-- attendance id. Convert each value to the session of that absence.
+UPDATE attendances
+   SET makes_up_session_id = (SELECT src.session_id FROM attendances src WHERE src.id = attendances.makes_up_session_id)
+ WHERE makes_up_session_id IS NOT NULL
+   AND EXISTS (
+     SELECT 1 FROM attendances src
+      WHERE src.id = attendances.makes_up_session_id AND src.student_id = attendances.student_id
+   );
+
+-- N-08: payments were written as UTC ISO strings while attendance used local
+-- time. Move the stored rows to the local (center) clock so day/month buckets
+-- match; the 'Z' suffix is the marker of the old format.
+UPDATE payments SET created_at = replace(datetime(created_at, 'localtime'), ' ', 'T') WHERE created_at LIKE '%Z';
+UPDATE payments SET cancelled_at = replace(datetime(cancelled_at, 'localtime'), ' ', 'T') WHERE cancelled_at LIKE '%Z';
+UPDATE logs SET at = replace(datetime(at, 'localtime'), ' ', 'T') WHERE at LIKE '%Z';
+UPDATE handout_operations SET at = replace(datetime(at, 'localtime'), ' ', 'T') WHERE at LIKE '%Z';
+
+-- N-15: first-month proration frozen on the student, and pricing snapshot on
+-- the payment it produced.
+ALTER TABLE students ADD COLUMN billing_start_month TEXT;
+ALTER TABLE students ADD COLUMN first_month_method TEXT;
+ALTER TABLE students ADD COLUMN first_month_ratio_bp INTEGER;
+ALTER TABLE students ADD COLUMN first_month_locked_at TEXT;
+ALTER TABLE payments ADD COLUMN list_price_cents INTEGER;
+ALTER TABLE payments ADD COLUMN ratio_bp INTEGER;
+ALTER TABLE payments ADD COLUMN is_prorated INTEGER NOT NULL DEFAULT 0;
+
+-- N-04: one row per explicit request id, so a double Enter cannot pay twice.
+ALTER TABLE payments ADD COLUMN request_id TEXT;
+CREATE UNIQUE INDEX ux_payments_request ON payments(request_id) WHERE request_id IS NOT NULL;
+    `,
+  },
 ];

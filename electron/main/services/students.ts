@@ -4,8 +4,10 @@ import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
 import { loadPaymentContext, statusForStudent } from './paymentStatus';
 import { normalizeArabic, normalizeDigits, normalizeShortcut, parseSearchShortcut } from '@shared/domain/arabic';
-import { addDays, monthKey, todayDateOnly } from '@shared/domain/time';
+import { addDays, isValidMonth, monthKey, toLocalISO, todayDateOnly } from '@shared/domain/time';
 import type { PaymentState } from '@shared/domain/paymentStatus';
+import { firstMonthCharge, type FirstMonthCharge } from '@shared/domain/firstMonth';
+import { readFirstMonthSettings } from './paymentStatus';
 import type { StudentDetail, StudentListItem } from '@shared/types';
 
 interface StudentRow {
@@ -26,6 +28,10 @@ interface StudentRow {
   group_id: number | null;
   group_name: string | null;
   assignment_from: string | null;
+  billing_start_month: string | null;
+  first_month_ratio_bp: number | null;
+  first_month_method: string | null;
+  first_month_locked_at: string | null;
 }
 
 const BASE_SELECT = `
@@ -70,6 +76,54 @@ function loadAbsenceMaps(db: DB, settings: SettingsService, now: Date, studentId
   const absence30 = new Map(rows.map((r) => [r.student_id, r.n]));
   const highAbsence = new Set(rows.filter((r) => r.n >= threshold).map((r) => r.student_id));
   return { absence30, highAbsence };
+}
+
+function pricing(row: StudentRow) {
+  return {
+    id: row.id,
+    registeredAt: row.registered_at,
+    gradeId: row.grade_id,
+    billingStartMonth: row.billing_start_month,
+    firstMonthRatioBp: row.first_month_ratio_bp,
+    firstMonthMethod: row.first_month_method,
+  };
+}
+
+/** N-15: freezes the first-month decision on the student at registration. */
+function freezeFirstMonth(
+  db: DB,
+  settings: SettingsService,
+  registeredAt: string,
+  gradeId: number,
+  groupId: number | null,
+): FirstMonthCharge {
+  const price =
+    (db.prepare('SELECT subscription_price_cents AS p FROM grades WHERE id=?').get(gradeId) as { p: number } | undefined)?.p ?? 0;
+  let days: string[] = [];
+  if (groupId != null) {
+    const row = db.prepare('SELECT days_json FROM groups WHERE id=?').get(groupId) as { days_json: string } | undefined;
+    try {
+      const parsed = row?.days_json ? JSON.parse(row.days_json) : [];
+      days = Array.isArray(parsed) ? parsed.filter((d): d is string => typeof d === 'string') : [];
+    } catch {
+      days = [];
+    }
+  }
+  const month = registeredAt.slice(0, 7);
+  const cancelledDates =
+    groupId == null
+      ? []
+      : (db
+          .prepare("SELECT date FROM sessions WHERE group_id=? AND status='cancelled' AND substr(date,1,7)=?")
+          .all(groupId, month) as { date: string }[]).map((r) => r.date);
+  return firstMonthCharge({
+    registeredAt,
+    monthPriceCents: price,
+    settings: readFirstMonthSettings(settings),
+    groupDays: days,
+    offDays: settings.getArray<string>('center.offDays'),
+    cancelledDates,
+  });
 }
 
 function summary(row: StudentRow, payment: ReturnType<typeof statusForStudent>, absence30: number, highAbsence: boolean): StudentListItem {
@@ -220,7 +274,7 @@ export function listStudents(
     paymentCtx = loadPaymentContext(db, settings);
     const rows = db.prepare(`${BASE_SELECT} ${whereSql} ${orderSql}`).all(...params) as StudentRow[];
     const filtered = rows.filter((row) => {
-      const p = statusForStudent(paymentCtx!, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
+      const p = statusForStudent(paymentCtx!, pricing(row), now);
       return p.state === query.payment;
     });
     total = filtered.length;
@@ -240,7 +294,7 @@ export function listStudents(
 
   return {
     items: paged.map((row) => {
-      const p = statusForStudent(pagePayments, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
+      const p = statusForStudent(pagePayments, pricing(row), now);
       return summary(row, p, pageAbsences.absence30.get(row.id) ?? 0, pageAbsences.highAbsence.has(row.id));
     }),
     total,
@@ -261,7 +315,7 @@ export function getStudentDetail(db: DB, settings: SettingsService, id: number, 
   const row = getStudentRow(db, id);
   if (!row) throw new Error('NOT_FOUND:student');
   const paymentCtx = loadPaymentContext(db, settings, [id]);
-  const payment = statusForStudent(paymentCtx, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now);
+  const payment = statusForStudent(paymentCtx, pricing(row), now);
   const absences = loadAbsenceMaps(db, settings, now, [id]);
 
   const attendance = db
@@ -433,7 +487,9 @@ export function createStudent(
   overrideCapacity = false,
 ): { student: StudentDetail; capacityWarning: boolean } {
   validateStudentInput(db, input);
-  const at = now.toISOString();
+  // N-08: stored on the center's local clock so the registration day (used by
+  // the first-month rule) and the day buckets agree.
+  const at = toLocalISO(now);
   const registeredAt = input.registeredAt ?? at;
   const code = nextStudentCode(db, settings);
   let capacityWarning = false;
@@ -448,12 +504,27 @@ export function createStudent(
         capacityWarning = true;
       }
     }
+    // N-15: the first-month decision is computed once and frozen on the student.
+    const firstMonth = freezeFirstMonth(db, settings, registeredAt, input.gradeId, input.groupId ?? null);
     const result = db
       .prepare(
-        `INSERT INTO students (code, name, name_normalized, phone, grade_id, status, photo_path, notes, registered_at)
-         VALUES (?,?,?,?,?, 'active', ?,?,?)`,
+        `INSERT INTO students (code, name, name_normalized, phone, grade_id, status, photo_path, notes, registered_at,
+           billing_start_month, first_month_method, first_month_ratio_bp)
+         VALUES (?,?,?,?,?, 'active', ?,?,?,?,?,?)`,
       )
-      .run(code, input.name.trim(), normalizeArabic(input.name), input.phone || null, input.gradeId, input.photoPath ?? null, input.notes ?? null, registeredAt);
+      .run(
+        code,
+        input.name.trim(),
+        normalizeArabic(input.name),
+        input.phone || null,
+        input.gradeId,
+        input.photoPath ?? null,
+        input.notes ?? null,
+        registeredAt,
+        firstMonth.startMonth,
+        firstMonth.method,
+        firstMonth.ratioBp,
+      );
     const studentId = Number(result.lastInsertRowid);
     if (input.groupId != null) {
       db.prepare('INSERT INTO student_group_assignments (student_id, group_id, from_date) VALUES (?,?,?)').run(
@@ -541,6 +612,75 @@ export function archiveStudent(db: DB, actor: SessionUser, id: number, reason: s
     db.prepare("UPDATE students SET status='archived', archived_at=?, archived_by=? WHERE id=?").run(at, actor.id, id);
     db.prepare('UPDATE student_group_assignments SET to_date=? WHERE student_id=? AND to_date IS NULL').run(todayDateOnly(now), id);
     writeLog(db, { action: 'students.archive', entity: 'students', entityId: id, details: { reason }, userId: actor.id, at });
+  })();
+}
+
+/**
+ * N-07: restores a student archived by mistake — active again, same code, and
+ * without a group (the admin re-assigns one deliberately).
+ */
+export function restoreStudent(db: DB, actor: SessionUser, id: number, reason: string, now: Date): void {
+  if (actor.role !== 'admin') throw new Error('FORBIDDEN');
+  if (reason.trim().length < 3) throw new Error('REASON_REQUIRED');
+  const row = getStudentRow(db, id);
+  if (!row) throw new Error('NOT_FOUND:student');
+  if (row.status !== 'archived') throw new Error('NOT_ARCHIVED');
+  const at = now.toISOString();
+  db.transaction(() => {
+    db.prepare("UPDATE students SET status='active', archived_at=NULL, archived_by=NULL WHERE id=?").run(id);
+    writeLog(db, {
+      action: 'students.restore',
+      entity: 'students',
+      entityId: id,
+      details: { reason: reason.trim(), code: row.code, before: { status: 'archived', archivedAt: row.archived_at } },
+      userId: actor.id,
+      at,
+    });
+  })();
+}
+
+/**
+ * N-15 (§5): the admin can move the start of the subscription before the first
+ * payment (mandatory reason, logged before/after). After the first payment the
+ * decision is locked — cancel that payment first.
+ */
+export function setStudentBillingStart(
+  db: DB,
+  actor: SessionUser,
+  id: number,
+  input: { startMonth: string; ratioBp?: number; method?: 'full' | 'half' | 'daily' | 'sessions' },
+  reason: string,
+  now: Date,
+): void {
+  if (actor.role !== 'admin') throw new Error('FORBIDDEN');
+  if (reason.trim().length < 3) throw new Error('REASON_REQUIRED');
+  if (!isValidMonth(input.startMonth)) throw new Error('INVALID_INPUT');
+  const ratioBp = Math.round(input.ratioBp ?? 10000);
+  if (!Number.isFinite(ratioBp) || ratioBp < 0 || ratioBp > 10000) throw new Error('INVALID_INPUT');
+  const row = getStudentRow(db, id);
+  if (!row) throw new Error('NOT_FOUND:student');
+  if (row.status === 'archived') throw new Error('NOT_FOUND:student');
+  if (row.first_month_locked_at) throw new Error('BILLING_START_LOCKED');
+  const at = now.toISOString();
+  db.transaction(() => {
+    db.prepare('UPDATE students SET billing_start_month=?, first_month_ratio_bp=?, first_month_method=? WHERE id=?').run(
+      input.startMonth,
+      ratioBp,
+      input.method ?? (ratioBp >= 10000 ? 'full' : 'half'),
+      id,
+    );
+    writeLog(db, {
+      action: 'students.billingStart',
+      entity: 'students',
+      entityId: id,
+      details: {
+        reason: reason.trim(),
+        before: { startMonth: row.billing_start_month, ratioBp: row.first_month_ratio_bp, method: row.first_month_method },
+        after: { startMonth: input.startMonth, ratioBp, method: input.method ?? null },
+      },
+      userId: actor.id,
+      at,
+    });
   })();
 }
 
@@ -644,12 +784,35 @@ export function studentsMissingFromGroup(db: DB, groupId: number, studentIds: nu
 }
 
 export function paymentStateOf(db: DB, settings: SettingsService, studentId: number, now: Date): PaymentState {
-  const row = db.prepare('SELECT id, registered_at, grade_id FROM students WHERE id=?').get(studentId) as
-    | { id: number; registered_at: string; grade_id: number | null }
+  const row = db
+    .prepare(
+      `SELECT id, registered_at, grade_id, billing_start_month, first_month_ratio_bp, first_month_method
+       FROM students WHERE id=?`,
+    )
+    .get(studentId) as
+    | {
+        id: number;
+        registered_at: string;
+        grade_id: number | null;
+        billing_start_month: string | null;
+        first_month_ratio_bp: number | null;
+        first_month_method: string | null;
+      }
     | undefined;
   if (!row) throw new Error('NOT_FOUND:student');
   const ctx = loadPaymentContext(db, settings, [studentId]);
-  return statusForStudent(ctx, { id: row.id, registeredAt: row.registered_at, gradeId: row.grade_id }, now).state;
+  return statusForStudent(
+    ctx,
+    {
+      id: row.id,
+      registeredAt: row.registered_at,
+      gradeId: row.grade_id,
+      billingStartMonth: row.billing_start_month,
+      firstMonthRatioBp: row.first_month_ratio_bp,
+      firstMonthMethod: row.first_month_method,
+    },
+    now,
+  ).state;
 }
 
 export function currentMonth(_db: DB): string {

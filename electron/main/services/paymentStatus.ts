@@ -6,11 +6,22 @@ import {
   type PaymentRow,
   type PaymentStatus,
 } from '@shared/domain/paymentStatus';
+import {
+  firstMonthCharge,
+  proratedAmountCents,
+  type FirstMonthCharge,
+  type FirstMonthSettings,
+} from '@shared/domain/firstMonth';
+import { daysInMonth, monthKeyOf, parseDateOnly } from '@shared/domain/time';
 
 export interface StudentPricing {
   id: number;
   registeredAt: string;
   gradeId: number | null;
+  /** Frozen first month (N-15); null means the settings rule applies. */
+  billingStartMonth?: string | null;
+  firstMonthRatioBp?: number | null;
+  firstMonthMethod?: string | null;
 }
 
 interface PaymentDbRow {
@@ -42,6 +53,101 @@ export interface PaymentContext {
   payments: Map<number, PaymentRow[]>;
   exemptions: Map<number, ExemptionRow[]>;
   attendanceCounts: Map<number, number>;
+  /** N-15: the first-month charge for one student (cached per price/schedule). */
+  firstMonthFor: (student: StudentPricing, subscriptionPriceCents: number) => FirstMonthCharge | null;
+}
+
+/** The five `collection.*` keys that drive the first-month rule (REPAIR_PHASE8 §5). */
+export function readFirstMonthSettings(settings: SettingsService): FirstMonthSettings {
+  const mode = settings.getString('collection.lateJoinMode');
+  const method = settings.getString('collection.prorateMethod');
+  return {
+    mode: mode === 'next_month' || mode === 'full' ? mode : 'prorate',
+    method: method === 'daily' || method === 'sessions' ? method : 'half',
+    fullMonthUntilDay: settings.getNumber('collection.fullMonthUntilDay'),
+    nextMonthAfterDay: settings.getNumber('collection.nextMonthAfterDay'),
+    roundingCents: settings.getNumber('collection.prorateRounding'),
+    legacyStartAfterDay: settings.getNumber('collection.startAfterDay'),
+  };
+}
+
+/** Bulk pricing context: a few queries, never one query per row. */
+function buildFirstMonthResolver(db: DB, settings: SettingsService) {
+  const config: FirstMonthSettings = readFirstMonthSettings(settings);
+  const offDays = settings.getArray<string>('center.offDays');
+  const cache = new Map<string, FirstMonthCharge>();
+  const scheduleCache = new Map<number, { days: string[]; cancelled: string[] }>();
+  const studentSchedule = new Map<number, { groupId: number | null; days: string[] }>();
+
+  const scheduleFor = (studentId: number): { days: string[]; cancelled: string[] } => {
+    const known = scheduleCache.get(studentId);
+    if (known) return known;
+    let entry = studentSchedule.get(studentId);
+    if (!entry) {
+      const row = db
+        .prepare(
+          `SELECT a.group_id AS groupId, gr.days_json AS daysJson
+           FROM student_group_assignments a LEFT JOIN groups gr ON gr.id=a.group_id
+           WHERE a.student_id=? AND a.to_date IS NULL ORDER BY a.id DESC LIMIT 1`,
+        )
+        .get(studentId) as { groupId: number | null; daysJson: string | null } | undefined;
+      let days: string[] = [];
+      try {
+        const parsed = row?.daysJson ? JSON.parse(row.daysJson) : [];
+        days = Array.isArray(parsed) ? parsed.filter((d): d is string => typeof d === 'string') : [];
+      } catch {
+        days = [];
+      }
+      entry = { groupId: row?.groupId ?? null, days };
+      studentSchedule.set(studentId, entry);
+    }
+    // Cancelled dates only matter for the `sessions` method of this one group.
+    const cancelled =
+      entry.groupId != null
+        ? (db
+            .prepare("SELECT DISTINCT date FROM sessions WHERE group_id=? AND status='cancelled'")
+            .all(entry.groupId) as { date: string }[]).map((r) => r.date)
+        : [];
+    const value = { days: entry.days, cancelled };
+    scheduleCache.set(studentId, value);
+    return value;
+  };
+
+  return (student: StudentPricing, subscriptionPriceCents: number): FirstMonthCharge | null => {
+    if (student.gradeId == null) return null;
+    if (student.billingStartMonth) {
+      // Frozen at registration: later settings changes never move it.
+      const ratioBp = student.firstMonthRatioBp ?? 10000;
+      const startMonth = student.billingStartMonth;
+      const registeredMonth = monthKeyOf(parseDateOnly(student.registeredAt));
+      const fromDay = registeredMonth === startMonth ? parseDateOnly(student.registeredAt).getDate() : 1;
+      const method = (student.firstMonthMethod ?? 'full') as FirstMonthCharge['method'];
+      return {
+        startMonth,
+        deferred: false,
+        ratioBp,
+        listPriceCents: subscriptionPriceCents,
+        amountCents: proratedAmountCents(subscriptionPriceCents, ratioBp, config.roundingCents),
+        method: ratioBp >= 10000 ? 'full' : method === 'full' ? 'half' : method,
+        fromDay,
+        toDay: daysInMonth(startMonth),
+      };
+    }
+    const key = `${student.id}|${student.registeredAt}|${subscriptionPriceCents}`;
+    const hit = cache.get(key);
+    if (hit) return hit;
+    const schedule = scheduleFor(student.id);
+    const charge = firstMonthCharge({
+      registeredAt: student.registeredAt,
+      monthPriceCents: subscriptionPriceCents,
+      settings: config,
+      groupDays: schedule.days,
+      offDays,
+      cancelledDates: schedule.cancelled,
+    });
+    cache.set(key, charge);
+    return charge;
+  };
 }
 
 /** Loads everything needed for many students in a few queries (never one query per row). */
@@ -120,11 +226,13 @@ export function loadPaymentContext(db: DB, settings: SettingsService, studentIds
     payments,
     exemptions,
     attendanceCounts,
+    firstMonthFor: buildFirstMonthResolver(db, settings),
   };
 }
 
 export function statusForStudent(ctx: PaymentContext, student: StudentPricing, now: Date): PaymentStatus {
   const price = student.gradeId != null ? ctx.prices.get(student.gradeId) : undefined;
+  const charge = ctx.firstMonthFor(student, price?.subscription ?? 0);
   return getPaymentStatus({
     mode: ctx.mode,
     now,
@@ -137,14 +245,21 @@ export function statusForStudent(ctx: PaymentContext, student: StudentPricing, n
     payments: ctx.payments.get(student.id) ?? [],
     exemptions: ctx.exemptions.get(student.id) ?? [],
     attendanceCount: ctx.attendanceCounts.get(student.id) ?? 0,
+    billingStartMonth: charge?.startMonth ?? student.billingStartMonth ?? null,
+    startMonthAmountCents: charge && !charge.deferred ? charge.amountCents : null,
+    startMonthRatioBp: charge?.ratioBp ?? null,
   });
 }
 
 /** Convenience for a single student; callers that render lists must use the bulk context. */
 export function paymentStatusForStudent(db: DB, settings: SettingsService, studentId: number, now: Date): PaymentStatus {
-  const student = db.prepare('SELECT id, registered_at AS registeredAt, grade_id AS gradeId FROM students WHERE id=?').get(studentId) as
-    | StudentPricing
-    | undefined;
+  const student = db
+    .prepare(
+      `SELECT id, registered_at AS registeredAt, grade_id AS gradeId, billing_start_month AS billingStartMonth,
+              first_month_ratio_bp AS firstMonthRatioBp, first_month_method AS firstMonthMethod
+       FROM students WHERE id=?`,
+    )
+    .get(studentId) as StudentPricing | undefined;
   if (!student) throw new Error('NOT_FOUND:student');
-  return statusForStudent(loadPaymentContext(db, settings), student, now);
+  return statusForStudent(loadPaymentContext(db, settings, [studentId]), student, now);
 }

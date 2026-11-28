@@ -8,6 +8,8 @@ import {
   createStudent,
   updateStudent,
   archiveStudent,
+  restoreStudent,
+  setStudentBillingStart,
   setStudentStatus,
   moveStudentsToGroup,
   findStudentByCode,
@@ -35,7 +37,7 @@ import {
   sessionCounters,
   listMakeupCandidates,
 } from '../services/attendance';
-import { dateOnly, idInput, redactSessionDetail, redactStudentDetail, redactStudentItem, timeOnly, unknownOutput } from './shared';
+import { dateOnly, idInput, monthKey, redactSessionDetail, redactStudentDetail, redactStudentItem, timeOnly, unknownOutput } from './shared';
 import {
   analyzeStudentImport,
   buildImportTemplate,
@@ -284,6 +286,36 @@ export function registerStudentHandlers(
     handler: (ctx, input) => {
       archiveStudent(ctx.db, ctx.user!, input.id, input.reason, ctx.now());
       return { archived: true };
+    },
+  });
+
+  // N-07: restoring an archived student is an admin action with a mandatory reason.
+  registry.add('students.restore', {
+    input: z.object({ id: z.number().int().positive(), reason: z.string().min(3).max(500) }),
+    output: unknownOutput,
+    permission: 'students.archive',
+    write: true,
+    handler: (ctx, input) => {
+      restoreStudent(ctx.db, ctx.user!, input.id, input.reason, ctx.now());
+      return { restored: true };
+    },
+  });
+
+  // N-15: change «بداية الاشتراك» before the first payment (admin + reason).
+  registry.add('students.setBillingStart', {
+    input: z.object({
+      id: z.number().int().positive(),
+      startMonth: monthKey,
+      ratioBp: z.number().int().min(0).max(10000).optional(),
+      method: z.enum(['full', 'half', 'daily', 'sessions']).optional(),
+      reason: z.string().min(3).max(500),
+    }),
+    output: unknownOutput,
+    permission: 'custom_amount',
+    write: true,
+    handler: (ctx, input) => {
+      setStudentBillingStart(ctx.db, ctx.user!, input.id, input, input.reason, ctx.now());
+      return { ok: true };
     },
   });
 

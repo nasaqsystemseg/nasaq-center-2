@@ -44,7 +44,8 @@ export function PaymentChip({ state, size = 'md' }: { state: 'paid' | 'due' | 'l
     due: { color: 'warning' as const, label: 'مستحق' },
     late: { color: 'danger' as const, label: 'متأخر' },
     exempt: { color: 'purple' as const, label: 'معفي' },
-    not_due: { color: 'success' as const, label: 'مدفوع' },
+    // N-11: a student whose subscription has not started yet is never «مدفوع».
+    not_due: { color: 'info' as const, label: 'غير مستحق بعد' },
     active: { color: 'success' as const, label: 'نشط' },
     cancelled: { color: 'danger' as const, label: 'ملغي' },
   };

@@ -3,6 +3,7 @@ import type { SettingsService } from './settings';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
 import { cancelPayment, nextReceipt } from './payments';
+import { toLocalISO } from '@shared/domain/time';
 import {
   depositFor,
   isValidDeposit,
@@ -426,7 +427,7 @@ export function reserveHandout(
   if (mode === 'deposit') {
     const deposit = depositAmountCents(settings, info.price);
     if (!isValidDeposit(deposit, info.price)) throw new Error('INVALID_DEPOSIT');
-    const at = now.toISOString();
+    const at = toLocalISO(now);
     let operationId = 0;
     let paymentId = 0;
     let receipt = 0;
@@ -454,7 +455,7 @@ export function reserveHandout(
   }
 
   if (!settings.getBool('handouts.allowReserveBeforePay')) throw new Error('RESERVE_NOT_ALLOWED');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   const result = db
     .prepare(
       `INSERT INTO handout_operations (student_id, handout_id, action, status, amount_cents, user_id, at)
@@ -487,7 +488,7 @@ export function payHandout(
   const amount = customAmountCents ?? remaining;
   if (!Number.isInteger(amount) || amount <= 0) throw new Error('INVALID_AMOUNT');
   if (amount > remaining) throw new Error('AMOUNT_EXCEEDS_REMAINING');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   let operationId = 0;
   let paymentId = 0;
   let receipt = 0;
@@ -528,7 +529,7 @@ export function deliverHandout(db: DB, settings: SettingsService, actor: Session
   // must be collected, not merely that a payment operation exists.
   const remaining = remainingFor(info.price, handoutPaidCents(db, studentId, handoutId));
   if (settings.getBool('handouts.blockDeliveryWithoutPayment') && remaining > 0) throw new Error('PAYMENT_REQUIRED');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   const result = db
     .prepare(
       `INSERT INTO handout_operations (student_id, handout_id, action, status, amount_cents, user_id, at)
@@ -571,7 +572,7 @@ export function cancelHandoutReservation(
     )
     .all(studentId, handoutId) as { id: number; paymentId: number | null }[];
   if (ops.length === 0) throw new Error('NOT_FOUND:reservation');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   let cancelledPayments = 0;
   db.transaction(() => {
     for (const op of ops) {

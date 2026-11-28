@@ -22,7 +22,10 @@ export function closeOrphanSessionsOnStartup(db: DB, now: Date): number {
   for (const session of orphans) {
     const end = toLocalISO(now);
     db.transaction(() => {
-      const roster = db.prepare('SELECT student_id FROM session_roster WHERE session_id=?').all(session.id) as { student_id: number }[];
+      // N-09: archived/paused students never get an absence generated.
+      const roster = db
+        .prepare("SELECT r.student_id FROM session_roster r JOIN students s ON s.id=r.student_id WHERE r.session_id=? AND s.status='active'")
+        .all(session.id) as { student_id: number }[];
       const insertAbsence = db.prepare(
         `INSERT INTO attendances (student_id, session_id, status, type, auto_generated, recorded_at)
          VALUES (?,?, 'absent', 'regular', 1, ?)`,
@@ -149,7 +152,7 @@ export function startSession(db: DB, actor: SessionUser, sessionId: number, now:
     | undefined;
   if (!session) throw new Error('NOT_FOUND:session');
   assertTransition(session.status, 'running');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     snapshotRoster(db, sessionId, session.group_id, session.kind);
     db.prepare("UPDATE sessions SET status='running', started_at=?, started_by=? WHERE id=?").run(at, actor.id, sessionId);
@@ -168,8 +171,11 @@ export function ensureRunning(db: DB, actor: SessionUser, sessionId: number, now
 }
 
 export function generateAbsences(db: DB, actorId: number | null, sessionId: number, now: Date): number {
-  const at = now.toISOString();
-  const roster = db.prepare('SELECT student_id FROM session_roster WHERE session_id=?').all(sessionId) as { student_id: number }[];
+  const at = toLocalISO(now);
+  // N-09: only active students (archived/paused are skipped).
+  const roster = db
+    .prepare("SELECT r.student_id FROM session_roster r JOIN students s ON s.id=r.student_id WHERE r.session_id=? AND s.status='active'")
+    .all(sessionId) as { student_id: number }[];
   const has = db.prepare('SELECT 1 FROM attendances WHERE session_id=? AND student_id=? AND cancelled_at IS NULL');
   const insert = db.prepare(
     `INSERT INTO attendances (student_id, session_id, status, type, auto_generated, recorded_at)
@@ -201,10 +207,12 @@ export function endSession(db: DB, actor: SessionUser, sessionId: number, now: D
     | undefined;
   if (!session) throw new Error('NOT_FOUND:session');
   assertTransition(session.status, 'finished');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     if (session.kind !== 'extra_open' && session.no_roster === 0) {
-      const roster = db.prepare('SELECT student_id FROM session_roster WHERE session_id=?').all(sessionId) as { student_id: number }[];
+      const roster = db
+        .prepare("SELECT r.student_id FROM session_roster r JOIN students s ON s.id=r.student_id WHERE r.session_id=? AND s.status='active'")
+        .all(sessionId) as { student_id: number }[];
       // A session that was started has a snapshot; if not, take one now from the group.
       if (roster.length === 0) {
         const groupId = (db.prepare('SELECT group_id FROM sessions WHERE id=?').get(sessionId) as { group_id: number | null }).group_id;
@@ -230,7 +238,7 @@ export function cancelSession(db: DB, actor: SessionUser, sessionId: number, rea
     db.prepare('SELECT COUNT(*) AS n FROM attendances WHERE session_id=? AND cancelled_at IS NULL').get(sessionId) as { n: number }
   ).n;
   if (attendance > 0) throw new Error('SESSION_HAS_ATTENDANCE');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     db.prepare("UPDATE sessions SET status='cancelled', cancelled_at=?, cancelled_by=?, cancel_reason=? WHERE id=?").run(at, actor.id, reason.trim(), sessionId);
     writeLog(db, { action: 'session.cancel', entity: 'sessions', entityId: sessionId, details: { reason }, userId: actor.id, at });
@@ -262,7 +270,7 @@ export function cancelSessionsForDate(
   const skipped = (
     db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE date=? AND status NOT IN ('upcoming','cancelled')").get(date) as { n: number }
   ).n;
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     for (const row of rows) {
       db.prepare("UPDATE sessions SET status='cancelled', cancelled_at=?, cancelled_by=?, cancel_reason=? WHERE id=?").run(
@@ -307,7 +315,7 @@ export function createExtraSession(db: DB, actor: SessionUser, input: ExtraSessi
     end = input.endTime ?? group.end_time;
   }
   if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || end <= start) throw new Error('INVALID_INPUT');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   const id = db.transaction(() => {
     const result = db
       .prepare(

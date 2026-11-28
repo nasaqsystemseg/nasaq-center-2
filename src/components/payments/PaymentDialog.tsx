@@ -10,6 +10,7 @@ import { errorText, formatCode, formatMoney, monthLabel, parseMoneyToCents } fro
 import { settingBool, useSettingBool } from '@/lib/settings';
 import { useAppStore, usePerm } from '@/store/app';
 import { subscriptionCharges } from '@shared/domain/paymentStatus';
+import { proratedAmountCents } from '@shared/domain/firstMonth';
 import type { Exemption } from '@shared/types';
 
 interface MonthsData {
@@ -76,6 +77,13 @@ export function PaymentDialog({
     [open, student?.id],
     Boolean(open && student && canMoney && exemptionEnabled),
   );
+  // N-15: the first month may be prorated — the shown amount must match the charge.
+  const { data: status } = useQuery<{ startMonth?: string; startMonthRatioBp?: number }>(
+    'payments.status',
+    { studentId: student?.id ?? 0 },
+    [open, student?.id],
+    Boolean(open && student),
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -89,9 +97,23 @@ export function PaymentDialog({
 
   const unpaid = months?.unpaid ?? [];
   const selectedMonths = useMemo(() => unpaid.slice(0, monthsCount), [unpaid, monthsCount]);
+  const firstMonthOverrides = useMemo(() => {
+    const ratio = status?.startMonthRatioBp ?? 10000;
+    if (!price || !status?.startMonth || ratio >= 10000) return {};
+    const step = Number(settings['collection.prorateRounding'] ?? 100);
+    return { [status.startMonth]: proratedAmountCents(price.subscription, ratio, step) };
+  }, [price, status?.startMonth, status?.startMonthRatioBp, settings]);
   const charges = useMemo(
-    () => (price ? subscriptionCharges(price.subscription, selectedMonths, exemptionEnabled ? (exemptions ?? []) : []) : []),
-    [price, selectedMonths, exemptions, exemptionEnabled],
+    () =>
+      price
+        ? subscriptionCharges(
+            price.subscription,
+            selectedMonths,
+            exemptionEnabled ? (exemptions ?? []) : [],
+            firstMonthOverrides,
+          )
+        : [],
+    [price, selectedMonths, exemptions, exemptionEnabled, firstMonthOverrides],
   );
   const estimated = useMemo(() => {
     if (!price) return 0;
@@ -103,13 +125,18 @@ export function PaymentDialog({
   const customCents = customAmount.trim() ? parseMoneyToCents(customAmount) : null;
 
   const submit = async () => {
-    if (!student) return;
+    if (!student || loading) return;
     setError(null);
     if (canCustom && customAmount.trim() && customCents == null) return setError('المبلغ المكتوب غير صحيح');
     if (mode === 'monthly' && selectedMonths.length === 0) return setError('لا توجد أشهر غير مدفوعة — الاشتراك مسدد بالكامل');
     setLoading(true);
     try {
-      const payload: Record<string, unknown> = { studentId: student.id, note: note.trim() || undefined };
+      const payload: Record<string, unknown> = {
+        studentId: student.id,
+        note: note.trim() || undefined,
+        // N-04: one request id per attempt.
+        requestId: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      };
       if (mode === 'per_session') payload.sessions = sessionsCount;
       else payload.months = Math.max(1, selectedMonths.length);
       if (canCustom && customCents != null) payload.customAmountCents = customCents;

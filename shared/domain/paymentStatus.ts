@@ -34,6 +34,15 @@ export interface PaymentStatusInput {
   exemptions: ExemptionRow[];
   /** Present + late attendances (makeup included) for per-session mode. */
   attendanceCount: number;
+  /**
+   * First month the student is charged for, frozen at registration (N-15).
+   * When absent the legacy `firstDueMonth` rule applies.
+   */
+  billingStartMonth?: string | null;
+  /** Prorated charge already rounded for `billingStartMonth` (N-15). */
+  startMonthAmountCents?: number | null;
+  /** Proration ratio in basis points (10000 = full month). */
+  startMonthRatioBp?: number | null;
 }
 
 export interface PaymentStatus {
@@ -43,6 +52,8 @@ export interface PaymentStatus {
   periodMonth: string;
   /** First month the student is charged for. */
   startMonth: string;
+  /** Proration ratio of the first month in basis points (10000 = a full month). */
+  startMonthRatioBp: number;
   amountDueCents: number;
   amountPaidCents: number;
   exemptionPercent: number;
@@ -77,12 +88,19 @@ export interface MonthCharge {
  * exemptions. Used by the payment service and by the pay dialogs so the
  * estimate always equals the recorded amount.
  */
-export function subscriptionCharges(priceCents: number, months: string[], exemptions: ExemptionRow[]): MonthCharge[] {
+export function subscriptionCharges(
+  priceCents: number,
+  months: string[],
+  exemptions: ExemptionRow[],
+  /** Per-month list price (N-15: a prorated first month); the exemption applies after. */
+  priceOverrides: Record<string, number> = {},
+): MonthCharge[] {
   return months.map((month) => {
+    const base = priceOverrides[month] ?? priceCents;
     const exemption = exemptionForMonth(exemptions, month);
     if (exemption?.type === 'full') return { month, amount: 0, percent: 100 };
     const percent = exemption?.type === 'percent' ? (exemption.percent ?? 0) : 0;
-    return { month, amount: applyPercent(priceCents, percent), percent };
+    return { month, amount: applyPercent(base, percent), percent };
   });
 }
 
@@ -93,12 +111,32 @@ export function firstDueMonth(registeredAt: string, startAfterDay = 15): string 
 }
 
 /**
+ * Unpaid months from the student's first due month up to the current one —
+ * arrears (N-06). Paying starts here, so a skipped month cannot be silently
+ * left behind as «مدفوع».
+ */
+export function unpaidMonthsFrom(startMonth: string, nowMonth: string, paidMonths: Iterable<string>): string[] {
+  const paid = new Set(paidMonths);
+  const months: string[] = [];
+  let cursor = startMonth;
+  let guard = 0;
+  while (cursor <= nowMonth && guard < 240) {
+    if (!paid.has(cursor)) months.push(cursor);
+    const [y, m] = cursor.split('-').map(Number);
+    cursor = monthKeyOf(new Date(y ?? 1970, (m ?? 1) - 1 + 1, 1));
+    guard += 1;
+  }
+  return months;
+}
+
+/**
  * THE single source of truth for payment status. Every screen must call this
  * (directly or through a service wrapper); never re-implement these rules.
  */
 export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
   const nowMonth = currentMonthKey(input.now);
-  const startMonth = firstDueMonth(input.registeredAt, input.startAfterDay);
+  const startMonth = input.billingStartMonth && input.billingStartMonth !== '' ? input.billingStartMonth : firstDueMonth(input.registeredAt, input.startAfterDay);
+  const startRatioBp = input.startMonthRatioBp ?? 10000;
   const payments = activePayments(input.payments);
   const paidSet = new Set(payments.map((p) => p.periodMonth).filter((m): m is string => !!m));
 
@@ -109,8 +147,10 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
     const percent = discount?.type === 'percent' ? (discount.percent ?? 0) : 0;
     const price = applyPercent(input.sessionPriceCents, percent);
     let state: PaymentState;
+    // N-14: a zero balance is due, not paid. A new student who has not paid
+    // anything must never show «مدفوع».
     if (discount?.type === 'full') state = 'exempt';
-    else if (balance >= 0) state = 'paid';
+    else if (balance > 0) state = 'paid';
     else if (balance >= -Math.max(0, input.debtSessions)) state = 'due';
     else state = 'late';
     return {
@@ -118,6 +158,7 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
       stateForSecretary: state === 'exempt' ? 'paid' : state,
       periodMonth: nowMonth,
       startMonth,
+      startMonthRatioBp: startRatioBp,
       amountDueCents: state === 'paid' || state === 'exempt' ? 0 : price,
       amountPaidCents: paidSessions * input.sessionPriceCents,
       exemptionPercent: percent,
@@ -131,10 +172,12 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
 
   if (nowMonth < startMonth) {
     return {
+      // N-11/§4.1: «غير مستحق بعد» — never shown as paid, not even to the secretary.
       state: 'not_due',
-      stateForSecretary: 'paid',
+      stateForSecretary: 'not_due',
       periodMonth: nowMonth,
       startMonth,
+      startMonthRatioBp: startRatioBp,
       amountDueCents: 0,
       amountPaidCents,
       exemptionPercent: 0,
@@ -150,6 +193,7 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
       stateForSecretary: 'paid',
       periodMonth: nowMonth,
       startMonth,
+      startMonthRatioBp: startRatioBp,
       amountDueCents: 0,
       amountPaidCents,
       exemptionPercent: 100,
@@ -159,7 +203,10 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
   }
 
   const percent = exemption?.type === 'percent' ? (exemption.percent ?? 0) : 0;
-  const price = applyPercent(input.subscriptionPriceCents, percent);
+  // N-15: the first month may be prorated; the exemption applies after that.
+  const monthPrice =
+    nowMonth === startMonth && input.startMonthAmountCents != null ? input.startMonthAmountCents : input.subscriptionPriceCents;
+  const price = applyPercent(monthPrice, percent);
 
   if (paidSet.has(nowMonth)) {
     return {
@@ -167,6 +214,7 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
       stateForSecretary: 'paid',
       periodMonth: nowMonth,
       startMonth,
+      startMonthRatioBp: startRatioBp,
       amountDueCents: 0,
       amountPaidCents,
       exemptionPercent: percent,
@@ -175,13 +223,19 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
     };
   }
 
+  // N-13: the first month is due from max(month start, registration day), and
+  // lateness counts from that date plus the grace days.
+  const registeredMonth = input.registeredAt.slice(0, 7);
+  const dueDay =
+    nowMonth === startMonth && registeredMonth === startMonth ? parseDateOnly(input.registeredAt).getDate() : 1;
   const day = input.now.getDate();
-  const state: PaymentState = day <= Math.max(0, input.graceDays) ? 'due' : 'late';
+  const state: PaymentState = day <= dueDay + Math.max(0, input.graceDays) - 1 ? 'due' : 'late';
   return {
     state,
     stateForSecretary: state,
     periodMonth: nowMonth,
     startMonth,
+    startMonthRatioBp: startRatioBp,
     amountDueCents: price,
     amountPaidCents,
     exemptionPercent: percent,

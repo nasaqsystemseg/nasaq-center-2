@@ -199,7 +199,7 @@ export function PaymentsLogScreen() {
     setBusy(true);
     try {
       await invoke('payments.cancel', { id: selected.id, reason });
-      toast('success', 'تم إلغاء العملية');
+      toast('success', 'تم إلغاء الإيصال');
       setCancelOpen(false);
       setSelected(null);
       reload();
@@ -371,7 +371,7 @@ export function PaymentsLogScreen() {
         onConfirm={(reason) => void cancelPayment(reason)}
         title="إلغاء العملية"
         label="سبب الإلغاء"
-        hint="سيتم إلغاء العملية مع الاحتفاظ بسجلها، ولن تُحذف."
+        hint="سيتم إلغاء الإيصال كله (كل أشهره معًا) مع الاحتفاظ بسجله، ولن يُحذف."
         loading={busy}
       />
     </>

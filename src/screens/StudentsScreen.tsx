@@ -41,6 +41,7 @@ export function StudentsScreen() {
   const canCreate = usePerm('students.create');
   const canEdit = usePerm('students.edit');
   const canArchive = usePerm('students.archive');
+  const canCustom = usePerm('custom_amount');
   const canPhone = usePerm('phone_view');
   const canMoney = usePerm('money_view');
   const toast = useAppStore((s) => s.toast);
@@ -57,6 +58,13 @@ export function StudentsScreen() {
   const [editing, setEditing] = useState<StudentDetail | null>(null);
   const [payStudent, setPayStudent] = useState<StudentDetail | null>(null);
   const [archiveStudent, setArchiveStudent] = useState<StudentDetail | null>(null);
+  // N-07: restoring a student archived by mistake.
+  const [restoreTarget, setRestoreTarget] = useState<{ id: number; name: string } | null>(null);
+  // N-15: «بداية الاشتراك» — admin only, before the first payment.
+  const [billingTarget, setBillingTarget] = useState<{ id: number; name: string } | null>(null);
+  const [billingMonth, setBillingMonth] = useState('');
+  const [billingPercent, setBillingPercent] = useState('100');
+  const [billingReason, setBillingReason] = useState('');
   const [addMenu, setAddMenu] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const [savedName, setSavedName] = useState('');
@@ -147,6 +155,47 @@ export function StudentsScreen() {
       toast('success', 'تم أرشفة الطالب');
       setArchiveStudent(null);
       closePanel();
+      reloadAfterWrite();
+    } catch (err) {
+      toast('error', errorText(err));
+    }
+  };
+
+  const restore = async (reason: string) => {
+    if (!restoreTarget) return;
+    try {
+      await invoke('students.restore', { id: restoreTarget.id, reason });
+      toast('success', 'تم استعادة الطالب');
+      setRestoreTarget(null);
+      closePanel();
+      reloadAfterWrite();
+    } catch (err) {
+      toast('error', errorText(err));
+    }
+  };
+
+  const saveBillingStart = async () => {
+    if (!billingTarget) return;
+    const percent = Number(billingPercent);
+    if (
+      !/^\d{4}-(0[1-9]|1[0-2])$/.test(billingMonth.trim()) ||
+      !Number.isFinite(percent) ||
+      percent < 0 ||
+      percent > 100 ||
+      billingReason.trim().length < 3
+    ) {
+      toast('error', 'اكتب الشهر بصيغة 2026-01 ونسبة بين 0 و100 وسببًا');
+      return;
+    }
+    try {
+      await invoke('students.setBillingStart', {
+        id: billingTarget.id,
+        startMonth: billingMonth.trim(),
+        ratioBp: Math.round(percent * 100),
+        reason: billingReason.trim(),
+      });
+      toast('success', 'تم حفظ بداية الاشتراك');
+      setBillingTarget(null);
       reloadAfterWrite();
     } catch (err) {
       toast('error', errorText(err));
@@ -569,6 +618,37 @@ export function StudentsScreen() {
                 {menuStudent.status === 'paused' ? 'تفعيل الطالب' : 'إيقاف الطالب مؤقتًا'}
               </Button>
             )}
+            {canArchive && menuStudent.status === 'archived' && (
+              <Button
+                data-testid="student-restore"
+                variant="primary"
+                fullWidth
+                onClick={() => {
+                  const target = menuStudent;
+                  setMenuStudent(null);
+                  setRestoreTarget({ id: target.id, name: target.name });
+                }}
+              >
+                استعادة الطالب
+              </Button>
+            )}
+            {canCustom && menuStudent.status !== 'archived' && (
+              <Button
+                variant="secondary"
+                fullWidth
+                data-testid="student-billing-start"
+                onClick={() => {
+                  const target = menuStudent;
+                  setMenuStudent(null);
+                  setBillingMonth('');
+                  setBillingPercent('100');
+                  setBillingReason('');
+                  setBillingTarget({ id: target.id, name: target.name });
+                }}
+              >
+                بداية الاشتراك
+              </Button>
+            )}
             {canArchive && menuStudent.status !== 'archived' && (
               <Button
                 variant="danger"
@@ -597,6 +677,48 @@ export function StudentsScreen() {
         confirmLabel={statusTarget?.status === 'paused' ? 'إيقاف الطالب' : 'تفعيل الطالب'}
         hint={statusTarget?.status === 'paused' ? 'لن يظهر الطالب في الحضور والتحصيل حتى يتم تفعيله.' : 'سيعود الطالب للظهور في الحضور والتحصيل.'}
         onConfirm={(reason) => void setStatus(reason)}
+      />
+
+      <Popup
+        open={billingTarget != null}
+        onClose={() => setBillingTarget(null)}
+        title={billingTarget ? `بداية اشتراك ${billingTarget.name}` : 'بداية الاشتراك'}
+        confirmLabel="حفظ"
+        onConfirm={() => void saveBillingStart()}
+      >
+        <div className="flex flex-col gap-2">
+          <Input
+            label="أول شهر للاشتراك (YYYY-MM)"
+            value={billingMonth}
+            onChange={(e) => setBillingMonth(e.target.value)}
+            placeholder="2026-01"
+          />
+          <Input
+            label="نسبة الشهر الأول % (100 = شهر كامل)"
+            value={billingPercent}
+            onChange={(e) => setBillingPercent(e.target.value)}
+            placeholder="100"
+          />
+          <Input
+            label="السبب (إجباري)"
+            value={billingReason}
+            onChange={(e) => setBillingReason(e.target.value)}
+            placeholder="مثال: انضم في منتصف الشهر"
+          />
+          <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[10px] leading-5 text-primary-700">
+            تُقفل بداية الاشتراك بعد أول دفعة — لتعديلها ألغِ الدفعة أولًا. يُسجَّل السبب قبل/بعد في سجل العمليات.
+          </div>
+        </div>
+      </Popup>
+
+      <ReasonPopup
+        open={restoreTarget != null}
+        onClose={() => setRestoreTarget(null)}
+        title="استعادة طالب مؤرشف"
+        label="سبب الاستعادة"
+        confirmLabel="استعادة الطالب"
+        hint="يعود الطالب نشطًا بنفس الكود وبدون مجموعة — أضفه إلى مجموعة بعد الاستعادة."
+        onConfirm={(reason) => void restore(reason)}
       />
 
       <ReasonPopup

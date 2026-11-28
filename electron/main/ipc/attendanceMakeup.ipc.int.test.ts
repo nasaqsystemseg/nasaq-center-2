@@ -52,16 +52,16 @@ function build(): IpcRegistry {
   return r;
 }
 
+/** N-02: the makeup link is the missed SESSION id, so this returns the session. */
 function insertAbsence(studentId: number, date: string): number {
   const sessionId = f.insertSession({ groupId: 1, date, status: 'finished', roster: [studentId] });
-  return Number(
-    f.db
-      .prepare(
-        `INSERT INTO attendances (student_id, session_id, status, type, auto_generated, recorded_at)
-         VALUES (?,?, 'absent', 'regular', 1, ?)`,
-      )
-      .run(studentId, sessionId, AT.toISOString()).lastInsertRowid,
-  );
+  f.db
+    .prepare(
+      `INSERT INTO attendances (student_id, session_id, status, type, auto_generated, recorded_at)
+       VALUES (?,?, 'absent', 'regular', 1, ?)`,
+    )
+    .run(studentId, sessionId, AT.toISOString());
+  return sessionId;
 }
 
 beforeEach(() => {
@@ -84,7 +84,7 @@ describe('attendance.makeupOptions — IPC surface', () => {
     const options = await registry.invoke('attendance.makeupOptions', { studentId: f.students[0]!.id });
     expect(options.ok).toBe(true);
     if (!options.ok) return;
-    expect((options.data as { attendanceId: number }[]).map((row) => row.attendanceId)).toEqual([newer, older]);
+    expect((options.data as { sessionId: number }[]).map((row) => row.sessionId)).toEqual([newer, older]);
 
     const registered = await registry.invoke('attendance.register', {
       sessionId: f.sessionId,
@@ -100,7 +100,7 @@ describe('attendance.makeupOptions — IPC surface', () => {
     expect(row).toEqual({ type: 'makeup', makes_up_session_id: newer });
 
     const after = await registry.invoke('attendance.makeupOptions', { studentId: f.students[0]!.id });
-    if (after.ok) expect((after.data as { attendanceId: number }[]).map((r) => r.attendanceId)).toEqual([older]);
+    if (after.ok) expect((after.data as { sessionId: number }[]).map((r) => r.sessionId)).toEqual([older]);
   });
 
   it('refuses a link that belongs to another student and a caller without page.attendance', async () => {

@@ -62,7 +62,6 @@ interface StudentCard {
 }
 
 interface MakeupCandidate {
-  attendanceId: number;
   sessionId: number;
   date: string;
   groupName: string | null;
@@ -618,7 +617,7 @@ export function AttendanceScreen() {
                                 onChange={(e) => setMakeupSource(e.target.value)}
                                 placeholder="بدون ربط"
                                 options={makeupOptions.map((option) => ({
-                                  value: String(option.attendanceId),
+                                  value: String(option.sessionId),
                                   label: `${formatDateShort(option.date)} · ${option.groupName ?? 'حصة إضافية'} · ${formatTime12(option.startTime)}`,
                                 }))}
                               />

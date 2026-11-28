@@ -218,7 +218,7 @@ export const PAYMENT_LABELS: Record<string, string> = {
   due: 'مستحق',
   late: 'متأخر',
   exempt: 'معفي',
-  not_due: 'غير مستحق',
+  not_due: 'غير مستحق بعد',
   active: 'نشط',
   cancelled: 'ملغي',
 };

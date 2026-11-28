@@ -13,6 +13,9 @@ interface ReceiptRow {
   period_month: string | null;
   sessions_count: number | null;
   amount_cents: number;
+  list_price_cents: number | null;
+  ratio_bp: number | null;
+  is_prorated: number | null;
   status: string;
   created_at: string;
   user_name: string | null;
@@ -47,7 +50,8 @@ export function paymentReceiptHtml(
       ? db
           .prepare(
             `SELECT p.id, p.receipt_no, p.student_id, s.name AS student_name, s.code AS student_code, g.name AS grade_name,
-                    p.period_month, p.sessions_count, p.amount_cents, p.status, p.created_at, u.display_name AS user_name, p.kind
+                    p.period_month, p.sessions_count, p.amount_cents, p.list_price_cents, p.ratio_bp, p.is_prorated,
+                    p.status, p.created_at, u.display_name AS user_name, p.kind
              FROM payments p JOIN students s ON s.id=p.student_id LEFT JOIN grades g ON g.id=s.grade_id
              LEFT JOIN users u ON u.id=p.created_by WHERE p.id=?`,
           )
@@ -55,7 +59,8 @@ export function paymentReceiptHtml(
       : db
           .prepare(
             `SELECT p.id, p.receipt_no, p.student_id, s.name AS student_name, s.code AS student_code, g.name AS grade_name,
-                    p.period_month, p.sessions_count, p.amount_cents, p.status, p.created_at, u.display_name AS user_name, p.kind
+                    p.period_month, p.sessions_count, p.amount_cents, p.list_price_cents, p.ratio_bp, p.is_prorated,
+                    p.status, p.created_at, u.display_name AS user_name, p.kind
              FROM payments p JOIN students s ON s.id=p.student_id LEFT JOIN grades g ON g.id=s.grade_id
              LEFT JOIN users u ON u.id=p.created_by WHERE p.receipt_no=? ORDER BY p.id`,
           )
@@ -80,6 +85,20 @@ export function paymentReceiptHtml(
   details.push(`<div class="row"><span>كود الطالب</span><b class="num">${studentCode}</b></div>`);
   if (first.grade_name) details.push(`<div class="row"><span>الصف</span><b>${escapeHtml(first.grade_name)}</b></div>`);
   if (months.length > 0) details.push(`<div class="row"><span>الأشهر</span><b>${months.map(monthLabel).map(escapeHtml).join(' · ')}</b></div>`);
+  // N-15: a prorated first month says so on the receipt.
+  const prorated = active.find((row) => row.is_prorated === 1 && (row.ratio_bp ?? 10000) < 10000);
+  if (prorated?.period_month) {
+    const month = prorated.period_month;
+    const [year, monthNumber] = month.split('-').map(Number);
+    const lastDay = new Date(year ?? 1970, monthNumber ?? 1, 0).getDate();
+    const percent = Math.round((prorated.ratio_bp ?? 10000) / 100);
+    const adminNote = showAmount ? ` — السعر الكامل ${formatMoney(prorated.list_price_cents ?? 0)}` : '';
+    details.push(
+      `<div class="row"><span>الاشتراك</span><b>اشتراك جزئي — من 1/${String(monthNumber ?? 1).padStart(2, '0')} إلى ${lastDay}/${String(
+        monthNumber ?? 1,
+      ).padStart(2, '0')} (${percent}%)${escapeHtml(adminNote)}</b></div>`,
+    );
+  }
   if (sessions > 0) details.push(`<div class="row"><span>عدد الحصص</span><b class="num">${sessions}</b></div>`);
   details.push(
     `<div class="row"><span>التاريخ</span><b class="num">${formatDateTime(first.created_at, {
@@ -88,6 +107,10 @@ export function paymentReceiptHtml(
     })}</b></div>`,
   );
   if (first.user_name) details.push(`<div class="row"><span>المحصِّل</span><b>${escapeHtml(first.user_name)}</b></div>`);
+  if (showAmount && prorated && (prorated.list_price_cents ?? 0) > 0) {
+    const discount = Math.max(0, (prorated.list_price_cents ?? 0) - (prorated.ratio_bp != null ? Math.round(((prorated.list_price_cents ?? 0) * prorated.ratio_bp) / 10000) : 0));
+    if (discount > 0) details.push(`<div class="row"><span>خصم الشهر الأول</span><b>${formatMoney(discount)}</b></div>`);
+  }
   if (showAmount) details.push(`<div class="row total"><span>المبلغ</span><b>${formatMoney(total)}</b></div>`);
 
   const html = `<!doctype html>

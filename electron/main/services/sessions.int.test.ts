@@ -55,6 +55,17 @@ describe('sessions — state machine', () => {
     expect(absence.auto_generated).toBe(1);
   });
 
+  it('never generates an absence for an archived or paused student (N-09)', () => {
+    f.db.prepare("UPDATE students SET status='archived' WHERE id=?").run(f.students[1]!.id);
+    registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
+    const finished = endSession(f.db, f.admin, f.sessionId, AT);
+    expect(finished.absentCount).toBe(0);
+    const rows = f.db.prepare('SELECT student_id FROM attendances WHERE session_id=?').all(f.sessionId) as {
+      student_id: number;
+    }[];
+    expect(rows.map((r) => r.student_id)).toEqual([f.students[0]!.id]);
+  });
+
   it('does not generate absences for an open extra session', () => {
     const open = f.insertSession({ groupId: null, date: TODAY, kind: 'extra_open' });
     startSession(f.db, f.admin, open, AT);

@@ -27,6 +27,7 @@ import { errorText, formatCode, formatMoney, formatTime12, monthLabel } from '@/
 import { playTone, useSettingBool } from '@/lib/settings';
 import type { Exemption, Grade, PaymentOperation, StudentDetail, StudentListItem } from '@shared/types';
 import { subscriptionCharges } from '@shared/domain/paymentStatus';
+import { proratedAmountCents } from '@shared/domain/firstMonth';
 
 interface PaymentStatusData {
   state: 'paid' | 'due' | 'late' | 'exempt' | 'not_due';
@@ -35,6 +36,11 @@ interface PaymentStatusData {
   amountPaidCents: number;
   exemptionPercent: number;
   periodMonth: string;
+  startMonth?: string;
+  startMonthRatioBp?: number;
+  /** N-06: unpaid past months that block a clean «paid» status. */
+  arrearsMonths?: number;
+  arrears?: string[];
 }
 
 interface MonthsData {
@@ -57,7 +63,8 @@ const STATE_META = {
   due: { label: 'مستحق', color: 'warning' as const, icon: <AlertCircle size={16} /> },
   late: { label: 'متأخر — اضغط لتسجيل الدفع', color: 'danger' as const, icon: <AlertCircle size={16} /> },
   exempt: { label: 'معفي', color: 'purple' as const, icon: <Info size={16} /> },
-  not_due: { label: 'غير مستحق بعد', color: 'success' as const, icon: <CheckCircle2 size={16} /> },
+  // N-11: the subscription has not started yet — never shown as paid.
+  not_due: { label: 'غير مستحق بعد', color: 'info' as const, icon: <Info size={16} /> },
 };
 
 export function CollectionScreen() {
@@ -120,9 +127,23 @@ export function CollectionScreen() {
 
   const unpaid = months?.unpaid ?? [];
   const selectedMonths = useMemo(() => unpaid.slice(0, monthsCount), [unpaid, monthsCount]);
+  // N-15: the first month may be prorated; the preview must match what is charged.
+  const firstMonthOverrides = useMemo(() => {
+    if (!price || !status?.startMonth || status.startMonthRatioBp == null || status.startMonthRatioBp >= 10000) return {};
+    const step = Number(settings['collection.prorateRounding'] ?? 100);
+    return { [status.startMonth]: proratedAmountCents(price.subscription, status.startMonthRatioBp, step) };
+  }, [price, status?.startMonth, status?.startMonthRatioBp, settings]);
   const charges = useMemo(
-    () => (price ? subscriptionCharges(price.subscription, selectedMonths, exemptionEnabled ? (exemptions ?? []) : []) : []),
-    [price, selectedMonths, exemptions, exemptionEnabled],
+    () =>
+      price
+        ? subscriptionCharges(
+            price.subscription,
+            selectedMonths,
+            exemptionEnabled ? (exemptions ?? []) : [],
+            firstMonthOverrides,
+          )
+        : [],
+    [price, selectedMonths, exemptions, exemptionEnabled, firstMonthOverrides],
   );
   const estimated = useMemo(() => {
     if (!price) return 0;
@@ -132,7 +153,9 @@ export function CollectionScreen() {
   const discounted = charges.filter((charge) => charge.percent > 0);
 
   const state = status?.state ?? null;
-  const canRegister = Boolean(student && status && state !== 'paid' && state !== 'exempt' && state !== 'not_due' && canPay);
+  // N-12: the start month can be paid in advance while the student is `not_due`.
+  const canRegister = Boolean(student && status && state !== 'paid' && state !== 'exempt' && canPay);
+  const canAdvance = Boolean(student && status && state === 'paid' && canPay && unpaid.length > 0);
   const statusMeta = state ? STATE_META[state] : null;
 
   const lookup = async (value = code) => {
@@ -161,6 +184,7 @@ export function CollectionScreen() {
   };
 
   const submitCode = () => {
+    if (busy) return;
     if (student && String(student.code) === code.trim()) {
       if (canRegister) void register();
       return;
@@ -168,13 +192,18 @@ export function CollectionScreen() {
     void lookup();
   };
 
-  const register = async () => {
-    if (!student) return;
+  const register = async (advance = false) => {
+    if (!student || busy) return;
     setBusy(true);
     try {
-      const payload: Record<string, unknown> = { studentId: student.id };
+      const payload: Record<string, unknown> = {
+        studentId: student.id,
+        // N-04: one request id per attempt, so a double Enter cannot pay twice.
+        requestId: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      };
       if (mode === 'per_session') payload.sessions = sessionsCount;
       else payload.months = Math.max(1, selectedMonths.length);
+      if (advance) payload.advance = true;
       const result = await invoke<PayResult>('payments.register', payload);
       playTone('success');
       setLastReceipt(result);
@@ -293,7 +322,13 @@ export function CollectionScreen() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-xl font-extrabold text-ink-strong">{student.name}</h2>
-                      <PaymentChip state={canMoney ? (state ?? student.payment.state) : ((status?.stateForSecretary as 'paid' | 'due' | 'late' | undefined) ?? student.payment.stateForSecretary)} />
+                      <PaymentChip
+                      state={
+                        canMoney
+                          ? (state ?? student.payment.state)
+                          : ((status?.stateForSecretary as 'paid' | 'due' | 'late' | 'not_due' | undefined) ?? student.payment.stateForSecretary)
+                      }
+                    />
                     </div>
                     <div className="mt-1 text-[11px] text-ink-muted">
                       الكود: <b className="num text-ink-strong">{formatCode(student.code)}</b> · {student.gradeName ?? '—'} · {student.groupName ?? 'بدون مجموعة'}
@@ -315,7 +350,9 @@ export function CollectionScreen() {
                           ? 'border-warning-border bg-warning-bg text-warning'
                           : statusMeta.color === 'purple'
                             ? 'border-purple-border bg-purple-bg text-purple'
-                            : 'border-success-border bg-success-bg text-success'
+                            : statusMeta.color === 'info'
+                              ? 'border-primary-100 bg-info-bg text-primary-700'
+                              : 'border-success-border bg-success-bg text-success'
                     }`}
                   >
                     {statusMeta.icon}
@@ -350,13 +387,13 @@ export function CollectionScreen() {
               />
             </div>
             <div className="flex w-[170px] flex-col gap-1.5">
-              <Button
+                              <Button
                 size="xl"
                 className="h-code rounded-control"
                 icon={<CreditCard size={22} />}
                 onClick={() => (student ? void register() : submitCode())}
                 loading={busy}
-                disabled={!gradeId || (student != null && !canRegister)}
+                disabled={!gradeId || busy || (student != null && !canRegister)}
               >
                 تسجيل دفع
               </Button>
@@ -443,12 +480,24 @@ export function CollectionScreen() {
 
               {student && status && (
                 <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[10px] leading-5 text-primary-700">
-                  {status.state === 'paid' || status.state === 'not_due'
-                    ? 'الاشتراك مسدد — لا يمكن تسجيل دفع جديد لنفس الشهر.'
-                    : status.state === 'exempt'
-                      ? 'الطالب معفي من الاشتراك حسب الإعفاء المسجل.'
-                      : `المستحق الحالي: ${monthLabel(status.periodMonth)}`}
+                  {status.state === 'not_due'
+                    ? `غير مستحق بعد — يبدأ الاشتراك ${monthLabel(status.startMonth ?? status.periodMonth)}، ويمكن دفعه مقدمًا.`
+                    : status.state === 'paid'
+                      ? 'الاشتراك مسدد — لا يمكن تسجيل دفع جديد لنفس الشهر.'
+                      : status.state === 'exempt'
+                        ? 'الطالب معفي من الاشتراك حسب الإعفاء المسجل.'
+                        : `المستحق الحالي: ${monthLabel(status.periodMonth)}`}
+                  {(status.arrearsMonths ?? 0) > 0 && (
+                    <div className="mt-1 font-bold text-danger">
+                      متأخرات: {(status.arrears ?? []).map(monthLabel).join(' · ')}
+                    </div>
+                  )}
                 </div>
+              )}
+              {canAdvance && (
+                <Button variant="secondary" fullWidth disabled={busy} onClick={() => void register(true)}>
+                  دفع الشهر القادم مقدمًا
+                </Button>
               )}
               {!canMoney && <div className="text-center text-[10px] text-ink-muted">سيتم تسجيل المبلغ تلقائيًا حسب سعر الصف</div>}
             </div>
