@@ -1,14 +1,25 @@
 import { useState } from 'react';
-import { Archive, Pencil, Users2 } from 'lucide-react';
+import { Archive, ClipboardList, Pencil, Users2 } from 'lucide-react';
+import { GroupSheetDialog } from './GroupSheetDialog';
 import { SidePanel } from '@/components/ui/side-panel';
 import { Button } from '@/components/ui/button';
 import { Popup } from '@/components/ui/popup';
 import { Banner, EmptyState, Skeleton } from '@/components/ui/feedback';
-import { Chip } from '@/components/ui/chip';
+import { Chip, PaymentChip } from '@/components/ui/chip';
 import { invoke } from '@/services/api';
-import { errorText, formatTime12 } from '@/lib/format';
+import { errorText, formatMoney, formatTime12 } from '@/lib/format';
 import { useAppStore } from '@/store/app';
 import type { Group } from '@shared/types';
+
+interface RosterRow {
+  id: number;
+  code: number;
+  name: string;
+  phone: string | null;
+  paymentState: 'paid' | 'due' | 'late' | 'exempt' | 'not_due';
+  amountDueCents: number;
+  attendanceRate: number | null;
+}
 
 const DAY_LABELS: Record<string, string> = {
   sat: 'السبت',
@@ -39,6 +50,20 @@ export function GroupManager({
   const [archiveTarget, setArchiveTarget] = useState<Group | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Owner report 3: who is actually inside the group right now.
+  const [sheetGroup, setSheetGroup] = useState<Group | null>(null);
+  const [rosterGroup, setRosterGroup] = useState<Group | null>(null);
+  const [roster, setRoster] = useState<RosterRow[] | null>(null);
+  const [rosterError, setRosterError] = useState<string | null>(null);
+
+  const openRoster = (group: Group) => {
+    setRosterGroup(group);
+    setRoster([]);
+    setRosterError(null);
+    void invoke<RosterRow[]>('groups.roster', { id: group.id })
+      .then((rows) => setRoster(rows ?? []))
+      .catch((err: unknown) => setRosterError(errorText(err)));
+  };
 
   const archive = async () => {
     if (!archiveTarget) return;
@@ -84,6 +109,12 @@ export function GroupManager({
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
+                    <Button size="sm" variant="secondary" icon={<Users2 size={13} />} onClick={() => openRoster(group)} data-testid={`group-roster-${group.id}`}>
+                      الطلاب
+                    </Button>
+                    <Button size="sm" variant="secondary" icon={<ClipboardList size={13} />} onClick={() => setSheetGroup(group)} data-testid={`group-sheet-${group.id}`}>
+                      كشف الحضور
+                    </Button>
                     <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => onEdit(group)}>
                       تعديل
                     </Button>
@@ -98,6 +129,41 @@ export function GroupManager({
             ))}
         </div>
       </SidePanel>
+
+      <Popup
+        open={rosterGroup != null}
+        onClose={() => setRosterGroup(null)}
+        title={rosterGroup ? `طلاب ${rosterGroup.name}` : 'طلاب المجموعة'}
+        width={620}
+      >
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between text-[11px] text-ink-muted">
+            <span>عدد الطلاب داخل المجموعة الآن</span>
+            <b className="num text-ink-strong">{roster?.length ?? 0} / {rosterGroup?.capacity ?? 0}</b>
+          </div>
+          {rosterError && <Banner tone="danger">{rosterError}</Banner>}
+          {roster == null && <Skeleton className="h-32" />}
+          {roster != null && roster.length === 0 && (
+            <EmptyState title="لا يوجد طلاب" description="أضف طالبًا من شاشة الطلاب واختر هذه المجموعة." icon={<Users2 size={22} />} />
+          )}
+          {roster != null && roster.length > 0 && (
+            <div className="max-h-[420px] overflow-y-auto rounded-[9px] border border-line">
+              {roster.map((row) => (
+                <div key={row.id} className="flex items-center justify-between gap-2 border-b border-line/50 px-3 py-2 text-[11px] last:border-0" data-testid={`group-roster-row-${row.id}`}>
+                  <span className="min-w-0 flex-1 truncate text-ink-body">
+                    {row.name} <span className="num text-[9px] text-ink-faint">({row.code})</span>
+                  </span>
+                  <span className="num text-[10px] text-ink-muted">{row.attendanceRate == null ? '—' : `${row.attendanceRate}%`}</span>
+                  {row.amountDueCents > 0 && <span className="num text-[10px] text-danger">{formatMoney(row.amountDueCents)}</span>}
+                  <PaymentChip state={row.paymentState} size="sm" />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Popup>
+
+      <GroupSheetDialog group={sheetGroup} onClose={() => setSheetGroup(null)} />
 
       <Popup
         open={archiveTarget != null}

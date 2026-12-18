@@ -3,6 +3,7 @@ import { createFixture, AT, TODAY, YESTERDAY, type Fixture } from './test-fixtur
 import {
   cancelSession,
   closeOrphanSessionsOnStartup,
+  reopenSession,
   createExtraSession,
   endSession,
   getSessionSummary,
@@ -85,6 +86,31 @@ describe('sessions — state machine', () => {
   it('refuses to cancel a session that already has attendance', () => {
     registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
     expect(() => cancelSession(f.db, f.admin, f.sessionId, 'ظرف طارئ', AT)).toThrow('SESSION_HAS_ATTENDANCE');
+  });
+
+  it('reopens a cancelled session and never duplicates it (B-G, phase 9)', () => {
+    expect(() => reopenSession(f.db, f.secretary, f.sessionId, 'خطأ', AT)).toThrow('FORBIDDEN');
+    cancelSession(f.db, f.admin, f.sessionId, 'إجازة', AT);
+    // N-01 still holds: generation leaves the cancelled slot alone.
+    expect(generateSessionsForRange(f.db, f.settings, TODAY, TODAY, { now: AT, allowPast: true })).toBe(0);
+    expect(listSessionsForDate(f.db, TODAY).filter((session) => session.status !== 'cancelled')).toHaveLength(0);
+    expect(() => reopenSession(f.db, f.admin, f.sessionId, '  ', AT)).toThrow('REASON_REQUIRED');
+
+    const reopened = reopenSession(f.db, f.admin, f.sessionId, 'إلغاء بالخطأ', AT);
+    expect(reopened.status).toBe('upcoming');
+    expect(reopened.cancelReason ?? null).toBeNull();
+    generateSessionsForRange(f.db, f.settings, TODAY, TODAY, { now: AT, allowPast: true });
+    generateSessionsForRange(f.db, f.settings, TODAY, TODAY, { now: AT, allowPast: true });
+    const active = listSessionsForDate(f.db, TODAY).filter((session) => session.status !== 'cancelled');
+    expect(active).toHaveLength(1);
+    expect(active[0]!.id).toBe(f.sessionId);
+    expect(f.db.prepare("SELECT 1 FROM logs WHERE action='session.reopen' AND entity_id=?").get(String(f.sessionId))).toBeTruthy();
+  });
+
+  it('refuses to reopen a session while another one of the group is that day (B-G)', () => {
+    cancelSession(f.db, f.admin, f.sessionId, 'إجازة', AT);
+    f.insertSession({ groupId: 1, date: TODAY, start: '12:00', end: '14:00' });
+    expect(() => reopenSession(f.db, f.admin, f.sessionId, 'إلغاء بالخطأ', AT)).toThrow('DAY_HAS_ACTIVE_SESSION');
   });
 
   it('creates linked and open extra sessions with valid times', () => {

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,6 +18,25 @@ import {
 
 const NOW = new Date(2026, 10, 25, 12, 0, 0);
 let dir: string;
+
+/**
+ * On a Windows account without symlink privilege `fs.symlinkSync` blocks for
+ * ~31s before it throws EPERM (Developer Mode off and a security scanner in the
+ * path), which is longer than any fair assertion timeout. Probe the privilege
+ * once in a child process with a hard time limit, so the test runs its real
+ * assertions wherever symlinks work and says why it cannot elsewhere.
+ */
+function symlinkPrivilege(): boolean {
+  const script = `const fs=require('fs'),os=require('os'),path=require('path');const d=fs.mkdtempSync(path.join(os.tmpdir(),'probe-'));fs.writeFileSync(path.join(d,'t'),'x');fs.symlinkSync(path.join(d,'t'),path.join(d,'l'),'file');`;
+  try {
+    execFileSync(process.execPath, ['-e', script], { stdio: 'ignore', timeout: 4_000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const CAN_SYMLINK = symlinkPrivilege();
 
 function png(width: number, height: number): Buffer {
   const image = new PNG({ width, height });
@@ -80,16 +100,13 @@ describe('photo storage', () => {
     expect(isValidStoredPhoto(dir, '../outside.png')).toBe(false);
   });
 
-  it('does not follow a symlink that matches the stored-name pattern', () => {
+  it('does not follow a symlink that matches the stored-name pattern', (ctx) => {
+    if (!CAN_SYMLINK) ctx.skip(); // Windows without symlink privilege; the traversal cases above still cover the guard.
     const stored = storePhotoFile(dir, png(64, 64), NOW);
     const outside = path.join(dir, 'outside.png');
     fs.copyFileSync(path.join(photosDir(dir), stored.fileName), outside);
     const link = path.join(photosDir(dir), 'photo-' + 'a'.repeat(32) + '-1700000000000.png');
-    try {
-      fs.symlinkSync(outside, link, 'file');
-    } catch {
-      return; // Windows without symlink privilege: the traversal cases above still cover the guard.
-    }
+    fs.symlinkSync(outside, link, 'file');
     expect(readStudentPhotoDataUrl(dir, path.basename(link))).toBeNull();
     expect(isValidStoredPhoto(dir, path.basename(link))).toBe(false);
   });

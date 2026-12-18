@@ -10,7 +10,7 @@ Evidence kinds: `unit` = `npm run test`; `int` = `npm run test:int`; `e2e` = `np
 | --- | --- | --- | --- |
 | 5.0 Unified terms (اشتراك، مصروفات، مذكرات، حصة، مجموعة، تعويض، معفي) | T-008, T-070 | UI copy uses the terms in all 16 screens (`artifacts/visual/*.png`); `src/lib/nav.tsx`; manual copy review | DONE |
 | 5.0 Latin digits 0-9, 12h display with ص/م, 24h storage, NASAQ wordmark | T-008, T-010 | `electron/main/domain/domain.test.ts` — "formats Arabic 12h with Latin digits", "formats integer piasters with Latin digits and currency"; `Logo` in every capture | DONE |
-| 5.1 Student code is unique, sequential from 1001, never reused | T-023 | `students.int.test.ts` — "assigns the next code and normalizes the name"; `domain.test.ts` — "never reuses student codes"; `migrations.int.test.ts` — "enforces foreign keys, unique codes and the single active attendance index" | DONE |
+| 5.1 Student code is unique **inside its grade** and sequential from «رقم بداية الكود» (1001 by default), never reused; C-076 amends the spec's single sequence | T-023 | `studentCodes.int.test.ts` (14 cases: per-grade start, isolation, delete, reset, renumber, attendance/exam/collection resolution, ambiguity), migration 11 test, `e2e/fresh/student-codes.spec.ts`; `students.int.test.ts` — "assigns the next code and normalizes the name"; `domain.test.ts` — "never reuses student codes"; `migrations.int.test.ts` — "enforces foreign keys, unique codes and the single active attendance index" | DONE |
 | 5.1 Grade is a separate column/badge; validation compares student grade, not code shape | T-023, T-024 | `students.int.test.ts` — "filters by grade and group and paginates the result"; `attendance.int.test.ts` — outside-group warning; `students.png` badge column | DONE |
 | 5.1 Search while typing, card on full match, execution only on Enter | T-012, T-031 | `big-code-input.test.tsx` — "submits on Enter and keeps focus for the next scan"; e2e smoke shortcuts; `attendance.png`, `collection.png` | DONE |
 | 5.2 Monthly: one period per payment, multi-month = several rows with one receipt | T-040 | `payments.int.test.ts` — "advances to the next month when the current one is already paid", "starts from next month when the student registered after the start day" | DONE |
@@ -112,7 +112,52 @@ Every row was re-run on the final commit during T-120; raw transcripts are in `d
 | T-119 | hygiene and documentation | `licenseFormat.test.ts` (4); C-039; `DEPENDENCIES.md`; `DV-001..DV-020` naming | DONE |
 | T-120 | fresh re-verification and handoff v2 | `docs/review/EVIDENCE/T-120/` (verify, coverage, perf, disaster, soak, e2e, visual, package, packaged smoke, keygen smoke); `HANDOFF_V2.md` | DONE |
 
+## Phase 8 defects (N-01..N-15)
+
+Recorded 2026-12-01 (T-143). Phase 8 delivered these fixes; this table keeps each defect, its fix and the evidence in one place.
+
+| Defect | Fix | Evidence | Status |
+| --- | --- | --- | --- |
+| N-01 | A cancelled session occupies its slot; no automatic regeneration | `groups.int.test.ts`, `sessions.int.test.ts`; `phase20-persona.log` §P20.1 | DONE |
+| N-02 | Makeup stores the missed session id + migration 3 | `attendance.int.test.ts`, `migrations.int.test.ts` | DONE |
+| N-03 | Percent exemption applies to per-session payments | `payments.int.test.ts` (K-06 case) | DONE |
+| N-04 | Explicit `advance` only; no silent next month | `payments.int.test.ts`; `phase20-persona.log` §P20.5 | DONE |
+| N-05 | Receipt-level cancel; the custom total is distributed | `payments.int.test.ts`; `phase20-persona.log` §P20.6 | DONE |
+| N-06 | Arrears payment (`collection.allowArrears`) | `payments.int.test.ts`; FVM J5-02 | DONE |
+| N-07 | Admin restore with a reason | `students.int.test.ts`; `phase20-persona.log` §P20.9 | DONE |
+| N-08 | Local-time bucketing everywhere | `repairs.int.test.ts`; `scripts/run-tz.mjs` 4/4 | DONE |
+| N-09 | Non-active students are excluded from generated absences | `sessions.int.test.ts` | DONE |
+| N-10 | Receipt number inside the transaction; a zero custom total is refused | `payments.int.test.ts` | DONE |
+| N-11 | «غير مستحق بعد» instead of a green «مدفوع» | `firstMonth.test.ts`; FVM J5-07 | DONE |
+| N-12 | The first subscription can be paid in advance | `payments.int.test.ts` «charges a late joiner…» | DONE |
+| N-13 | Due from the later of month start and registration date | `payments.int.test.ts` (N-13 cases) | DONE |
+| N-14 | Per-session balance thresholds | `paymentStatus` tests; FVM J5-08 | DONE |
+| N-15 | First-month proration, admin controlled | `firstMonth.test.ts`; FVM J5-09 | DONE |
+
+## Phase 9 defects (B-A..B-H)
+
+| Defect | Fix | Evidence | Status |
+| --- | --- | --- | --- |
+| B-A | Multi-month payment: one receipt via `payment_requests` | `payments.int.test.ts`, `migrations.int.test.ts`, e2e step 21b; FVM K-15 | DONE |
+| B-B | The delete log carries no name; earlier rows are scrubbed | `students.int.test.ts`, `phase20-persona.log` §P20.10 | DONE |
+| B-C | Month-total guard inside the transaction + trigger + invariant | `payments.int.test.ts`, `migrations.int.test.ts` | DONE |
+| B-D | A month is covered by its rows' largest recorded price | `payments.int.test.ts` (B-D) | DONE |
+| B-E | A full first month is not rounded | `firstMonth.test.ts` | DONE |
+| B-F | Migration 6 keeps the admin choice; UTC converted with the stored zone; backup first | `migrations.int.test.ts` | DONE |
+| B-G | «إعادة فتح الحصة» with a reason | `sessions.int.test.ts`; `phase20-persona.log` §P20.4 | DONE |
+| B-H | The suite runs under TZ=Africa/Cairo and TZ=UTC | `scripts/run-tz.mjs`, `artifacts/tz-phase9.log`, CI `tz` job | DONE |
+
+## Phase 9 tasks
+
+| Task | Scope | Evidence | Status |
+| --- | --- | --- | --- |
+| T-140 | Multi-month payment, replay, month-total guard, price snapshot | `docs/review/EVIDENCE/T-140.md`; `artifacts/e2e-fresh-phase9.log`; FVM K-15 | DONE |
+| T-141 | Delete privacy + reopen a cancelled session | `docs/review/EVIDENCE/T-141.md`; `phase20-persona.log` | DONE |
+| T-142 | Migration safety + TZ matrix | `docs/review/EVIDENCE/T-142.md`; `artifacts/tz-phase9-final.log` | DONE |
+| T-143 | Phase 8 process gaps, FVM K rows, decisions/TRACE | `docs/review/EVIDENCE/T-143.md`; `FVM.md` section K | DONE |
+| T-144 | Final verify, e2e, installers, packaged smoke, handoff v4 | `docs/review/EVIDENCE/T-144.md`; `HANDOFF_V4.md` | DONE |
+
 ## Gaps
 
-- No open functional gaps. Accepted differences are listed in `docs/review/DEVIATIONS.md` (DV-001..DV-020), with no OPEN rows.
+- No open functional gaps. Accepted differences are listed in `docs/review/DEVIATIONS.md` (DV-001..DV-021), with no OPEN rows.
 - Physical printer/scanner output and code-signing remain human release steps (DV-010, DV-012).

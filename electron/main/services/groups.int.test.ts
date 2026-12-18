@@ -89,12 +89,17 @@ describe('groups.update — future reconciliation', () => {
     expect(rows.some((row) => row.date === '2026-01-21')).toBe(true);
   });
 
-  it('never touches sessions that started or have a roster snapshot', () => {
+  it('reconciles a pre-filled upcoming session but never touches one that started', () => {
     const group = newGroup();
-    const locked = f.insertSession({ groupId: group.id, date: '2026-01-27', start: '18:00', end: '19:00', roster: [f.students[0]!.id] });
+    // Owner report 3: a roster row on an UPCOMING session is only a pre-filled
+    // name list, so a removed day must still be reconciled (and its roster rows
+    // deleted before the session, or the foreign key blocks the update).
+    const prefilled = f.insertSession({ groupId: group.id, date: '2026-01-27', start: '18:00', end: '19:00', roster: [f.students[0]!.id] });
+    const started = f.insertSession({ groupId: group.id, date: '2026-02-03', start: '18:00', end: '19:00', status: 'running' });
     updateGroup(f.db, f.settings, f.admin, group.id, { days: ['wed'] }, AT);
-    const row = f.db.prepare('SELECT status FROM sessions WHERE id=?').get(locked) as { status: string } | undefined;
-    expect(row?.status).toBe('upcoming');
+    expect(f.db.prepare('SELECT status FROM sessions WHERE id=?').get(prefilled)).toBeUndefined();
+    const running = f.db.prepare('SELECT status FROM sessions WHERE id=?').get(started) as { status: string } | undefined;
+    expect(running?.status).toBe('running');
   });
 
   it('refuses a capacity below the current members', () => {

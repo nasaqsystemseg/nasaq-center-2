@@ -281,7 +281,7 @@ export function GalleryScreen() {
             <div className="mt-3 flex items-center justify-around border-t border-line/60 pt-3">
               <Logo variant="mark" />
               <Logo variant="compact" />
-              <Logo variant="full" className="h-10 w-24" />
+              <Logo variant="full" />
             </div>
           </Card>
         </div>

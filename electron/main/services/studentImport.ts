@@ -5,7 +5,7 @@ import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
 import { nextStudentCode } from './students';
 import { normalizeArabic, normalizeDigits } from '@shared/domain/arabic';
-import { isValidDateOnly, parseDateOnly, toDateOnly, todayDateOnly } from '@shared/domain/time';
+import { isValidDateOnly, parseDateOnly, toDateOnly, todayDateOnly, toLocalISO } from '@shared/domain/time';
 
 /**
  * Excel/CSV import of students (SPEC 8.3, F-12).
@@ -427,7 +427,7 @@ export async function commitStudentImport(
 
   const grades = gradeLookup(db);
   const groups = groupLookup(db);
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   const today = todayDateOnly(now);
   const mapping = preview.mapping;
 
@@ -443,13 +443,14 @@ export async function commitStudentImport(
   let lastCode = 0;
   const imported = db.transaction(() => {
     const tableRows = preview.rows.map((row) => row);
-    let code = nextStudentCode(db, settings);
-    firstCode = code;
     for (const row of tableRows) {
       const gradeId = grades.byName.get(headerKey(row.grade));
       if (gradeId == null) throw new Error('GRADE_NOT_FOUND');
+      // Codes are numbered per grade, so each row continues its own grade.
+      const code = nextStudentCode(db, settings, gradeId);
+      if (firstCode === 0) firstCode = code;
       const registeredAt = row.registeredAt
-        ? new Date(parseDateOnly(row.registeredAt).getTime() + 9 * 60 * 60 * 1000).toISOString()
+        ? toLocalISO(new Date(parseDateOnly(row.registeredAt).getTime() + 9 * 60 * 60 * 1000))
         : at;
       const result = insertStudent.run(
         code,
@@ -467,7 +468,6 @@ export async function commitStudentImport(
         insertAssignment.run(studentId, group.id, today);
       }
       lastCode = code;
-      code += 1;
     }
     writeLog(db, {
       action: 'students.import',

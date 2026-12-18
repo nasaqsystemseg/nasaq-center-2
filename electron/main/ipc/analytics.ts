@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { app } from 'electron';
 import type { IpcRegistry } from './registry';
 import { hasPermission } from '../services/permissions';
-import { dashboardData, listAlerts } from '../services/dashboard';
+import { dashboardData, listAlerts, markAlertsRead } from '../services/dashboard';
 import { archiveDays, dayDetail, archiveMonthSummary } from '../services/archive';
-import { performanceData, compareGroups, recomputeAnalytics } from '../services/analytics';
-import { reportData } from '../services/reports';
+import { performanceData, performanceStudents, compareGroups, recomputeAnalytics, groupDetail, type PerformanceStudentSort } from '../services/analytics';
+import { reportData, reportDrilldown, type DrilldownKind } from '../services/reports';
 import { systemInfo, listBackups, createBackup, restoreBackup, deleteBackupFile, cleanupTemp, previewBackup, resetOperationalData, backupLocation, pruneBackups } from '../services/system';
 import { dateOnly, monthKey, unknownOutput } from './shared';
 import { addDays, todayDateOnly } from '@shared/domain/time';
@@ -19,11 +19,39 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
   });
 
   registry.add('alerts.list', {
-    input: z.object({ limit: z.number().int().min(1).max(200).optional() }).optional(),
+    input: z
+      .object({
+        limit: z.number().int().min(1).max(200).optional(),
+        // Filtering happens before the page is cut, so a tab can never hide
+        // its own rows behind another type's volume.
+        type: z.enum(['payment', 'absence', 'handout', 'group', 'info']).optional(),
+        priority: z.enum(['high', 'followup', 'info']).optional(),
+      })
+      .optional(),
     output: unknownOutput,
     permission: 'page.dashboard',
     handler: (ctx, input) =>
-      listAlerts(ctx.db, ctx.settings, ctx.now(), input?.limit ?? 100, hasPermission(ctx.db, ctx.user, 'money_view')),
+      listAlerts(
+        ctx.db,
+        ctx.settings,
+        ctx.now(),
+        input?.limit ?? 100,
+        hasPermission(ctx.db, ctx.user, 'money_view'),
+        ctx.user?.id ?? null,
+        { type: input?.type, priority: input?.priority },
+      ),
+  });
+
+  // Dismissing is UI state, not business data: no log row, and it stays
+  // possible in read-only license mode (nothing about the centre changes).
+  registry.add('alerts.markRead', {
+    input: z.object({ ids: z.array(z.string().min(1).max(120)).max(2000).optional(), all: z.boolean().optional() }),
+    output: unknownOutput,
+    permission: 'page.dashboard',
+    handler: (ctx, input) => {
+      if (!ctx.user) throw new Error('NOT_AUTHENTICATED');
+      return markAlertsRead(ctx.db, ctx.settings, ctx.user.id, input, ctx.now());
+    },
   });
 
   registry.add('archive.days', {
@@ -52,6 +80,7 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
       examId: z.number().int().positive().optional(),
       studentStatus: z.enum(['active', 'paused', 'all']).optional(),
       risk: z.enum(['green', 'yellow', 'red', 'all']).optional(),
+      omitStudents: z.boolean().optional(),
     }).optional(),
     output: unknownOutput,
     permission: 'page.performance',
@@ -62,10 +91,53 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
         ctx.now(),
         input ?? {},
         hasPermission(ctx.db, ctx.user, 'money_view'),
+        { omitStudents: input?.omitStudents },
       );
       if (hasPermission(ctx.db, ctx.user, 'money_view')) return data;
       return { ...data, kpis: { ...data.kpis, revenueCents: null, deltas: { ...data.kpis.deltas, revenueCents: null } } };
     },
+  });
+
+  registry.add('performance.students', {
+    input: z.object({
+      gradeId: z.number().int().positive().optional(),
+      groupId: z.number().int().positive().optional(),
+      from: dateOnly.optional(),
+      to: dateOnly.optional(),
+      examId: z.number().int().positive().optional(),
+      studentStatus: z.enum(['active', 'paused', 'all']).optional(),
+      risk: z.enum(['green', 'yellow', 'red', 'all']).optional(),
+      search: z.string().max(120).optional(),
+      minAbsent: z.number().int().min(0).max(1000).optional(),
+      maxDegree: z.number().min(0).max(100).optional(),
+      sort: z
+        .enum(['score-desc', 'score-asc', 'degree-desc', 'degree-asc', 'attendance-desc', 'attendance-asc', 'improve-desc'])
+        .optional(),
+      page: z.number().int().min(1).optional(),
+      pageSize: z.number().int().min(1).max(500).optional(),
+    }),
+    output: unknownOutput,
+    permission: 'page.performance',
+    handler: (ctx, input) => {
+      const { search, sort, page, pageSize, ...filters } = input;
+      return performanceStudents(ctx.db, ctx.settings, ctx.now(), filters, {
+        search,
+        sort: sort as PerformanceStudentSort | undefined,
+        page,
+        pageSize,
+      });
+    },
+  });
+
+  registry.add('performance.groupDetail', {
+    input: z.object({
+      groupId: z.number().int().positive(),
+      from: dateOnly.optional(),
+      to: dateOnly.optional(),
+    }),
+    output: unknownOutput,
+    permission: 'page.performance',
+    handler: (ctx, input) => groupDetail(ctx.db, ctx.settings, ctx.now(), input.groupId, input.from, input.to),
   });
 
   registry.add('performance.compare', {
@@ -103,7 +175,7 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
     output: unknownOutput,
     permission: 'reports.view',
     handler: (ctx, input) => {
-      const data = reportData(ctx.db, ctx.settings, input, hasPermission(ctx.db, ctx.user, 'money_view'));
+      const data = reportData(ctx.db, ctx.settings, input, hasPermission(ctx.db, ctx.user, 'money_view'), ctx.now());
       if (hasPermission(ctx.db, ctx.user, 'money_view')) return data;
       return {
         ...data,
@@ -117,7 +189,59 @@ export function registerAnalyticsHandlers(registry: IpcRegistry): void {
           rows: data.financial.rows.map((r) => ({ ...r, amountCents: 0 })),
         },
         summary: { ...data.summary, revenue: 0, expenses: 0, net: 0 },
+        // Money fields never reach a user without `money_view`.
+        receivables: {
+          ...data.receivables,
+          totalDueCents: 0,
+          topDebtors: data.receivables.topDebtors.map((row) => ({ ...row, amountCents: 0 })),
+        },
       };
+    },
+  });
+
+  const drilldownKind = z.enum([
+    'revenue',
+    'expenses',
+    'profit',
+    'attendance-present',
+    'attendance-absent',
+    'students-all',
+    'students-new',
+    'students-paused',
+    'handouts-reserved',
+    'handouts-paid',
+    'handouts-delivered',
+    'handouts-operations',
+    'exam-scores',
+    'followup-scores',
+    'receivables',
+  ]);
+  const moneyKinds: DrilldownKind[] = [
+    'revenue',
+    'expenses',
+    'profit',
+    'handouts-reserved',
+    'handouts-paid',
+    'handouts-delivered',
+    'handouts-operations',
+    'receivables',
+  ];
+
+  registry.add('reports.drilldown', {
+    input: z.object({
+      month: monthKey,
+      kind: drilldownKind,
+      examId: z.number().int().positive().optional(),
+      gradeId: z.number().int().positive().optional(),
+      groupId: z.number().int().positive().optional(),
+    }),
+    output: unknownOutput,
+    permission: 'reports.view',
+    handler: (ctx, input) => {
+      const result = reportDrilldown(ctx.db, ctx.settings, input, ctx.now());
+      if (hasPermission(ctx.db, ctx.user, 'money_view') || !moneyKinds.includes(input.kind)) return result;
+      // Money never reaches a user without `money_view`.
+      return { ...result, rows: result.rows.map((row) => ({ ...row, amountCents: row.amountCents == null ? null : 0 })) };
     },
   });
 

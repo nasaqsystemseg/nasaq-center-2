@@ -6,10 +6,12 @@ import { loadPaymentContext, statusForStudent } from './paymentStatus';
 import {
   calculateGroupScore,
   calculateStudentScore,
+  combineAverages,
   type RiskLevel,
   type Trend,
+  type AcademicShares,
 } from '@shared/domain/score';
-import { addDays, addMonths, endOfMonth, monthKeyOf, monthLabel, startOfMonth, todayDateOnly } from '@shared/domain/time';
+import { addDays, addMonths, endOfMonth, monthKeyOf, monthLabel, startOfMonth, todayDateOnly, toLocalISO, weekdayIndex } from '@shared/domain/time';
 
 export interface PerformanceFilters {
   gradeId?: number;
@@ -19,6 +21,9 @@ export interface PerformanceFilters {
   examId?: number;
   studentStatus?: 'active' | 'paused' | 'all';
   risk?: RiskLevel | 'all';
+  /** Smart filters of the Performance students table (owner improvement). */
+  minAbsent?: number;
+  maxDegree?: number;
   /** Internal scope for incremental refresh; never accepted from IPC. */
   studentIds?: number[];
   /** Internal: stored rows do not contain the payment state, so the refresh skips that query. */
@@ -41,6 +46,13 @@ interface StudentMetric {
   avgDegree: number | null;
   examCount: number;
   examPercents: number[];
+  /** Follow-ups count towards the academic average (FEATURE-FOLLOWUPS). */
+  followupAvg: number | null;
+  followupCount: number;
+  dailyAvg: number | null;
+  weeklyAvg: number | null;
+  dailyPercents: number[];
+  weeklyPercents: number[];
   highAbsence: boolean;
   paymentState: string;
   score: number | null;
@@ -48,12 +60,39 @@ interface StudentMetric {
   riskReasons: string[];
   trend: Trend;
   stddev: number;
+  /** Average of the later half of the scores minus the earlier half (null under 2 scores). */
+  improvement: number | null;
+}
+
+/**
+ * «أعلى تحسن»: one definition used by the students table. The scores are in
+ * date order; a student with two scores improves by the difference, with more
+ * scores by the later half's average minus the earlier half's average.
+ */
+function improvementOf(ordered: number[]): number | null {
+  if (ordered.length < 2) return null;
+  const mid = Math.floor(ordered.length / 2);
+  const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+  return Math.round((mean(ordered.slice(mid)) - mean(ordered.slice(0, mid))) * 10) / 10;
 }
 
 function rangeOf(filters: PerformanceFilters, now: Date): { from: string; to: string } {
   const to = filters.to ?? todayDateOnly(now);
   const from = filters.from ?? addDays(to, -29);
   return { from, to };
+}
+
+/**
+ * The weights live in settings and are read in one place, so a saved score and
+ * a live screen can never use different splits.
+ */
+function academicShares(settings: SettingsService): AcademicShares {
+  return {
+    examsShare: settings.getNumber('analytics.examsShare'),
+    followupsShare: settings.getNumber('analytics.followupsShare'),
+    dailyShare: settings.getNumber('analytics.dailyShare'),
+    weeklyShare: settings.getNumber('analytics.weeklyShare'),
+  };
 }
 
 function previousRange(from: string, to: string): { from: string; to: string } {
@@ -124,22 +163,31 @@ function loadMetrics(db: DB, settings: SettingsService, filters: PerformanceFilt
     examWhere.push('e.id=?');
     examParams.push(filters.examId);
   }
-  const examRows = db
+  const scoreRows = db
     .prepare(
-      `SELECT es.student_id AS studentId, es.degree * 100.0 / e.max_degree AS percent
+      `SELECT es.student_id AS studentId, e.kind, es.degree * 100.0 / e.max_degree AS percent
        FROM exam_scores es JOIN exams e ON e.id=es.exam_id
        WHERE ${examWhere.join(' AND ')} ORDER BY e.date, e.id`,
     )
-    .all(...examParams) as { studentId: number; percent: number }[];
-  const examMap = new Map<number, number[]>();
-  for (const r of examRows) {
-    const list = examMap.get(r.studentId) ?? [];
-    list.push(r.percent);
-    examMap.set(r.studentId, list);
+    .all(...examParams) as { studentId: number; kind: 'exam' | 'daily' | 'weekly'; percent: number }[];
+  interface KindLists {
+    exam: number[];
+    daily: number[];
+    weekly: number[];
+    /** Every percent in date order, used for trend and decline. */
+    ordered: number[];
+  }
+  const scoreMap = new Map<number, KindLists>();
+  for (const r of scoreRows) {
+    const entry = scoreMap.get(r.studentId) ?? { exam: [], daily: [], weekly: [], ordered: [] };
+    entry[r.kind].push(r.percent);
+    entry.ordered.push(r.percent);
+    scoreMap.set(r.studentId, entry);
   }
 
   const ctx = filters.skipPaymentState ? null : loadPaymentContext(db, settings);
   const highAbsenceThreshold = settings.getNumber('attendance.absenceThreshold');
+  const shares = academicShares(settings);
   const config = {
     degreeWeight: settings.getNumber('analytics.degreeWeight') / 100,
     attendanceWeight: settings.getNumber('analytics.attendanceWeight') / 100,
@@ -147,23 +195,28 @@ function loadMetrics(db: DB, settings: SettingsService, filters: PerformanceFilt
     declinePoints: settings.getNumber('analytics.declinePoints'),
   };
 
-  return students.map((s) => {
+  const metrics = students.map((s) => {
     const a = attendance.get(s.id);
     const attendanceRate = a && a.total > 0 ? Math.round((a.present * 1000) / a.total) / 10 : null;
-    const percents = examMap.get(s.id) ?? [];
+    const lists = scoreMap.get(s.id) ?? { exam: [], daily: [], weekly: [], ordered: [] };
+    const percents = lists.exam;
     const highAbsence = (a?.absent ?? 0) >= highAbsenceThreshold;
     const score = calculateStudentScore({
-      examPercents: percents,
+      examPercents: lists.exam,
+      dailyPercents: lists.daily,
+      weeklyPercents: lists.weekly,
+      orderedPercents: lists.ordered,
+      shares,
       attendanceRate,
       highAbsence,
       config,
     });
     const payment = ctx ? statusForStudent(ctx, { id: s.id, registeredAt: s.registeredAt, gradeId: s.gradeId }, now) : null;
     const stddev =
-      percents.length < 2
+      lists.ordered.length < 2
         ? 0
         : Math.sqrt(
-            percents.reduce((acc, p) => acc + (p - (score.avgDegreePct ?? 0)) ** 2, 0) / percents.length,
+            lists.ordered.reduce((acc, p) => acc + (p - (score.avgDegreePct ?? 0)) ** 2, 0) / lists.ordered.length,
           );
     return {
       studentId: s.id,
@@ -181,6 +234,12 @@ function loadMetrics(db: DB, settings: SettingsService, filters: PerformanceFilt
       avgDegree: score.avgDegreePct == null ? null : Math.round(score.avgDegreePct * 10) / 10,
       examCount: percents.length,
       examPercents: percents,
+      followupAvg: score.followupAvgPct == null ? null : Math.round(score.followupAvgPct * 10) / 10,
+      followupCount: lists.daily.length + lists.weekly.length,
+      dailyAvg: score.dailyAvgPct == null ? null : Math.round(score.dailyAvgPct * 10) / 10,
+      weeklyAvg: score.weeklyAvgPct == null ? null : Math.round(score.weeklyAvgPct * 10) / 10,
+      dailyPercents: lists.daily,
+      weeklyPercents: lists.weekly,
       highAbsence,
       paymentState: payment?.state ?? '',
       score: score.score,
@@ -188,8 +247,12 @@ function loadMetrics(db: DB, settings: SettingsService, filters: PerformanceFilt
       riskReasons: score.riskReasons,
       trend: score.trend,
       stddev: Math.round(stddev * 10) / 10,
+      improvement: improvementOf(lists.ordered),
     };
   });
+  // B-039: the «الخطر» filter was accepted by IPC but never applied, so a
+  // chosen risk level changed nothing on screen. Apply it on the computed rows.
+  return filters.risk && filters.risk !== 'all' ? metrics.filter((m) => m.risk === filters.risk) : metrics;
 }
 
 function aggregate(metrics: StudentMetric[], settings: SettingsService): {
@@ -201,12 +264,15 @@ function aggregate(metrics: StudentMetric[], settings: SettingsService): {
   present: number;
   attendanceTotal: number;
   activeStudents: number;
+  followupAvg: number | null;
+  followupCount: number;
 } {
   const withScores = metrics.filter((m) => m.avgDegree != null);
-  const passPercent = settings.getNumber('exams.passPercent');
-  const passCount = withScores.filter((m) => m.avgDegree! >= passPercent).length;
+  const percent = settings.getNumber('exams.passPercent');
+  const passCount = withScores.filter((m) => m.avgDegree! >= percent).length;
   const present = metrics.reduce((acc, m) => acc + m.present, 0);
   const attendanceTotal = metrics.reduce((acc, m) => acc + m.attendanceTotal, 0);
+  const withFollowups = metrics.filter((m) => m.followupAvg != null);
   return {
     avgDegree: withScores.length ? Math.round((withScores.reduce((acc, m) => acc + m.avgDegree!, 0) / withScores.length) * 10) / 10 : null,
     passRate: withScores.length ? Math.round((passCount * 1000) / withScores.length) / 10 : null,
@@ -216,6 +282,10 @@ function aggregate(metrics: StudentMetric[], settings: SettingsService): {
     present,
     attendanceTotal,
     activeStudents: metrics.length,
+    followupAvg: withFollowups.length
+      ? Math.round((withFollowups.reduce((acc, m) => acc + m.followupAvg!, 0) / withFollowups.length) * 10) / 10
+      : null,
+    followupCount: metrics.reduce((acc, m) => acc + m.followupCount, 0),
   };
 }
 
@@ -248,11 +318,14 @@ function trendSeries(db: DB, filters: PerformanceFilters, settings: SettingsServ
     const mTo = endOfMonth(month) > to ? to : endOfMonth(month);
     const row = db
       .prepare(
-        `SELECT AVG(es.degree * 100.0 / e.max_degree) AS avgPercent
+        `SELECT AVG(CASE WHEN e.kind='exam' THEN es.degree * 100.0 / e.max_degree END) AS examAvg,
+                AVG(CASE WHEN e.kind='daily' THEN es.degree * 100.0 / e.max_degree END) AS dailyAvg,
+                AVG(CASE WHEN e.kind='weekly' THEN es.degree * 100.0 / e.max_degree END) AS weeklyAvg
          FROM exam_scores es JOIN exams e ON e.id=es.exam_id
          WHERE e.date BETWEEN ? AND ?`,
       )
-      .get(mFrom, mTo) as { avgPercent: number | null };
+      .get(mFrom, mTo) as { examAvg: number | null; dailyAvg: number | null; weeklyAvg: number | null };
+    const academic = combineAverages(row, academicShares(settings));
     const attendance = db
       .prepare(
         `SELECT SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END) AS present, COUNT(*) AS total
@@ -262,7 +335,7 @@ function trendSeries(db: DB, filters: PerformanceFilters, settings: SettingsServ
       .get(mFrom, mTo) as { present: number | null; total: number | null };
     return {
       label: monthLabel(month),
-      avgDegree: row.avgPercent == null ? null : Math.round(row.avgPercent * 10) / 10,
+      avgDegree: academic.avgDegreePct == null ? null : Math.round(academic.avgDegreePct * 10) / 10,
       attendanceRate: attendance.total ? Math.round(((attendance.present ?? 0) * 1000) / attendance.total) / 10 : null,
     };
   });
@@ -277,6 +350,8 @@ export interface PerformanceData {
     passRate: number | null;
     passCount: number;
     scoreCount: number;
+    followupAvg: number | null;
+    followupCount: number;
     attendanceRate: number | null;
     present: number;
     attendanceTotal: number;
@@ -293,6 +368,7 @@ export interface PerformanceData {
     gradeName: string;
     studentsCount: number;
     avgDegree: number | null;
+    followupAvg: number | null;
     attendanceRate: number | null;
     stddev: number;
     score: number | null;
@@ -300,6 +376,14 @@ export interface PerformanceData {
     trend: Trend;
   }[];
   exams: { examId: number; name: string; date: string; avgPercent: number | null; passRate: number | null; difficulty: 'easy' | 'medium' | 'hard' }[];
+  followups: {
+    followupId: number;
+    name: string;
+    kind: 'daily' | 'weekly';
+    date: string;
+    avgPercent: number | null;
+    passRate: number | null;
+  }[];
   students: StudentMetric[];
   /** When the background refresh last wrote the stored tables (T-111). */
   analytics: { updatedAt: string | null; students: number; groups: number };
@@ -338,9 +422,15 @@ function groupRows(metrics: StudentMetric[], settings: SettingsService): Perform
   return [...groupMap.entries()]
     .map(([groupId, entry]) => {
       const agg = aggregate(entry.metrics, settings);
-      const percents = entry.metrics.flatMap((m) => m.examPercents);
+      const examPercents = entry.metrics.flatMap((m) => m.examPercents);
+      const dailyPercents = entry.metrics.flatMap((m) => m.dailyPercents);
+      const weeklyPercents = entry.metrics.flatMap((m) => m.weeklyPercents);
       const score = calculateGroupScore({
-        examPercents: percents,
+        examPercents,
+        dailyPercents,
+        weeklyPercents,
+        orderedPercents: [...examPercents, ...dailyPercents, ...weeklyPercents],
+        shares: academicShares(settings),
         attendanceRate: agg.attendanceRate,
         studentsCount: entry.metrics.length,
         attendanceRiskPercent: settings.getNumber('analytics.riskAttendancePercent'),
@@ -357,6 +447,7 @@ function groupRows(metrics: StudentMetric[], settings: SettingsService): Perform
         gradeName: entry.gradeName,
         studentsCount: entry.metrics.length,
         avgDegree: agg.avgDegree,
+        followupAvg: score.followupAvgPct == null ? null : Math.round(score.followupAvgPct * 10) / 10,
         attendanceRate: agg.attendanceRate,
         stddev: entry.stddevs.length
           ? Math.round((entry.stddevs.reduce((a, b) => a + b, 0) / entry.stddevs.length) * 10) / 10
@@ -369,12 +460,101 @@ function groupRows(metrics: StudentMetric[], settings: SettingsService): Perform
     .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
 }
 
+export interface PerformanceStudentRow {
+  studentId: number;
+  code: number;
+  name: string;
+  gradeName: string | null;
+  groupId: number | null;
+  groupName: string | null;
+  score: number | null;
+  avgDegree: number | null;
+  attendanceRate: number | null;
+  absent: number;
+  risk: RiskLevel;
+  trend: Trend;
+  improvement: number | null;
+}
+
+export type PerformanceStudentSort =
+  | 'score-desc'
+  | 'score-asc'
+  | 'degree-desc'
+  | 'degree-asc'
+  | 'attendance-desc'
+  | 'attendance-asc'
+  | 'improve-desc';
+
+/**
+ * One page of the Performance > Students table. The table used to ship every
+ * student in `performance.data` (39 MB at 100k students); the screen now asks
+ * for one page at a time, so the IPC payload stays small.
+ */
+export function performanceStudents(
+  db: DB,
+  settings: SettingsService,
+  now: Date,
+  filters: PerformanceFilters,
+  query: { search?: string; sort?: PerformanceStudentSort; page?: number; pageSize?: number } = {},
+): { items: PerformanceStudentRow[]; total: number; page: number; pageSize: number } {
+  const pageSize = Math.min(Math.max(query.pageSize ?? 50, 1), 500);
+  const page = Math.max(query.page ?? 1, 1);
+  let rows = loadMetrics(db, settings, filters, now).map((m) => ({
+    studentId: m.studentId,
+    code: m.code,
+    name: m.name,
+    gradeName: m.gradeName,
+    groupId: m.groupId,
+    groupName: m.groupName,
+    score: m.score,
+    avgDegree: m.avgDegree,
+    attendanceRate: m.attendanceRate,
+    absent: m.absent,
+    risk: m.risk,
+    trend: m.trend,
+    improvement: m.improvement,
+  }));
+  const term = (query.search ?? '').trim().toLowerCase();
+  if (term) rows = rows.filter((row) => row.name.toLowerCase().includes(term) || String(row.code).includes(term));
+  // Smart filters (SPEC 8.11): «غياب أكثر من N» and «درجة أقل من M».
+  if (filters.minAbsent != null) rows = rows.filter((row) => row.absent > filters.minAbsent!);
+  if (filters.maxDegree != null) {
+    rows = rows.filter((row) => row.avgDegree != null && row.avgDegree < filters.maxDegree!);
+  }
+  const sort = query.sort ?? 'score-desc';
+  rows.sort((a, b) => {
+    switch (sort) {
+      case 'score-asc':
+        return (a.score ?? -1) - (b.score ?? -1);
+      case 'degree-desc':
+        return (b.avgDegree ?? -1) - (a.avgDegree ?? -1);
+      case 'degree-asc':
+        return (a.avgDegree ?? -1) - (b.avgDegree ?? -1);
+      case 'attendance-desc':
+        return (b.attendanceRate ?? -1) - (a.attendanceRate ?? -1);
+      case 'attendance-asc':
+        return (a.attendanceRate ?? -1) - (b.attendanceRate ?? -1);
+      case 'improve-desc': {
+        if (a.improvement == null && b.improvement == null) return 0;
+        if (a.improvement == null) return 1;
+        if (b.improvement == null) return -1;
+        return b.improvement - a.improvement;
+      }
+      default:
+        return (b.score ?? -1) - (a.score ?? -1);
+    }
+  });
+  const total = rows.length;
+  return { items: rows.slice((page - 1) * pageSize, page * pageSize), total, page, pageSize };
+}
+
 export function performanceData(
   db: DB,
   settings: SettingsService,
   now: Date,
   filters: PerformanceFilters,
   canMoney: boolean,
+  options: { omitStudents?: boolean } = {},
 ): PerformanceData {
   const { from, to } = rangeOf(filters, now);
   const metrics = loadMetrics(db, settings, filters, now);
@@ -408,7 +588,7 @@ export function performanceData(
               AVG(es.degree * 100.0 / e.max_degree) AS avgPercent,
               AVG(CASE WHEN es.degree >= COALESCE(e.pass_degree, e.max_degree*0.5) THEN 100.0 ELSE 0 END) AS passRate
        FROM exams e LEFT JOIN exam_scores es ON es.exam_id=e.id
-       WHERE e.date BETWEEN ? AND ? ${filters.examId ? 'AND e.id=?' : ''}
+       WHERE e.kind='exam' AND e.date BETWEEN ? AND ? ${filters.examId ? 'AND e.id=?' : ''}
        GROUP BY e.id ORDER BY e.date DESC`,
     )
     .all(...(filters.examId ? [from, to, filters.examId] : [from, to])) as {
@@ -427,6 +607,24 @@ export function performanceData(
       | 'medium'
       | 'hard',
   }));
+
+  const followupRows = db
+    .prepare(
+      `SELECT e.id AS followupId, e.name, e.kind, e.date,
+              AVG(es.degree * 100.0 / e.max_degree) AS avgPercent,
+              AVG(CASE WHEN es.degree >= COALESCE(e.pass_degree, e.max_degree*0.5) THEN 100.0 ELSE 0 END) AS passRate
+       FROM exams e LEFT JOIN exam_scores es ON es.exam_id=e.id
+       WHERE e.kind IN ('daily','weekly') AND e.date BETWEEN ? AND ?
+       GROUP BY e.id ORDER BY e.date DESC, e.id DESC LIMIT 200`,
+    )
+    .all(from, to) as {
+    followupId: number;
+    name: string;
+    kind: 'daily' | 'weekly';
+    date: string;
+    avgPercent: number | null;
+    passRate: number | null;
+  }[];
 
   const commitmentAttendance = current.present;
   const commitmentTotal = current.attendanceTotal;
@@ -465,13 +663,15 @@ export function performanceData(
   return {
     from,
     to,
-    generatedAt: now.toISOString(),
+    generatedAt: toLocalISO(now),
     analytics: { updatedAt: analyticsUpdatedAt, students: storedStudents.n, groups: storedGroups.n },
     kpis: {
       avgDegree: current.avgDegree,
       passRate: current.passRate,
       passCount: current.passCount,
       scoreCount: current.scoreCount,
+      followupAvg: current.followupAvg,
+      followupCount: current.followupCount,
       attendanceRate: current.attendanceRate,
       present: current.present,
       attendanceTotal: current.attendanceTotal,
@@ -487,12 +687,20 @@ export function performanceData(
     },
     trend: trendSeries(db, filters, settings, now),
     distribution,
+    // The scatter is one visual cloud; more than 2000 points cannot be told
+    // apart on screen and made the payload several megabytes at 100k students.
     scatter: metrics
       .filter((m) => m.attendanceRate != null && m.avgDegree != null)
+      .slice(0, 2000)
       .map((m) => ({ studentId: m.studentId, name: m.name, attendanceRate: m.attendanceRate!, avgDegree: m.avgDegree! })),
     groups,
     exams,
-    students: metrics,
+    followups: followupRows.map((row) => ({
+      ...row,
+      avgPercent: row.avgPercent == null ? null : Math.round(row.avgPercent * 10) / 10,
+      passRate: row.passRate == null ? null : Math.round(row.passRate * 10) / 10,
+    })),
+    students: options.omitStudents ? [] : metrics,
     snapshot: {
       atRisk: atRisk.slice(0, 6).map((m) => ({ studentId: m.studentId, name: m.name, risk: m.risk })),
       excellent: metrics
@@ -578,6 +786,155 @@ export function compareGroups(
   };
 }
 
+export interface GroupDetail {
+  groupId: number;
+  name: string;
+  gradeName: string;
+  studentsCount: number;
+  trend: { label: string; avgDegree: number | null; attendanceRate: number | null }[];
+  comparison: {
+    groupId: number;
+    name: string;
+    score: number | null;
+    avgDegree: number | null;
+    attendanceRate: number | null;
+    current: boolean;
+  }[];
+  /** Best weekday/time for attendance in the range; null when there are no attended sessions. */
+  bestTime: { weekday: number; startTime: string; rate: number; sessions: number } | null;
+}
+
+/**
+ * Group details panel (SPEC 8.11): the group's monthly trend, its place among
+ * the other groups in the same range, and the weekday/time its attendance is
+ * highest. Reuses the single group aggregates so it can never disagree with
+ * the groups table or the comparison tab.
+ */
+export function groupDetail(
+  db: DB,
+  settings: SettingsService,
+  now: Date,
+  groupId: number,
+  fromInput?: string,
+  toInput?: string,
+): GroupDetail {
+  const group = db
+    .prepare(
+      `SELECT gr.id, gr.name, g.name AS gradeName FROM groups gr JOIN grades g ON g.id=gr.grade_id WHERE gr.id=?`,
+    )
+    .get(groupId) as { id: number; name: string; gradeName: string } | undefined;
+  if (!group) throw new Error('NOT_FOUND:group');
+  const to = toInput ?? todayDateOnly(now);
+  const from = fromInput ?? addDays(to, -29);
+  const shares = academicShares(settings);
+
+  const all = performanceData(db, settings, now, { from, to }, false, { omitStudents: true });
+  const current = all.groups.find((row) => row.groupId === groupId);
+
+  const months: string[] = [];
+  let cursor = monthKeyOf(new Date(`${from}T00:00:00`));
+  const end = monthKeyOf(new Date(`${to}T00:00:00`));
+  for (let i = 0; i < 12 && cursor <= end; i += 1) {
+    months.push(cursor);
+    cursor = addMonths(cursor, 1);
+  }
+  const trend = months.map((month) => {
+    const mFrom = startOfMonth(month) < from ? from : startOfMonth(month);
+    const mTo = endOfMonth(month) > to ? to : endOfMonth(month);
+    const row = db
+      .prepare(
+        `SELECT AVG(CASE WHEN e.kind='exam' THEN es.degree * 100.0 / e.max_degree END) AS examAvg,
+                AVG(CASE WHEN e.kind='daily' THEN es.degree * 100.0 / e.max_degree END) AS dailyAvg,
+                AVG(CASE WHEN e.kind='weekly' THEN es.degree * 100.0 / e.max_degree END) AS weeklyAvg
+         FROM exam_scores es JOIN exams e ON e.id=es.exam_id
+         JOIN student_group_assignments sga ON sga.student_id=es.student_id AND sga.to_date IS NULL AND sga.group_id=?
+         WHERE e.date BETWEEN ? AND ?`,
+      )
+      .get(groupId, mFrom, mTo) as { examAvg: number | null; dailyAvg: number | null; weeklyAvg: number | null };
+    const academic = combineAverages(row, shares);
+    const attendance = db
+      .prepare(
+        `SELECT SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END) AS present, COUNT(*) AS total
+         FROM attendances a JOIN sessions se ON se.id=a.session_id
+         WHERE a.cancelled_at IS NULL AND se.date BETWEEN ? AND ? AND se.group_id=?`,
+      )
+      .get(mFrom, mTo, groupId) as { present: number | null; total: number | null };
+    return {
+      label: monthLabel(month),
+      avgDegree: academic.avgDegreePct == null ? null : Math.round(academic.avgDegreePct * 10) / 10,
+      attendanceRate: attendance.total ? Math.round(((attendance.present ?? 0) * 1000) / attendance.total) / 10 : null,
+    };
+  });
+
+  const sessionRows = db
+    .prepare(
+      `SELECT se.date, se.start_time AS startTime,
+              SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END) AS present,
+              SUM(CASE WHEN a.status='absent' THEN 1 ELSE 0 END) AS absent
+       FROM sessions se JOIN attendances a ON a.session_id=se.id AND a.cancelled_at IS NULL
+       WHERE se.group_id=? AND se.status!='cancelled' AND se.date BETWEEN ? AND ?
+       GROUP BY se.id`,
+    )
+    .all(groupId, from, to) as { date: string; startTime: string; present: number | null; absent: number | null }[];
+  const slots = new Map<string, { weekday: number; startTime: string; present: number; total: number; sessions: number }>();
+  for (const row of sessionRows) {
+    const present = row.present ?? 0;
+    const total = present + (row.absent ?? 0);
+    if (total === 0) continue;
+    const weekday = weekdayIndex(row.date);
+    const startTime = row.startTime.slice(0, 5);
+    const key = `${weekday}|${startTime}`;
+    const entry = slots.get(key) ?? { weekday, startTime, present: 0, total: 0, sessions: 0 };
+    entry.present += present;
+    entry.total += total;
+    entry.sessions += 1;
+    slots.set(key, entry);
+  }
+  let best: GroupDetail['bestTime'] = null;
+  for (const entry of slots.values()) {
+    const rate = Math.round((entry.present * 1000) / entry.total) / 10;
+    if (
+      best == null ||
+      rate > best.rate ||
+      (rate === best.rate && entry.sessions > best.sessions)
+    ) {
+      best = { weekday: entry.weekday, startTime: entry.startTime, rate, sessions: entry.sessions };
+    }
+  }
+
+  // Every active group appears, even one with no students yet, so the list is
+  // a real comparison against the other groups and not only scored ones.
+  const groupList = db
+    .prepare("SELECT id, name FROM groups WHERE status='active' ORDER BY name")
+    .all() as { id: number; name: string }[];
+  const byId = new Map(all.groups.map((row) => [row.groupId, row]));
+  const comparisonIds = new Set<number>([...groupList.map((row) => row.id), groupId, ...all.groups.map((row) => row.groupId)]);
+  const names = new Map(groupList.map((row) => [row.id, row.name]));
+  const comparison = [...comparisonIds]
+    .map((id) => {
+      const row = byId.get(id);
+      return {
+        groupId: id,
+        name: row?.name ?? names.get(id) ?? group.name,
+        score: row?.score ?? null,
+        avgDegree: row?.avgDegree ?? null,
+        attendanceRate: row?.attendanceRate ?? null,
+        current: id === groupId,
+      };
+    })
+    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.name.localeCompare(b.name));
+
+  return {
+    groupId,
+    name: group.name,
+    gradeName: group.gradeName,
+    studentsCount: current?.studentsCount ?? 0,
+    trend,
+    comparison,
+    bestTime: best,
+  };
+}
+
 /** The analytics tables always describe this window, so live and stored rows use the same range. */
 export const ANALYTICS_WINDOW_DAYS = 90;
 
@@ -594,25 +951,27 @@ function writeAnalyticsRows(
   mode: 'full' | 'incremental',
 ): void {
   const upsertStudent = db.prepare(
-    `INSERT INTO analytics_students (student_id, avg_degree_pct, attendance_rate, score, risk, risk_reasons, updated_at)
-     VALUES (?,?,?,?,?,?,?)
-     ON CONFLICT(student_id) DO UPDATE SET avg_degree_pct=excluded.avg_degree_pct, attendance_rate=excluded.attendance_rate,
-       score=excluded.score, risk=excluded.risk, risk_reasons=excluded.risk_reasons, updated_at=excluded.updated_at`,
+    `INSERT INTO analytics_students (student_id, avg_degree_pct, followup_avg_pct, attendance_rate, score, risk, risk_reasons, updated_at)
+     VALUES (?,?,?,?,?,?,?,?)
+     ON CONFLICT(student_id) DO UPDATE SET avg_degree_pct=excluded.avg_degree_pct, followup_avg_pct=excluded.followup_avg_pct,
+       attendance_rate=excluded.attendance_rate, score=excluded.score, risk=excluded.risk,
+       risk_reasons=excluded.risk_reasons, updated_at=excluded.updated_at`,
   );
   const upsertGroup = db.prepare(
-    `INSERT INTO analytics_groups (group_id, avg_degree_pct, attendance_rate, score, risk, risk_reasons, students_count, stddev, trend, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?)
-     ON CONFLICT(group_id) DO UPDATE SET avg_degree_pct=excluded.avg_degree_pct, attendance_rate=excluded.attendance_rate,
-       score=excluded.score, risk=excluded.risk, risk_reasons=excluded.risk_reasons, students_count=excluded.students_count,
+    `INSERT INTO analytics_groups (group_id, avg_degree_pct, followup_avg_pct, attendance_rate, score, risk, risk_reasons, students_count, stddev, trend, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(group_id) DO UPDATE SET avg_degree_pct=excluded.avg_degree_pct, followup_avg_pct=excluded.followup_avg_pct,
+       attendance_rate=excluded.attendance_rate, score=excluded.score, risk=excluded.risk,
+       risk_reasons=excluded.risk_reasons, students_count=excluded.students_count,
        stddev=excluded.stddev, trend=excluded.trend, updated_at=excluded.updated_at`,
   );
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     for (const m of data.students) {
-      upsertStudent.run(m.studentId, m.avgDegree, m.attendanceRate, m.score, m.risk, JSON.stringify(m.riskReasons), at);
+      upsertStudent.run(m.studentId, m.avgDegree, m.followupAvg, m.attendanceRate, m.score, m.risk, JSON.stringify(m.riskReasons), at);
     }
     for (const g of data.groups) {
-      upsertGroup.run(g.groupId, g.avgDegree, g.attendanceRate, g.score, g.risk, JSON.stringify([]), g.studentsCount, g.stddev, g.trend, at);
+      upsertGroup.run(g.groupId, g.avgDegree, g.followupAvg, g.attendanceRate, g.score, g.risk, JSON.stringify([]), g.studentsCount, g.stddev, g.trend, at);
     }
     writeLog(db, {
       action,

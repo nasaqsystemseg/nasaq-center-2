@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFixture, AT, TODAY, type Fixture } from './test-fixture';
 import { archiveDays, archiveDefaultDate, archiveMonthSummary, dayDetail, defaultArchiveMonth, sessionEditHistory } from './archive';
 import { cancelAttendance, registerAttendance, updateAttendance } from './attendance';
-import { endSession } from './sessions';
+import { endSession, setSessionNotes } from './sessions';
 
 let f: Fixture;
 
@@ -49,12 +49,20 @@ describe('archive', () => {
     expect(day.status).toBe('edited');
   });
 
-  it('marks a day as carrying notes when a registration is cancelled or a makeup is linked', () => {
+  it('marks a day as carrying notes only when a session note exists, not for a cancelled registration', () => {
     const { attendanceId } = registerAttendance(f.db, f.settings, f.admin, { sessionId: f.sessionId, code: 1001 }, AT);
     endSession(f.db, f.admin, f.sessionId, AT);
     expect(archiveDays(f.db, '2026-01', AT).find((row) => row.date === TODAY)!.hasNotes).toBe(false);
+    // A cancellation or a makeup is an edit, not a note (owner improvement).
     cancelAttendance(f.db, f.admin, attendanceId, 'سُجل بالخطأ', AT);
+    expect(archiveDays(f.db, '2026-01', AT).find((row) => row.date === TODAY)!.hasNotes).toBe(false);
+    // A real session note raises the document icon and comes back in the day detail.
+    setSessionNotes(f.db, f.admin, f.sessionId, 'شرح الوحدة الأولى — واجب صفحة 12', AT);
     expect(archiveDays(f.db, '2026-01', AT).find((row) => row.date === TODAY)!.hasNotes).toBe(true);
+    expect(dayDetail(f.db, f.settings, TODAY).sessions[0]!.notes).toBe('شرح الوحدة الأولى — واجب صفحة 12');
+    // Clearing the note turns the icon off again.
+    setSessionNotes(f.db, f.admin, f.sessionId, '   ', AT);
+    expect(archiveDays(f.db, '2026-01', AT).find((row) => row.date === TODAY)!.hasNotes).toBe(false);
   });
 
   it('returns the day summary, sessions and edit log', () => {

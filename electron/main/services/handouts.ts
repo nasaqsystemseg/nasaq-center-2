@@ -55,14 +55,14 @@ export function createHandout(db: DB, actor: SessionUser, input: HandoutInput, n
   if (!cat.active) throw new Error('CATEGORY_INACTIVE');
   const result = db
     .prepare('INSERT INTO handouts (name, grade_id, category_id, price_cents, active, created_at) VALUES (?,?,?,?,1,?)')
-    .run(input.name.trim(), input.gradeId, input.categoryId, input.priceCents, now.toISOString());
+    .run(input.name.trim(), input.gradeId, input.categoryId, input.priceCents, toLocalISO(now));
   writeLog(db, {
     action: 'handouts.create',
     entity: 'handouts',
     entityId: Number(result.lastInsertRowid),
     details: { ...input },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
   return listHandouts(db).find((h) => h.id === Number(result.lastInsertRowid))!;
 }
@@ -82,7 +82,7 @@ export function updateHandout(db: DB, actor: SessionUser, id: number, input: Par
     entityId: id,
     details: { before, after: input },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
 }
 
@@ -96,7 +96,7 @@ export function setHandoutActive(db: DB, actor: SessionUser, id: number, active:
     entityId: id,
     details: { active },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
 }
 
@@ -127,7 +127,7 @@ export function createHandoutCategory(db: DB, actor: SessionUser, name: string, 
     entityId: Number(result.lastInsertRowid),
     details: { name: name.trim() },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
   return listHandoutCategories(db).find((c) => c.id === Number(result.lastInsertRowid))!;
 }
@@ -143,7 +143,7 @@ export function setHandoutCategoryActive(db: DB, actor: SessionUser, id: number,
     entityId: id,
     details: { active },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
 }
 

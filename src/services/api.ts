@@ -81,9 +81,25 @@ export function useQuery<T>(channel: string, payload?: unknown, deps: unknown[] 
   const dataVersion = useAppStore((s) => s.dataVersion);
   const payloadRef = useRef(payload);
   payloadRef.current = payload;
+  // A query that switches channel or id must not keep rendering the previous
+  // request's rows. This is the exams tabs bug: the daily and weekly tabs share
+  // `followups.roster`, so a channel-only guard kept the daily record (and its
+  // roster) on screen while the weekly list was empty. Key the hook on the full
+  // request instead.
+  const requestRef = useRef('');
 
   useEffect(() => {
+    const requestKey = `${channel}|${JSON.stringify(payloadRef.current ?? null)}`;
+    if (requestRef.current !== requestKey) {
+      requestRef.current = requestKey;
+      setData(null);
+      setError(null);
+    }
     if (!enabled) {
+      // A disabled query owns no row: keeping the last result here is what made
+      // the weekly tab render the daily roster while its own list was empty.
+      setData(null);
+      setError(null);
       setLoading(false);
       return;
     }

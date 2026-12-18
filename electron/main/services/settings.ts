@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { DB } from '../db/connection';
 import { writeLog } from './logs';
+import { applyStudentCodeStart } from './students';
+import { toLocalISO } from '@shared/domain/time';
 
 export interface SettingDefinition<T = unknown> {
   key: string;
@@ -68,6 +70,8 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'collection.debtSessions', schema: int(0, 30), default: 1, label: 'الحصص المسموح بدينها', group: 'collection' },
   { key: 'collection.startAfterDay', schema: int(1, 28), default: 15, label: 'بدء الاستحقاق بعد يوم', group: 'collection' },
   { key: 'collection.payFromAttendance', schema: bool, default: true, label: 'تسجيل الدفع من الحضور', group: 'collection' },
+  // Owner report 2: operation buttons beside the keypad instead of a dropdown.
+  { key: 'collection.operationButtons', schema: bool, default: true, label: 'أزرار العمليات بجانب الكيباد', group: 'collection' },
   { key: 'collection.printReceipt', schema: bool, default: false, label: 'طباعة الإيصال', group: 'collection' },
   { key: 'collection.reservationMode', schema: z.enum(['none', 'deposit', 'full']), default: 'none', label: 'نمط حجز المذكرة', group: 'collection' },
   { key: 'collection.exemptionEnabled', schema: bool, default: true, label: 'تفعيل الإعفاء', group: 'collection' },
@@ -89,7 +93,7 @@ export const SETTINGS: SettingDefinition[] = [
     group: 'collection',
   },
   { key: 'collection.fullMonthUntilDay', schema: int(1, 28), default: 15, label: 'شهر كامل حتى يوم', group: 'collection' },
-  { key: 'collection.nextMonthAfterDay', schema: int(1, 31), default: 25, label: 'يبدأ الشهر القادم بعد يوم', group: 'collection' },
+  { key: 'collection.nextMonthAfterDay', schema: int(1, 31), default: 25, label: 'بعد هذا اليوم يُحسب المتبقي بالسعر اليومي', group: 'collection' },
   { key: 'collection.prorateRounding', schema: int(1, 10000), default: 100, label: 'تقريب مبلغ الاشتراك الجزئي (قرش)', group: 'collection' },
 
   // Groups
@@ -107,9 +111,24 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'exams.passPercent', schema: int(1, 100), default: 50, label: 'درجة النجاح %', group: 'exams' },
   { key: 'exams.greenAtLeastPct', schema: int(1, 100), default: 85, label: 'حد اللون الأخضر %', group: 'exams' },
 
+  // Follow-ups (FEATURE-FOLLOWUPS)
+  {
+    key: 'followups.defaultMaxDegree',
+    schema: int(1, 1000),
+    default: 10,
+    label: 'الدرجة العظمى الافتراضية للمتابعة',
+    group: 'followups',
+  },
+
   // Analytics and alerts
   { key: 'analytics.degreeWeight', schema: int(0, 100), default: 70, label: 'وزن الدرجات %', group: 'analytics' },
   { key: 'analytics.attendanceWeight', schema: int(0, 100), default: 30, label: 'وزن الحضور %', group: 'analytics' },
+  // Follow-ups count towards the academic part: these two split it, and the
+  // next two split the follow-up part between daily and weekly.
+  { key: 'analytics.examsShare', schema: int(0, 100), default: 60, label: 'نسبة الامتحانات من الدرجات %', group: 'analytics' },
+  { key: 'analytics.followupsShare', schema: int(0, 100), default: 40, label: 'نسبة المتابعات من الدرجات %', group: 'analytics' },
+  { key: 'analytics.dailyShare', schema: int(0, 100), default: 50, label: 'نسبة المتابعة اليومية %', group: 'analytics' },
+  { key: 'analytics.weeklyShare', schema: int(0, 100), default: 50, label: 'نسبة المتابعة الأسبوعية %', group: 'analytics' },
   { key: 'analytics.riskAttendancePercent', schema: int(0, 100), default: 70, label: 'حد خطر حضور المجموعة %', group: 'analytics' },
   { key: 'analytics.declinePoints', schema: int(1, 100), default: 10, label: 'نقاط التراجع', group: 'analytics' },
   { key: 'alerts.payment', schema: bool, default: true, label: 'تنبيهات الدفع', group: 'analytics' },
@@ -209,8 +228,9 @@ export class SettingsService {
    */
   update(values: SettingsMap, userId: number | null, options: { log?: boolean } = {}): { changed: string[] } {
     const changed: string[] = [];
-    const at = this.now().toISOString();
+    const at = toLocalISO(this.now());
     const previous = this.getAll();
+    let newCodeStart: number | null = null;
     for (const [key, value] of Object.entries(values)) {
       const def = byKey.get(key);
       if (!def) throw new Error(`UNKNOWN_SETTING:${key}`);
@@ -235,7 +255,11 @@ export class SettingsService {
         });
       }
       changed.push(key);
+      // Owner report 4: a new start number begins a new sequence for students
+      // created from now on. Existing codes are never touched here.
+      if (key === 'students.codeStart') newCodeStart = parsed.data as number;
     }
+    if (newCodeStart != null) applyStudentCodeStart(this.db, newCodeStart, userId, at);
     return { changed };
   }
 
@@ -247,13 +271,13 @@ export class SettingsService {
       entityId: null,
       details: {},
       userId,
-      at: this.now().toISOString(),
+      at: toLocalISO(this.now()),
     });
   }
 
   ensureDefaults(): void {
     const raw = this.readRaw();
-    const at = this.now().toISOString();
+    const at = toLocalISO(this.now());
     const insert = this.db.prepare('INSERT OR IGNORE INTO settings (key, value_json, updated_by, updated_at) VALUES (?,?,?,?)');
     for (const def of SETTINGS) {
       if (!raw.has(def.key)) insert.run(def.key, JSON.stringify(def.default), null, at);

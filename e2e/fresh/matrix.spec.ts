@@ -53,7 +53,8 @@ test('matrix: exams are created, scored and validated from the empty profile', a
 
     // J7-01: create an exam and see it in the picker.
     await goTo(page, 'exams');
-    await page.getByRole('button', { name: 'امتحان جديد' }).click();
+    // 1.4.5: the empty state repeats the button from the header — pick the one inside it.
+    await page.getByTestId('exams-empty').getByRole('button', { name: 'امتحان جديد' }).click();
     await page.getByLabel('اسم الامتحان *').fill('امتحان المصفوفة');
     await page.getByLabel('الصف *').selectOption({ label: grade.name });
     await page.getByLabel('الدرجة الكاملة *').fill('50');
@@ -100,10 +101,15 @@ test('matrix: special day and cancelled day are reflected in the day view', asyn
 
     const grades = await ipc<{ id: number; name: string }[]>(page, 'grades.list');
     const grade = grades[0]!;
+    // The regular day must NOT be today: a special session on the same day and
+    // start time would be refused as a duplicate of the generated one.
+    const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    const todayIndex = new Date(`${today()}T00:00:00`).getDay();
+    const otherDay = weekdays[(todayIndex + 1) % 7]!;
     await ipc(page, 'groups.create', {
       name: 'مجموعة الأيام',
       gradeId: grade.id,
-      days: ['sun', 'mon'],
+      days: [otherDay],
       startTime: '09:00',
       endTime: '11:00',
       capacity: 20,

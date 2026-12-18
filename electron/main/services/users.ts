@@ -4,6 +4,7 @@ import { effectivePermissions, hasPermission, isPermissionKey } from './permissi
 import { hashSecret, verifySecret } from './auth';
 import { writeLog } from './logs';
 import { ADMIN_ONLY_KEYS, PERMISSION_KEYS, type PermissionKey } from '../../../shared/permissions';
+import { toLocalISO } from '@shared/domain/time';
 
 export interface UserRecord {
   id: number;
@@ -94,7 +95,7 @@ export async function createUser(db: DB, actor: SessionUser, input: CreateUserIn
     pinLength = input.pin.length;
   }
 
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   const id = db.transaction(() => {
     const row = db
       .prepare(
@@ -138,7 +139,7 @@ export function updateUser(
   }
   if (changes.displayName != null && changes.displayName.trim().length < 2) throw new Error('INVALID_DISPLAY_NAME');
 
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     db.prepare('UPDATE users SET display_name = COALESCE(?, display_name), status = COALESCE(?, status), updated_at=? WHERE id=?').run(
       changes.displayName?.trim() ?? null,
@@ -177,8 +178,8 @@ export async function resetPin(db: DB, actor: SessionUser, id: number, pin: stri
   await assertPinUnique(db, pin, id);
   const pinHash = await hashSecret(pin);
   db.transaction(() => {
-    db.prepare('UPDATE users SET pin_hash=?, pin_length=?, updated_at=? WHERE id=?').run(pinHash, pin.length, now.toISOString(), id);
-    writeLog(db, { action: 'users.resetPin', entity: 'users', entityId: id, details: {}, userId: actor.id, at: now.toISOString() });
+    db.prepare('UPDATE users SET pin_hash=?, pin_length=?, updated_at=? WHERE id=?').run(pinHash, pin.length, toLocalISO(now), id);
+    writeLog(db, { action: 'users.resetPin', entity: 'users', entityId: id, details: {}, userId: actor.id, at: toLocalISO(now) });
   })();
 }
 
@@ -189,7 +190,7 @@ export async function resetPassword(db: DB, actor: SessionUser, id: number, pass
   if (password.length < 6) throw new Error('WEAK_PASSWORD');
   const hashValue = await hashSecret(password);
   db.transaction(() => {
-    db.prepare('UPDATE users SET password_hash=?, updated_at=? WHERE id=?').run(hashValue, now.toISOString(), id);
-    writeLog(db, { action: 'users.resetPassword', entity: 'users', entityId: id, details: {}, userId: actor.id, at: now.toISOString() });
+    db.prepare('UPDATE users SET password_hash=?, updated_at=? WHERE id=?').run(hashValue, toLocalISO(now), id);
+    writeLog(db, { action: 'users.resetPassword', entity: 'users', entityId: id, details: {}, userId: actor.id, at: toLocalISO(now) });
   })();
 }

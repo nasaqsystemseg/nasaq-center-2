@@ -4,6 +4,8 @@ import path from 'node:path';
 import { z } from 'zod';
 import type { IpcRegistry } from './registry';
 import { writeWorkbook, type TableExportInput } from '../services/tableExport';
+import { resolvePrinterName } from '../services/printers';
+import { readSystemPrinters } from './printers';
 
 const cell = z.union([z.string().max(4000), z.number(), z.boolean(), z.null()]);
 
@@ -30,7 +32,11 @@ const pdfInput = z.object({
   html: z.string().min(20).max(8_000_000),
   fileName: z.string().min(1).max(120),
   landscape: z.boolean().optional(),
+  /** Printer chosen on the print screen; ignored when it is no longer installed. */
+  deviceName: z.string().max(255).nullish(),
 });
+
+const printOutput = z.object({ printed: z.boolean(), failureReason: z.string().nullable() });
 
 const output = z.object({ canceled: z.boolean(), path: z.string().nullable() });
 
@@ -94,6 +100,49 @@ export async function renderPdf(
   }
 }
 
+export async function printHtml(
+  paths: { tempDir: string; exportsDir: string },
+  html: string,
+  landscape: boolean,
+  requestedPrinter: string | null | undefined,
+): Promise<{ printed: boolean; failureReason: string | null }> {
+  fs.mkdirSync(paths.tempDir, { recursive: true });
+  const tempFile = path.join(paths.tempDir, `print-${process.pid}-${Date.now()}.html`);
+  fs.writeFileSync(tempFile, html, 'utf8');
+  const win = new BrowserWindow({
+    show: false,
+    width: 1200,
+    height: 1600,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false },
+  });
+  try {
+    await win.loadFile(tempFile);
+    // One frame for Arabic shaping and the embedded barcode images.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    // Preselect the printer the user picked on screen. When the name is stale
+    // (printer uninstalled, other computer) print to the system default instead
+    // of failing with an invalid-device error.
+    let deviceName: string | null = null;
+    if (requestedPrinter) {
+      try {
+        deviceName = resolvePrinterName(await readSystemPrinters(), requestedPrinter);
+      } catch {
+        deviceName = null;
+      }
+    }
+    return await new Promise((resolve) => {
+      win.webContents.print(
+        { printBackground: true, landscape, ...(deviceName ? { deviceName } : {}) },
+        (success, failureReason) =>
+          resolve({ printed: success, failureReason: failureReason ? String(failureReason) : null }),
+      );
+    });
+  } finally {
+    if (!win.isDestroyed()) win.destroy();
+    fs.rmSync(tempFile, { force: true });
+  }
+}
+
 export function registerExportHandlers(registry: IpcRegistry): void {
   registry.add('exports.table', {
     input: tableInput,
@@ -123,5 +172,27 @@ export function registerExportHandlers(registry: IpcRegistry): void {
     permission: 'page.barcode',
     readOnlyAllowed: true,
     handler: (ctx, input) => renderPdf(ctx.paths, input.html, input.fileName, !!input.landscape),
+  });
+
+  // Owner report 8: printing goes through the main process (a real print
+  // dialog for the same HTML) instead of an off-screen iframe in the renderer,
+  // which Chromium may print blank.
+  registry.add('exports.print', {
+    input: pdfInput,
+    output: printOutput,
+    permission: 'page.barcode',
+    readOnlyAllowed: true,
+    handler: (ctx, input) => printHtml(ctx.paths, input.html, !!input.landscape, input.deviceName),
+  });
+
+  // The same print dialog for reports (student statement, group sheet). Kept
+  // separate from `exports.print` so a secretary with the barcode page cannot
+  // print a report they may not export.
+  registry.add('exports.printReport', {
+    input: pdfInput,
+    output: printOutput,
+    permission: 'reports.export',
+    readOnlyAllowed: true,
+    handler: (ctx, input) => printHtml(ctx.paths, input.html, !!input.landscape, input.deviceName),
   });
 }

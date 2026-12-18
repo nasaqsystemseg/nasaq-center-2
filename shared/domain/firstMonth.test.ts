@@ -31,11 +31,17 @@ describe('first month charge (N-15)', () => {
     expect(firstMonthLabel(charge)).toContain('50%');
   });
 
-  it('defers to next month after the second boundary', () => {
+  it('charges the rest of the current month after the second boundary (owner report 1)', () => {
+    // A student registered on the 26th owes something today and is «مستحق»، not
+    // «غير مستحق بعد»: only the deferred `next_month` mode may skip a month.
     const charge = firstMonthCharge({ registeredAt: '2026-01-26T10:00:00', monthPriceCents: 40000, settings: base });
-    expect(charge.deferred).toBe(true);
-    expect(charge.startMonth).toBe('2026-02');
-    expect(charge.amountCents).toBe(0);
+    expect(charge.deferred).toBe(false);
+    expect(charge.startMonth).toBe('2026-01');
+    expect(charge.fromDay).toBe(26);
+    // Five remaining days out of 31 → the daily rate, not a flat half month.
+    expect(charge.method).toBe('daily');
+    expect(charge.ratioBp).toBe(Math.round((6 / 31) * 10000));
+    expect(charge.amountCents).toBeGreaterThan(0);
   });
 
   it('keeps the legacy next_month mode on startAfterDay', () => {
@@ -51,6 +57,28 @@ describe('first month charge (N-15)', () => {
     const charge = firstMonthCharge({ registeredAt: '2026-01-28T10:00:00', monthPriceCents: 40000, settings });
     expect(charge.startMonth).toBe('2026-01');
     expect(charge.amountCents).toBe(40000);
+  });
+
+  it('never rounds a full month, even with a price that is not a step (B-E, phase 9)', () => {
+    for (const day of [1, 10, 15]) {
+      const charge = firstMonthCharge({
+        registeredAt: `2026-01-${String(day).padStart(2, '0')}` + 'T10:00:00',
+        monthPriceCents: 12550,
+        settings: base,
+      });
+      expect(charge.ratioBp).toBe(10000);
+      expect(charge.amountCents).toBe(12550);
+    }
+    const forcedFull = firstMonthCharge({
+      registeredAt: '2026-01-10T10:00:00',
+      monthPriceCents: 12550,
+      settings: { ...base, mode: 'full' },
+    });
+    expect(forcedFull.amountCents).toBe(12550);
+    // A prorated amount keeps its rounding step.
+    const prorated = firstMonthCharge({ registeredAt: '2026-01-20T10:00:00', monthPriceCents: 12550, settings: base });
+    expect(prorated.ratioBp).toBe(5000);
+    expect(prorated.amountCents).toBe(6300);
   });
 
   it('rounds to the configured step with a minimum of one step', () => {

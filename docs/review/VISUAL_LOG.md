@@ -335,3 +335,56 @@ approved guard). The baseline must be re-approved only for an intentional visual
 change, never to hide a regression.
 
 Reviewer: building agent (C-011/D-017 limitation unchanged).
+
+## 2026-12-03 — exams layout rework (1.4.2)
+
+Screen: **exams** only. After the follow-ups work the keypad had been stretched
+into a full-width card under the entry card, and the stats row was cut by the
+bottom of the window (the app scrolls inside `<main>`). Reference: `reference/images/s10.png`.
+
+Change: three columns at the default 1536×1024 — main (student card, entry card
+with code+degree fields and one hint line, alerts card, stats pinned to the
+bottom), a standalone 335px keypad card exactly like Attendance plus a «نصيحة»
+card, and the existing recent/roster column. The grid falls back to two columns
+below 1440px (C-054).
+
+Measurements on the built app: **document 1024/1024, `main` 988/988 — no
+vertical scrolling**; keypad 335×350 at (366,274); entry card 599×202; alerts
+599×161; four stat cards 141×85 at y=917. At 125%/150% the grid stacks and
+`main` scrolls (1531/783 and 1543/647); the overflow scanner reports **0 issues**
+at both scales, so nothing is clipped or out of the window.
+
+Reference comparison: **6.20%** (limit 8%). Approved baseline re-recorded after
+review and `visual:check` = 0.00% on all 16 screens. QA audit for exams:
+89 buttons, 0 failures. e2e follow-ups + exams matrix: 2/2. Raw logs in
+`artifacts/exams-final-checks.log`, `artifacts/qa-audit-exams-1.4.2.log`,
+`artifacts/e2e-exams-layout-2.log`; details in
+`docs/review/EVIDENCE/exams-layout-1.4.2.md`.
+
+Tooling note: `scripts/visual.mjs` now prints the real scroll container
+(`main=<scroll>/<client>` plus `MAIN-OVERFLOW`) because measuring
+`documentElement` always read 1024/1024 and hid the in-app scroll.
+
+## 2026-12-04 — امتحانات 1.4.3: تنبيهات ملوّنة وشارة النوع
+
+- بطاقة «تنبيهات» أصبحت ثلاثة صفوف ملوّنة من سطرين (حدود وخلفية danger/warning/info) و`flex-1` لتملأ العمود الرئيسي بين كارت الإدخال والإحصاءات، مثل المرجع s10؛ اختفى الفراغ ~200px قبل صف الإحصاءات.
+- كارت معلومات الامتحان يعرض شارة النوع (امتحانات/متابعة يومية/متابعة أسبوعية) والتاريخ مع الدرجة الكاملة، وقائمة الاختيار تعرض «الاسم — الصف · التاريخ».
+- القياس: `npm run visual -- exams` → `doc=1024/1024 main=988/988` (لا تمرير)، `mismatchRatio 6.33%` حد 8%. اللقطة المعتمدة: `e2e/visual/__approved__/exams.png`، الحالية: `artifacts/visual/exams.png`، السجل: `artifacts/visual-exams-phase10.log`.
+
+## 2026-12-09 — امتحانات 1.4.5: حذف بطاقة التنبيهات وشريط سجل مدمج
+
+- حُذفت بطاقة «تنبيهات» (ثلاث لوحات متمددة بلا وظيفة) واستُبدلت بمساحة عمل نظيفة: إدخال + مفاتيح + ملخصات + آخر التسجيلات + كشف الطلاب.
+- التابات شريط مدمج بعرض المحتوى، وشريط السجل صف واحد بشرائح النوع/الصف/التاريخ/الدرجة الكاملة/عدد الطلاب.
+- التاب الفارغ يعرض بطاقة فراغ كاملة بزر إنشاء، والتحميل هيكل عظمي، والخطأ بطاقة إعادة محاولة.
+- القياس: `main 988/988` بلا تمرير، `mismatchRatio 5.59%` (الحد 8%). اللقطة: `artifacts/visual/exams.png`، المعتمدة: `e2e/visual/__approved__/exams.png`.
+
+## 1.4.6 — الشعار الجديد
+
+- 16 شاشة أُعيد التقاطها بعد استبدال الشعار (`artifacts/visual/*.png`)، والاعتماد الجديد في `e2e/visual/__approved__/`.
+- `dashboard` 8.13% مقابل المرجع s02 (حد 9%): الفرق كله في مناطق الشعار (المربّع الأزرق في القائمة وشريط العنوان) لأن المرجع يرسم الشعار النصي القديم.
+- باقي الشاشات 5.1–5.9%، و`barcode` 11.14% باستثناءه القديم. `npm run visual:check` = PASS لكل الشاشات الست عشرة.
+
+## 1.4.7 — الشعار بدون خلفية
+
+- الشعار الشفاف في القائمة وشريط العنوان وشاشة الدخول، ونسخة المربّع في الوضع الداكن (`artifacts/visual/dashboard-dark.png`).
+- 16 شاشة أُعيد التقاطها واعتمادها؛ `dashboard` 8.11% (حد 9%)، `login` 4.85%، والباقي 4.0–6.2%، و`barcode` 11.13% باستثنائه القديم.

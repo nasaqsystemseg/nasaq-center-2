@@ -17,17 +17,23 @@ import {
   paymentStatusFor,
 } from '../services/payments';
 import { currentMonthKey } from '@shared/domain/time';
-import { unpaidMonthsFrom } from '@shared/domain/paymentStatus';
+import { exemptionForMonth, unpaidMonthsFrom } from '@shared/domain/paymentStatus';
+import { printHtml } from './exports';
 import { dateOnly, monthKey, unknownOutput } from './shared';
 import { paymentReceiptHtml } from '../services/receipt';
 import { readLogoDataUrl } from '../services/logo';
 import { renderPdf } from './exports';
 
-function mapPaymentDetail(row: Record<string, unknown>): Record<string, unknown> {
+/**
+ * `recordType` must echo the requested record type. It used to be derived from
+ * `kind`, which never equals 'payment', so the payments log could not render
+ * its «إلغاء العملية» button for any real payment (P2, Phase 10).
+ */
+function mapPaymentDetail(row: Record<string, unknown>, recordType: 'payment' | 'handout_reserve'): Record<string, unknown> {
   const field = (key: string) => row[key] ?? null;
   return {
     id: field('id'),
-    recordType: field('kind') === 'handout' ? 'handout_payment' : 'subscription',
+    recordType,
     studentId: field('student_id'),
     studentName: field('student_name'),
     studentCode: field('student_code'),
@@ -47,7 +53,8 @@ function mapPaymentDetail(row: Record<string, unknown>): Record<string, unknown>
     cancelledAt: field('cancelled_at'),
     cancelledByName: field('cancelled_by_name'),
     cancelReason: field('cancel_reason'),
-    operationType: field('kind') === 'handout' ? 'handout_payment' : 'subscription',
+    operationType:
+      recordType === 'handout_reserve' ? 'handout_reserve' : field('kind') === 'handout' ? 'handout_payment' : 'subscription',
   };
 }
 
@@ -68,30 +75,52 @@ export function registerPaymentHandlers(registry: IpcRegistry): void {
     permission: 'collection.register_payment',
     write: true,
     handler: (ctx, input) => {
-      const result = registerSubscriptionPayment(
-        ctx.db,
-        ctx.settings,
-        ctx.user!,
-        input,
-        ctx.now(),
-        hasPermission(ctx.db, ctx.user, 'custom_amount'),
-      );
       const money = hasPermission(ctx.db, ctx.user, 'money_view');
+      let result: ReturnType<typeof registerSubscriptionPayment>;
+      try {
+        result = registerSubscriptionPayment(
+          ctx.db,
+          ctx.settings,
+          ctx.user!,
+          input,
+          ctx.now(),
+          hasPermission(ctx.db, ctx.user, 'custom_amount'),
+        );
+      } catch (error) {
+        // QA-ADV SEC-05: `ALREADY_EXEMPT` tells a secretary that an admin hid a
+        // full exemption. They already see the student as paid, so answer that.
+        if (!money && error instanceof Error && error.message.startsWith('ALREADY_EXEMPT')) {
+          throw new Error('ALREADY_PAID');
+        }
+        throw error;
+      }
       return { ...result, amountCents: money ? result.amountCents : 0 };
     },
   });
 
+  // `mode: 'print'` sends the A5 receipt to the printer (system dialog);
+  // `mode: 'pdf'` (the default) saves it. The setting gates both.
   registry.add('payments.printReceipt', {
-    input: z.object({ paymentId: z.number().int().positive() }),
-    output: z.object({ canceled: z.boolean(), path: z.string().nullable() }),
+    input: z.object({ paymentId: z.number().int().positive(), mode: z.enum(['pdf', 'print']).optional() }),
+    output: z.object({
+      canceled: z.boolean(),
+      path: z.string().nullable(),
+      printed: z.boolean(),
+      failureReason: z.string().nullable(),
+    }),
     permission: 'collection.register_payment',
     readOnlyAllowed: true,
-    handler: (ctx, input) => {
+    handler: async (ctx, input) => {
       if (!ctx.settings.getBool('collection.printReceipt')) throw new Error('PRINT_RECEIPT_DISABLED');
       const money = hasPermission(ctx.db, ctx.user, 'money_view');
       const logo = readLogoDataUrl(ctx.paths.userData, ctx.settings.getString('center.logoPath'));
       const { html, fileName } = paymentReceiptHtml(ctx.db, ctx.settings, input.paymentId, money, logo);
-      return renderPdf(ctx.paths, html, fileName, false);
+      if (input.mode === 'print') {
+        const result = await printHtml(ctx.paths, html, false, null);
+        return { canceled: false, path: null, ...result };
+      }
+      const pdf = await renderPdf(ctx.paths, html, fileName, false);
+      return { ...pdf, printed: false, failureReason: null };
     },
   });
 
@@ -153,7 +182,7 @@ export function registerPaymentHandlers(registry: IpcRegistry): void {
     output: unknownOutput,
     permission: 'page.payments_log',
     handler: (ctx, input) => {
-      const row = mapPaymentDetail(getPaymentDetail(ctx.db, input.recordType, input.id));
+      const row = mapPaymentDetail(getPaymentDetail(ctx.db, input.recordType, input.id), input.recordType);
       const money = hasPermission(ctx.db, ctx.user, 'money_view');
       return money ? row : { ...row, amountCents: 0, unitPriceCents: 0 };
     },
@@ -186,10 +215,16 @@ export function registerPaymentHandlers(registry: IpcRegistry): void {
     permission: 'page.collection',
     handler: (ctx, input) => {
       if (!input) return { current: currentMonthKey(ctx.now()), paid: [] };
+      const unpaid = unpaidMonthsFor(ctx.db, ctx.settings, input.studentId, input.count ?? 6, ctx.now());
+      // QA-ADV SEC-06: an exempt month is not «unpaid» for a secretary — they
+      // see the student as paid and must not be pushed to collect hidden money.
+      const visible = hasPermission(ctx.db, ctx.user, 'money_view')
+        ? unpaid
+        : unpaid.filter((month) => exemptionForMonth(listExemptions(ctx.db, input.studentId), month)?.type !== 'full');
       return {
         current: currentMonthKey(ctx.now()),
         paid: studentPaidMonths(ctx.db, input.studentId),
-        unpaid: unpaidMonthsFor(ctx.db, ctx.settings, input.studentId, input.count ?? 6, ctx.now()),
+        unpaid: visible,
       };
     },
   });
@@ -212,6 +247,7 @@ export function registerPaymentHandlers(registry: IpcRegistry): void {
         exemptionPercent: money ? status.exemptionPercent : 0,
         // §5: the secretary sees no ratio at all.
         startMonthRatioBp: money ? status.startMonthRatioBp : 0,
+        paidByMonth: money ? status.paidByMonth : {},
         arrearsMonths: arrears.length,
         arrears,
       };

@@ -17,6 +17,7 @@ export function LockScreen({ onBootstrap, onLogout }: { onBootstrap: (b: Bootstr
   const [loading, setLoading] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const role = bootstrap?.auth.user?.role ?? 'secretary';
+  const keypadOrder = bootstrap?.settings['theme.keypadOrder'] === 'asc' ? 'asc' : 'calc';
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -93,6 +94,7 @@ export function LockScreen({ onBootstrap, onLogout }: { onBootstrap: (b: Bootstr
               ))}
             </div>
             <Keypad
+              order={keypadOrder}
               value={pin}
               onChange={(value) => {
                 setError(null);

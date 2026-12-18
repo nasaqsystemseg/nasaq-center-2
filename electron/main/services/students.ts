@@ -32,6 +32,7 @@ interface StudentRow {
   first_month_ratio_bp: number | null;
   first_month_method: string | null;
   first_month_locked_at: string | null;
+  deleted_at: string | null;
 }
 
 const BASE_SELECT = `
@@ -169,9 +170,17 @@ export function listStudents(
   query: StudentQuery,
   now: Date,
   grades: { id: number; shortName: string }[] = [],
+  /**
+   * QA-ADV SEC-02/SEC-03: a caller without `money_view` may filter by the state
+   * it is shown, never by the hidden one. `exempt` then matches nothing and
+   * `paid` includes the exempt students — otherwise the filter itself tells the
+   * secretary exactly which students are exempt.
+   */
+  options: { maskExempt?: boolean } = {},
 ): { items: StudentListItem[]; total: number; page: number; pageSize: number } {
   const status = query.status ?? 'active';
-  const where: string[] = [];
+  // A permanently deleted student is anonymised, never listed again.
+  const where: string[] = ['s.deleted_at IS NULL'];
   const params: unknown[] = [];
   if (status !== 'all') {
     where.push('s.status=?');
@@ -275,7 +284,8 @@ export function listStudents(
     const rows = db.prepare(`${BASE_SELECT} ${whereSql} ${orderSql}`).all(...params) as StudentRow[];
     const filtered = rows.filter((row) => {
       const p = statusForStudent(paymentCtx!, pricing(row), now);
-      return p.state === query.payment;
+      const state = options.maskExempt && p.state === 'exempt' ? p.stateForSecretary : p.state;
+      return state === query.payment;
     });
     total = filtered.length;
     paged = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -307,8 +317,25 @@ export function getStudentRow(db: DB, id: number): StudentRow | undefined {
   return db.prepare(`${BASE_SELECT} WHERE s.id=?`).get(id) as StudentRow | undefined;
 }
 
-export function findStudentByCode(db: DB, code: number): StudentRow | undefined {
-  return db.prepare(`${BASE_SELECT} WHERE s.code=?`).get(code) as StudentRow | undefined;
+/**
+ * Resolves a student code. Codes are unique inside a grade, so a lookup with a
+ * grade resolves exactly one row. Without a grade a code that two grades share
+ * is refused (`CODE_AMBIGUOUS`) instead of returning the wrong student.
+ */
+export function findStudentByCode(db: DB, code: number, gradeId: number | null = null): StudentRow | undefined {
+  if (gradeId != null) {
+    return db.prepare(`${BASE_SELECT} WHERE s.code=? AND s.grade_id=?`).get(code, gradeId) as StudentRow | undefined;
+  }
+  const rows = db.prepare(`${BASE_SELECT} WHERE s.code=? ORDER BY s.id`).all(code) as StudentRow[];
+  if (rows.length === 0) return undefined;
+  if (rows.length > 1) throw new Error('CODE_AMBIGUOUS');
+  return rows[0];
+}
+
+/** Marks that a code is shared by more than one grade (the app has no single answer). */
+export function isCodeAmbiguous(db: DB, code: number): boolean {
+  const row = db.prepare('SELECT COUNT(*) AS n FROM students WHERE code=?').get(code) as { n: number };
+  return row.n > 1;
 }
 
 export function getStudentDetail(db: DB, settings: SettingsService, id: number, now: Date): StudentDetail {
@@ -320,7 +347,7 @@ export function getStudentDetail(db: DB, settings: SettingsService, id: number, 
 
   const attendance = db
     .prepare(
-      `SELECT a.id, a.session_id, ss.date, gr.name AS group_name, a.status, a.type, a.recorded_at
+      `SELECT a.id, a.session_id, ss.date, gr.name AS group_name, a.status, a.type, a.recorded_at, ss.notes AS session_note
        FROM attendances a JOIN sessions ss ON ss.id=a.session_id LEFT JOIN groups gr ON gr.id=ss.group_id
        WHERE a.student_id=? AND a.cancelled_at IS NULL
        ORDER BY ss.date DESC, a.id DESC LIMIT 60`,
@@ -333,6 +360,7 @@ export function getStudentDetail(db: DB, settings: SettingsService, id: number, 
     status: 'present' | 'absent' | 'late';
     type: 'regular' | 'makeup';
     recorded_at: string | null;
+    session_note: string | null;
   }[];
 
   const totals = db
@@ -350,8 +378,10 @@ export function getStudentDetail(db: DB, settings: SettingsService, id: number, 
 
   const payments = db
     .prepare(
-      `SELECT id, receipt_no, kind, period_month, amount_cents, status, created_at, note
-       FROM payments WHERE student_id=? ORDER BY id DESC LIMIT 40`,
+      `SELECT p.id, p.receipt_no, p.kind, p.period_month, p.amount_cents, p.status, p.created_at, p.note,
+              (SELECT h.name FROM handout_operations o JOIN handouts h ON h.id=o.handout_id
+                WHERE o.payment_id=p.id ORDER BY o.id LIMIT 1) AS handout_name
+       FROM payments p WHERE p.student_id=? ORDER BY p.id DESC LIMIT 40`,
     )
     .all(id) as {
     id: number;
@@ -362,6 +392,7 @@ export function getStudentDetail(db: DB, settings: SettingsService, id: number, 
     status: 'active' | 'cancelled';
     created_at: string;
     note: string | null;
+    handout_name: string | null;
   }[];
 
   const handoutOperations = db
@@ -382,11 +413,11 @@ export function getStudentDetail(db: DB, settings: SettingsService, id: number, 
 
   const exams = db
     .prepare(
-      `SELECT e.id, e.name, e.date, e.max_degree, sc.degree
+      `SELECT e.id, e.name, e.kind, e.date, e.max_degree, sc.degree
        FROM exam_scores sc JOIN exams e ON e.id=sc.exam_id
        WHERE sc.student_id=? ORDER BY e.date ASC`,
     )
-    .all(id) as { id: number; name: string; date: string; max_degree: number; degree: number }[];
+    .all(id) as { id: number; name: string; kind: 'exam' | 'daily' | 'weekly'; date: string; max_degree: number; degree: number }[];
 
   const monthlyRows = db
     .prepare(
@@ -411,6 +442,7 @@ export function getStudentDetail(db: DB, settings: SettingsService, id: number, 
       status: a.status,
       type: a.type,
       recordedAt: a.recorded_at,
+      sessionNote: a.session_note,
     })),
     attendanceRate: totalRecords > 0 ? Math.round((attendedCount / totalRecords) * 100) : null,
     attendedCount,
@@ -425,6 +457,7 @@ export function getStudentDetail(db: DB, settings: SettingsService, id: number, 
       status: p.status,
       createdAt: p.created_at,
       note: p.note,
+      handoutName: p.handout_name,
     })),
     handoutOperations: handoutOperations.map((o) => ({
       id: o.id,
@@ -438,6 +471,7 @@ export function getStudentDetail(db: DB, settings: SettingsService, id: number, 
     exams: exams.map((e) => ({
       id: e.id,
       name: e.name,
+      kind: e.kind,
       date: e.date,
       degree: e.degree,
       maxDegree: e.max_degree,
@@ -472,10 +506,225 @@ function validateStudentInput(db: DB, input: StudentInput): void {
   }
 }
 
-export function nextStudentCode(db: DB, settings: SettingsService): number {
+/**
+ * Owner report 4: the sequence lives in `meta['students.nextCode']` and only
+ * automatic creation advances it. Editing a code by hand (1..5 then 1002) no
+ * longer drags the next code to 1003 — the sequence continues at 6, skipping
+ * any code that is already taken.
+ */
+function metaValue(db: DB, key: string): number | null {
+  const row = db.prepare('SELECT value FROM meta WHERE key=?').get(key) as { value: string } | undefined;
+  if (!row) return null;
+  const value = Number(row.value);
+  return Number.isFinite(value) ? value : null;
+}
+
+function writeMeta(db: DB, key: string, value: number | string): void {
+  db.prepare("INSERT INTO meta (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key, String(value));
+}
+
+/**
+ * Owner request (2026-12-14): every grade numbers its students on its own, so
+ * «أولى ثانوي» can end at 200 while «ثانية ثانوي» starts again at 1 (or at the
+ * number in «رقم بداية الكود»). The counter key carries the grade; a student
+ * without a grade keeps the legacy key.
+ */
+export function codeCounterKey(gradeId: number | null): string {
+  return gradeId == null ? 'students.nextCode' : `students.nextCode.${gradeId}`;
+}
+
+/**
+ * Codes are assigned from the lowest free number at or above the configured
+ * start, inside the student's own grade. A permanently deleted student's code
+ * becomes free again in that grade and is handed to the next newcomer there
+ * (owner clarification, 2026-12-04) — only when it is actually reused is the
+ * anonymised row moved to a negative archive code, so its payments keep their
+ * link and no UNIQUE constraint is broken.
+ */
+export function nextStudentCode(db: DB, settings: SettingsService, gradeId: number | null = null): number {
   const start = settings.getNumber('students.codeStart') || 1001;
-  const max = (db.prepare('SELECT MAX(code) AS m FROM students').get() as { m: number | null }).m;
-  return max == null || max < start ? start : max + 1;
+  const counter = metaValue(db, codeCounterKey(gradeId));
+  let next = Math.max(counter ?? start, start);
+
+  const live =
+    gradeId == null
+      ? db.prepare('SELECT id FROM students WHERE code=? AND grade_id IS NULL AND deleted_at IS NULL')
+      : db.prepare('SELECT id FROM students WHERE code=? AND grade_id=? AND deleted_at IS NULL');
+  const archived =
+    gradeId == null
+      ? db.prepare('SELECT id FROM students WHERE code=? AND grade_id IS NULL AND deleted_at IS NOT NULL')
+      : db.prepare('SELECT id FROM students WHERE code=? AND grade_id=? AND deleted_at IS NOT NULL');
+  const archiveCode = db.prepare('UPDATE students SET code=? WHERE id=?');
+  const isTaken = (code: number): boolean => (gradeId == null ? live.get(code) : live.get(code, gradeId)) != null;
+  const archivedId = (code: number): number | null => {
+    const row = (gradeId == null ? archived.get(code) : archived.get(code, gradeId)) as { id: number } | undefined;
+    return row ? row.id : null;
+  };
+  let guard = 0;
+  while (guard < 200_000) {
+    if (isTaken(next)) {
+      next += 1;
+      guard += 1;
+      continue;
+    }
+    const recycled = archivedId(next);
+    if (recycled != null) {
+      // The deleted student keeps their history under a reserved negative code.
+      archiveCode.run(-(1_000_000_000 + recycled), recycled);
+    }
+    break;
+  }
+  writeMeta(db, codeCounterKey(gradeId), next + 1);
+  return next;
+}
+
+/** A permanent delete puts the freed code back at the front of that grade's queue. */
+function rewindCodeSequence(db: DB, freedCode: number, gradeId: number | null): void {
+  const key = codeCounterKey(gradeId);
+  const counter = metaValue(db, key);
+  if (counter == null || freedCode >= counter) return;
+  writeMeta(db, key, Math.max(1, freedCode));
+}
+
+/** Every per-grade counter that exists right now (used by reset and renumber). */
+function counterKeys(db: DB): string[] {
+  const rows = db
+    .prepare("SELECT key FROM meta WHERE key='students.nextCode' OR key LIKE 'students.nextCode.%'")
+    .all() as { key: string }[];
+  return rows.map((row) => row.key);
+}
+
+/**
+ * Owner report 4: changing «رقم بداية الكود» starts a new pattern for students
+ * created from now on. Existing codes are untouched and every code already in
+ * use (including a permanently deleted student's reserved code) is skipped.
+ * Existing students can be moved to the new pattern only by the explicit
+ * `renumberStudentCodes` action.
+ */
+export function applyStudentCodeStart(
+  db: DB,
+  start: number,
+  userId: number | null,
+  at: string,
+  reason: 'setting' | 'reset' = 'setting',
+): { before: number; nextCode: number } {
+  const keys = counterKeys(db);
+  const before = metaValue(db, keys[0] ?? 'students.nextCode') ?? start;
+  // Every grade starts again from the new number; a grade that gets its first
+  // student later starts from it too, because the key is created on demand.
+  for (const key of keys.length > 0 ? keys : ['students.nextCode']) writeMeta(db, key, start);
+  writeLog(db, {
+    action: 'students.codeStartChanged',
+    entity: 'settings',
+    entityId: 'students.codeStart',
+    details: { before, start, nextCode: start, counters: keys.length, reason },
+    userId,
+    at,
+  });
+  return { before, nextCode: start };
+}
+
+/**
+ * The explicit «بدء الترقيم من الرقم المحدد» action: keeps every stored code
+ * and only moves the counter for future students. Covers a start value that
+ * was saved before this repair, when a change cannot be detected any more.
+ */
+export function resetStudentCodeSequence(
+  db: DB,
+  settings: SettingsService,
+  actor: SessionUser,
+  now: Date,
+): { start: number; nextCode: number } {
+  const start = settings.getNumber('students.codeStart') || 1;
+  const result = applyStudentCodeStart(db, start, actor.id, toLocalISO(now), 'reset');
+  return { start, nextCode: result.nextCode };
+}
+
+/** Temporary codes used while renumbering so UNIQUE never sees two rows share
+ * a code mid-transaction; ids are unique so the negatives cannot collide. */
+const RENUMBER_TEMP_BASE = 1_000_000_000;
+
+/**
+ * Owner report 4 (second half): renumbers every non-deleted student on the
+ * current pattern (start, then consecutive), preserving a deleted student's
+ * reserved code. Admin only, logged with before/after, and the next automatic
+ * code continues after the last assigned one.
+ */
+export function renumberStudentCodes(
+  db: DB,
+  settings: SettingsService,
+  actor: SessionUser,
+  now: Date,
+): { renumbered: number; firstCode: number | null; lastCode: number | null; nextCode: number } {
+  if (actor.role !== 'admin') throw new Error('FORBIDDEN');
+  const start = settings.getNumber('students.codeStart') || 1;
+  // Per grade: each group of students is numbered from `start` again.
+  const rows = db
+    .prepare('SELECT id, code, grade_id FROM students WHERE deleted_at IS NULL ORDER BY grade_id IS NULL, grade_id, code, id')
+    .all() as { id: number; code: number; grade_id: number | null }[];
+  const at = toLocalISO(now);
+  let firstCode: number | null = null;
+  let lastCode: number | null = null;
+  db.transaction(() => {
+    const update = db.prepare('UPDATE students SET code=? WHERE id=?');
+    // Archived rows no longer hold a usable code: move them to their negative
+    // archive codes so the live students can be numbered 1..n without gaps and
+    // without breaking UNIQUE (owner clarification, C-061).
+    db.prepare('UPDATE students SET code = -(?+id) WHERE deleted_at IS NOT NULL').run(RENUMBER_TEMP_BASE);
+    // Move every renumbered row out of the way first: assigning in place could
+    // hit an old code that belongs to a later row.
+    for (const row of rows) update.run(-(RENUMBER_TEMP_BASE + row.id), row.id);
+    for (const key of counterKeys(db)) writeMeta(db, key, start);
+    const counters = new Map<string, number>();
+    for (const row of rows) {
+      const key = codeCounterKey(row.grade_id);
+      const candidate = counters.get(key) ?? start;
+      update.run(candidate, row.id);
+      counters.set(key, candidate + 1);
+      if (firstCode == null) firstCode = candidate;
+      lastCode = candidate;
+    }
+    for (const [key, next] of counters) writeMeta(db, key, next);
+    const nextCode = counters.values().next().value ?? start;
+    writeLog(db, {
+      action: 'students.renumberCodes',
+      entity: 'students',
+      entityId: null,
+      details: { start, renumbered: rows.length, firstCode, lastCode, nextCode, grades: counters.size },
+      userId: actor.id,
+      at,
+    });
+    return { nextCode };
+  })();
+  return { renumbered: rows.length, firstCode, lastCode, nextCode: start };
+}
+
+/**
+ * Owner reports 3 and 8: a coming session's saved roster is the WHOLE group at
+ * that moment, not only the students added after the session was generated.
+ * Writing the newcomer alone made the roster non-empty, so the session detail
+ * stopped falling back to the group and showed the newcomer only.
+ */
+export function fillUpcomingRosters(db: DB, groupId: number, today: string): number {
+  return db
+    .prepare(
+      `INSERT OR IGNORE INTO session_roster (session_id, student_id)
+       SELECT ss.id, a.student_id
+       FROM sessions ss
+       JOIN student_group_assignments a ON a.group_id=ss.group_id AND a.to_date IS NULL
+       JOIN students s ON s.id=a.student_id AND s.status='active' AND s.deleted_at IS NULL
+       WHERE ss.group_id=? AND ss.date >= ? AND ss.status='upcoming' AND ss.kind <> 'extra_open'`,
+    )
+    .run(groupId, today).changes;
+}
+
+function attachToUpcomingRosters(db: DB, groupId: number, studentId: number, today: string): void {
+  fillUpcomingRosters(db, groupId, today);
+  // A session already running keeps its snapshot, except for the newcomer.
+  db.prepare(
+    `INSERT OR IGNORE INTO session_roster (session_id, student_id)
+     SELECT id, ? FROM sessions WHERE group_id=? AND date >= ? AND status='running'`,
+  ).run(studentId, groupId, today);
 }
 
 export function createStudent(
@@ -491,7 +740,8 @@ export function createStudent(
   // the first-month rule) and the day buckets agree.
   const at = toLocalISO(now);
   const registeredAt = input.registeredAt ?? at;
-  const code = nextStudentCode(db, settings);
+  // Codes are per grade: the newcomer continues HIS grade's sequence only.
+  const code = nextStudentCode(db, settings, input.gradeId);
   let capacityWarning = false;
   const id = db.transaction(() => {
     if (input.groupId != null) {
@@ -532,6 +782,7 @@ export function createStudent(
         input.groupId,
         todayDateOnly(now),
       );
+      attachToUpcomingRosters(db, input.groupId, studentId, todayDateOnly(now));
     }
     writeLog(db, {
       action: 'students.create',
@@ -565,16 +816,22 @@ export function updateStudent(
     gradeId,
     groupId: input.groupId === undefined ? before.groupId : input.groupId,
   });
-  const at = now.toISOString();
+  const at = toLocalISO(now);
+  // A number belongs to its grade, so a move to another grade takes a new
+  // number from that grade. Keeping the old one could collide with a student
+  // who already holds it there, and the grade counters would drift.
+  const gradeChanged = input.gradeId != null && input.gradeId !== before.gradeId;
   db.transaction(() => {
     const nextName = input.name?.trim() ?? before.name;
+    const code = gradeChanged ? nextStudentCode(db, settings, gradeId) : before.code;
     db.prepare(
-      `UPDATE students SET name=?, name_normalized=?, phone=?, grade_id=?, notes=?, photo_path=? WHERE id=?`,
+      `UPDATE students SET name=?, name_normalized=?, phone=?, grade_id=?, code=?, notes=?, photo_path=? WHERE id=?`,
     ).run(
       nextName,
       normalizeArabic(nextName),
       input.phone === undefined ? before.phone : input.phone,
       input.gradeId ?? before.gradeId,
+      code,
       input.notes === undefined ? before.notes : input.notes,
       input.photoPath === undefined ? before.photoPath : input.photoPath,
       id,
@@ -589,13 +846,19 @@ export function updateStudent(
         ).n;
         if (count >= group.capacity && !overrideCapacity) throw new Error('CAPACITY_FULL');
         db.prepare('INSERT INTO student_group_assignments (student_id, group_id, from_date) VALUES (?,?,?)').run(id, input.groupId, today);
+        attachToUpcomingRosters(db, input.groupId, id, today);
       }
     }
     writeLog(db, {
       action: 'students.update',
       entity: 'students',
       entityId: id,
-      details: { before: { name: before.name, phone: before.phone, gradeId: before.gradeId, groupId: before.groupId }, after: input },
+      details: {
+        before: { name: before.name, phone: before.phone, gradeId: before.gradeId, groupId: before.groupId, code: before.code },
+        after: input,
+        codeBefore: before.code,
+        codeAfter: code,
+      },
       userId: actor.id,
       at,
     });
@@ -607,7 +870,7 @@ export function archiveStudent(db: DB, actor: SessionUser, id: number, reason: s
   if (reason.trim().length < 3) throw new Error('REASON_REQUIRED');
   const row = getStudentRow(db, id);
   if (!row) throw new Error('NOT_FOUND:student');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     db.prepare("UPDATE students SET status='archived', archived_at=?, archived_by=? WHERE id=?").run(at, actor.id, id);
     db.prepare('UPDATE student_group_assignments SET to_date=? WHERE student_id=? AND to_date IS NULL').run(todayDateOnly(now), id);
@@ -625,7 +888,7 @@ export function restoreStudent(db: DB, actor: SessionUser, id: number, reason: s
   const row = getStudentRow(db, id);
   if (!row) throw new Error('NOT_FOUND:student');
   if (row.status !== 'archived') throw new Error('NOT_ARCHIVED');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     db.prepare("UPDATE students SET status='active', archived_at=NULL, archived_by=NULL WHERE id=?").run(id);
     writeLog(db, {
@@ -661,7 +924,7 @@ export function setStudentBillingStart(
   if (!row) throw new Error('NOT_FOUND:student');
   if (row.status === 'archived') throw new Error('NOT_FOUND:student');
   if (row.first_month_locked_at) throw new Error('BILLING_START_LOCKED');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     db.prepare('UPDATE students SET billing_start_month=?, first_month_ratio_bp=?, first_month_method=? WHERE id=?').run(
       input.startMonth,
@@ -704,7 +967,7 @@ export function setStudentStatus(
       entityId: id,
       details: { before: row.status, after: status, reason: reason.trim() },
       userId: actor.id,
-      at: now.toISOString(),
+      at: toLocalISO(now),
     });
   })();
 }
@@ -744,7 +1007,7 @@ export function moveStudentsToGroup(
   }
 
   const today = todayDateOnly(now);
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     const close = db.prepare('UPDATE student_group_assignments SET to_date=? WHERE student_id=? AND to_date IS NULL');
     const insert = db.prepare('INSERT INTO student_group_assignments (student_id, group_id, from_date) VALUES (?,?,?)');
@@ -752,6 +1015,7 @@ export function moveStudentsToGroup(
       if (currentMembers.has(id)) continue;
       close.run(today, id);
       insert.run(id, groupId, today);
+      attachToUpcomingRosters(db, groupId, id, today);
     }
     writeLog(db, {
       action: 'students.moveGroup',
@@ -817,4 +1081,173 @@ export function paymentStateOf(db: DB, settings: SettingsService, studentId: num
 
 export function currentMonth(_db: DB): string {
   return monthKey(todayDateOnly(new Date()));
+}
+
+/**
+ * Owner report 5: a permanent delete the admin can perform. Financial rows
+ * (`payments`, `handout_operations`, `exemptions`) are KEPT and stay linked to
+ * the anonymised student, so revenue, receipts and reports never change and no
+ * orphan rows appear. Attendance, scores, roster entries and the photo go.
+ */
+export interface DeleteStudentResult {
+  code: number;
+  deletedAttendance: number;
+  deletedScores: number;
+  keptPayments: number;
+}
+
+/**
+ * B-B: a permanent delete must leave no trace of the student's identity in the
+ * audit trail. Every earlier log row is walked and the name (raw and
+ * normalised) plus the phone (as written and digits only) are replaced with
+ * the anonymised label, so a search of the database text finds none of them.
+ */
+function scrubStudentLogs(db: DB, secrets: string[], replacement: string): number {
+  const needles = [...new Set(secrets.map((value) => value.trim()).filter((value) => value.length >= 3))];
+  if (needles.length === 0) return 0;
+  const rows = db.prepare('SELECT id, details_json FROM logs WHERE details_json IS NOT NULL').all() as {
+    id: number;
+    details_json: string;
+  }[];
+  const scrub = (value: unknown): unknown => {
+    if (typeof value === 'string') {
+      let next = value;
+      for (const needle of needles) if (next.includes(needle)) next = next.split(needle).join(replacement);
+      return next;
+    }
+    if (Array.isArray(value)) return value.map((item) => scrub(item));
+    if (value && typeof value === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = scrub(item);
+      return out;
+    }
+    return value;
+  };
+  let changed = 0;
+  for (const row of rows) {
+    if (!needles.some((needle) => row.details_json.includes(needle))) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(row.details_json);
+    } catch {
+      continue;
+    }
+    const next = JSON.stringify(scrub(parsed));
+    if (next === row.details_json) continue;
+    db.prepare('UPDATE logs SET details_json=? WHERE id=?').run(next, row.id);
+    changed += 1;
+  }
+  return changed;
+}
+
+export function deleteStudent(
+  db: DB,
+  actor: SessionUser,
+  id: number,
+  input: { reason: string; confirmCode?: number | string | null },
+  now: Date,
+): DeleteStudentResult {
+  if (actor.role !== 'admin') throw new Error('FORBIDDEN');
+  if (input.reason.trim().length < 3) throw new Error('REASON_REQUIRED');
+  const row = getStudentRow(db, id);
+  if (!row || row.deleted_at) throw new Error('NOT_FOUND:student');
+  if (input.confirmCode != null && input.confirmCode !== '' && Number(input.confirmCode) !== row.code) {
+    throw new Error('CODE_MISMATCH');
+  }
+  const at = toLocalISO(now);
+  const today = todayDateOnly(now);
+  const anonymised = `طالب محذوف #${row.code}`;
+  return db.transaction(() => {
+    const attendance = db.prepare('DELETE FROM attendances WHERE student_id=?').run(id).changes;
+    const scores = db.prepare('DELETE FROM exam_scores WHERE student_id=?').run(id).changes;
+    db.prepare('DELETE FROM session_roster WHERE student_id=?').run(id);
+    db.prepare('UPDATE student_group_assignments SET to_date=? WHERE student_id=? AND to_date IS NULL').run(today, id);
+    const payments = (
+      db.prepare("SELECT COUNT(*) AS n FROM payments WHERE student_id=? AND status='active'").get(id) as { n: number }
+    ).n;
+    db.prepare(
+      `UPDATE students SET name=?, name_normalized=?, phone=NULL, notes=NULL, photo_path=NULL,
+         status='archived', archived_at=?, archived_by=?, deleted_at=?, deleted_by=? WHERE id=?`,
+    ).run(anonymised, normalizeArabic(anonymised), at, actor.id, at, actor.id, id);
+    // Owner clarification: the freed code returns to the queue. The counter
+    // rewinds to it, and the row itself moves to a negative archive code only
+    // if a newcomer actually takes that number again (`nextStudentCode`).
+    rewindCodeSequence(db, row.code, row.grade_id);
+    // B-B: the identity goes first — earlier log rows are scrubbed and the new
+    // delete row never carries the name, only the code and the counts.
+    const secrets = [row.name, normalizeArabic(row.name), row.phone ?? ''];
+    if (row.phone) secrets.push(row.phone.replace(/\D+/g, ''));
+    const scrubbedLogs = scrubStudentLogs(db, secrets, anonymised);
+    writeLog(db, {
+      action: 'students.delete',
+      entity: 'students',
+      entityId: id,
+      details: {
+        reason: input.reason.trim(),
+        code: row.code,
+        grade_id: row.grade_id,
+        anonymised,
+        attendanceDeleted: attendance,
+        scoresDeleted: scores,
+        paymentsKept: payments,
+        scrubbedLogs,
+      },
+      userId: actor.id,
+      at,
+    });
+    return { code: row.code, deletedAttendance: attendance, deletedScores: scores, keptPayments: payments };
+  })();
+}
+
+export interface GroupRosterRow {
+  id: number;
+  code: number;
+  name: string;
+  phone: string | null;
+  paymentState: PaymentState;
+  amountDueCents: number;
+  attendanceRate: number | null;
+}
+
+/** Owner report 3: the members of one group, so a new student is visible there. */
+export function groupRoster(
+  db: DB,
+  settings: SettingsService,
+  groupId: number,
+  now: Date,
+): GroupRosterRow[] {
+  const rows = db
+    .prepare(
+      `SELECT s.*, g.name AS grade_name, g.short_name AS grade_short_name
+       FROM students s JOIN student_group_assignments a ON a.student_id=s.id
+       LEFT JOIN grades g ON g.id=s.grade_id
+       WHERE a.group_id=? AND a.to_date IS NULL AND s.status='active' AND s.deleted_at IS NULL
+       ORDER BY s.code`,
+    )
+    .all(groupId) as StudentRow[];
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+  const ctx = loadPaymentContext(db, settings, ids);
+  const attendance = db
+    .prepare(
+      `SELECT student_id,
+              SUM(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) AS attended,
+              COUNT(*) AS total
+       FROM attendances WHERE cancelled_at IS NULL AND student_id IN (${ids.map(() => '?').join(',')})
+       GROUP BY student_id`,
+    )
+    .all(...ids) as { student_id: number; attended: number; total: number }[];
+  const rateMap = new Map(attendance.map((row) => [row.student_id, row.total > 0 ? Math.round((row.attended / row.total) * 100) : null]));
+  return rows.map((row) => {
+    const payment = statusForStudent(ctx, pricing(row), now);
+    return {
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      phone: row.phone,
+      paymentState: payment.state,
+      amountDueCents: payment.amountDueCents,
+      attendanceRate: rateMap.get(row.id) ?? null,
+    };
+  });
 }

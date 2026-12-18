@@ -87,7 +87,7 @@ export function App() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-app">
         <TitleBar />
-        <Logo variant="full" className="h-32 w-64 animate-pulse" />
+        <Logo variant="full" size="lg" className="animate-pulse" />
         <div className="text-xs text-ink-muted">جارٍ تجهيز نسق سنتر...</div>
       </div>
     );

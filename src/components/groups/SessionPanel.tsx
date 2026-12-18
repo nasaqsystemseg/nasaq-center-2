@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, CheckCircle2, ClipboardList, History, Info, PlayCircle, Settings2, Square, Users, XCircle } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ClipboardList, History, Info, PlayCircle, RefreshCcw, Settings2, Square, Users, XCircle } from 'lucide-react';
 import { SidePanel } from '@/components/ui/side-panel';
 import { Tabs } from '@/components/ui/tabs';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -48,6 +48,7 @@ export function SessionPanel({
   const [search, setSearch] = useState('');
   const [endOpen, setEndOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [reopenOpen, setReopenOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useAppStore((s) => s.toast);
   const canRegister = usePerm('attendance.register');
@@ -92,6 +93,7 @@ export function SessionPanel({
       toast('success', 'تم تنفيذ الإجراء بنجاح');
       setEndOpen(false);
       setCancelOpen(false);
+      setReopenOpen(false);
       if (settingBool('system.instantRefresh', true)) reload();
       onChanged();
     } catch (err) {
@@ -329,6 +331,17 @@ export function SessionPanel({
                   إلغاء الحصة
                 </Button>
               )}
+              {canCancel && data.status === 'cancelled' && (
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  data-testid="session-reopen"
+                  onClick={() => setReopenOpen(true)}
+                  icon={<RefreshCcw size={16} />}
+                >
+                  إعادة فتح الحصة
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -347,6 +360,14 @@ export function SessionPanel({
         title="إلغاء الحصة"
         label="سبب إلغاء الحصة"
         onConfirm={(reason) => void action('sessions.cancel', { id: data?.id, reason })}
+      />
+
+      <ReasonPopup
+        open={reopenOpen}
+        onClose={() => setReopenOpen(false)}
+        title="إعادة فتح الحصة"
+        label="سبب إعادة فتح الحصة"
+        onConfirm={(reason) => void action('sessions.reopen', { id: data?.id, reason })}
       />
     </SidePanel>
   );

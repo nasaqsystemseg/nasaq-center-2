@@ -69,8 +69,8 @@ describe('students.list — shortcut and phone edges', () => {
 
   it('finds a student by a digits-only phone number (B-033)', () => {
     createStudent(f.db, f.settings, f.admin, { name: 'هاتف رقمي', phone: '01012345678', gradeId: 1 }, AT);
-    expect(listStudents(f.db, f.settings, { q: '01012345678', canSearchPhone: true }, AT, []).items.map((s) => s.code)).toContain(1004);
-    expect(listStudents(f.db, f.settings, { q: '1234567', canSearchPhone: true }, AT, []).items.map((s) => s.code)).toContain(1004);
+    expect(listStudents(f.db, f.settings, { q: '01012345678', canSearchPhone: true }, AT, []).items.map((s) => s.code)).toContain(1003);
+    expect(listStudents(f.db, f.settings, { q: '1234567', canSearchPhone: true }, AT, []).items.map((s) => s.code)).toContain(1003);
     // Without phone-view permission a long number stays a code search and finds nothing.
     expect(listStudents(f.db, f.settings, { q: '01012345678' }, AT, []).total).toBe(0);
   });
@@ -97,10 +97,10 @@ describe('students.create — codes, capacity and logging', () => {
       AT,
     );
     expect(capacityWarning).toBe(false);
-    expect(student.code).toBe(1004);
+    expect(student.code).toBe(1003);
     const row = f.db.prepare('SELECT name_normalized FROM students WHERE id=?').get(student.id) as { name_normalized: string };
     expect(row.name_normalized).toBe('مني عبد الرحمن');
-    expect(list({ q: 'مني' }).items.map((s) => s.code)).toContain(1004);
+    expect(list({ q: 'مني' }).items.map((s) => s.code)).toContain(1003);
   });
 
   it('refuses a full group unless the caller overrides the capacity', () => {

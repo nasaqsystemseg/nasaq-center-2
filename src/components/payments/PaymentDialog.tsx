@@ -151,14 +151,26 @@ export function PaymentDialog({
     }
   };
 
-  const printReceipt = async () => {
+  const printReceipt = async (mode: 'print' | 'pdf') => {
     if (!result || result.paymentIds.length === 0) return;
     setPrinting(true);
     try {
-      const printed = await invoke<{ canceled: boolean; path: string | null }>('payments.printReceipt', {
+      const receipt = await invoke<{
+        canceled: boolean;
+        path: string | null;
+        printed: boolean;
+        failureReason: string | null;
+      }>('payments.printReceipt', {
         paymentId: result.paymentIds[0],
+        mode,
       });
-      if (!printed.canceled) toast('success', 'تم حفظ الإيصال للطباعة');
+      if (mode === 'pdf') {
+        if (!receipt.canceled) toast('success', 'تم حفظ الإيصال');
+        return;
+      }
+      if (receipt.printed) toast('success', 'تم إرسال الإيصال إلى الطابعة');
+      else if (!receipt.failureReason || /cancel/i.test(receipt.failureReason)) toast('info', 'أُلغيت الطباعة');
+      else toast('warning', `لم تتم الطباعة: ${receipt.failureReason}`);
     } catch (err) {
       toast('error', errorText(err));
     } finally {
@@ -198,9 +210,14 @@ export function PaymentDialog({
           {result.months.length > 0 && <div className="text-xs text-ink-muted">الأشهر: {result.months.map(monthLabel).join(' · ')}</div>}
           {result.sessionsCount > 0 && mode === 'per_session' && <div className="text-xs text-ink-muted">{result.sessionsCount} حصة</div>}
           {receiptEnabled && (
-            <Button className="mt-2" variant="secondary" loading={printing} onClick={() => void printReceipt()} data-testid="payment-print-receipt">
-              طباعة الإيصال
-            </Button>
+            <div className="mt-2 flex items-center gap-2">
+              <Button variant="secondary" loading={printing} onClick={() => void printReceipt('print')} data-testid="payment-print-receipt">
+                طباعة الإيصال
+              </Button>
+              <Button variant="ghost" loading={printing} onClick={() => void printReceipt('pdf')} data-testid="payment-receipt-pdf">
+                حفظ PDF
+              </Button>
+            </div>
           )}
           <Button className="mt-2" variant="secondary" onClick={onClose}>
             إغلاق
@@ -212,7 +229,9 @@ export function PaymentDialog({
             <>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-ink-body">عدد الأشهر</span>
-                <Stepper value={monthsCount} onChange={setMonthsCount} min={1} max={12} />
+                <div data-testid="payment-months">
+                  <Stepper value={monthsCount} onChange={setMonthsCount} min={1} max={12} />
+                </div>
               </div>
               <div className="rounded-[11px] border border-line">
                 <div className="grid grid-cols-4 gap-1.5 p-2">

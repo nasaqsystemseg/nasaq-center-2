@@ -14,3 +14,18 @@ jobs:
       - run: npm run visual
       - run: npm run visual:check
       - run: node scripts/progress.mjs
+  tz:
+    # B-H (phase 9): the suites must not assume the host clock is the centre zone.
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        zone: ['Africa/Cairo', 'UTC']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 'lts/*', cache: npm }
+      - run: npm ci
+      - run: npm run test
+        env: { TZ: '${{ matrix.zone }}' }
+      - run: npm run test:int
+        env: { TZ: '${{ matrix.zone }}' }

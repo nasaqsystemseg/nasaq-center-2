@@ -2,8 +2,9 @@ import type { DB } from '../db/connection';
 import type { SettingsService } from './settings';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
-import { addDays, isValidTime, timeToMinutes, todayDateOnly, weekdayKey } from '@shared/domain/time';
+import { addDays, isValidTime, timeToMinutes, todayDateOnly, toLocalISO, weekdayKey } from '@shared/domain/time';
 import { findScheduleConflict } from '@shared/domain/groups';
+import { fillUpcomingRosters } from './students';
 import type { Group } from '@shared/types';
 
 interface GroupRow {
@@ -115,7 +116,7 @@ function insertSessionsInRange(
      VALUES (?,?,?,?, 'regular', 0, 'upcoming', ?)`,
   );
   let created = 0;
-  const at = new Date().toISOString();
+  const at = toLocalISO(options.now ?? new Date());
   for (let cursor = startDate; cursor <= toDate; cursor = addDays(cursor, 1)) {
     const day = weekdayKey(cursor);
     if (offDays.includes(day)) continue;
@@ -149,24 +150,25 @@ export function generateSessionsForRange(
 
 /**
  * Deletes future placeholder sessions of a group that never happened: still
- * `upcoming`, regular, no attendance and no roster snapshot. Sessions that
- * started or carry attendance are never touched.
+ * `upcoming`, regular and without attendance. A roster row on an upcoming
+ * session is a pre-filled name list, not a history snapshot (starting the
+ * session sets `status='running'`), so it must not keep a removed day alive
+ * after the group's days change.
  */
 function removeEmptyUpcomingSessions(db: DB, groupId: number, today: string): number {
-  const result = db
-    .prepare(
-      `DELETE FROM sessions
-        WHERE group_id=? AND status='upcoming' AND kind='regular' AND date >= ?
-          AND NOT EXISTS (SELECT 1 FROM attendances a WHERE a.session_id=sessions.id)
-          AND NOT EXISTS (SELECT 1 FROM session_roster r WHERE r.session_id=sessions.id)`,
-    )
-    .run(groupId, today);
+  const target = `SELECT id FROM sessions
+    WHERE group_id=? AND status='upcoming' AND kind='regular' AND date >= ?
+      AND NOT EXISTS (SELECT 1 FROM attendances a WHERE a.session_id=sessions.id)`;
+  // `session_roster` has a plain foreign key, so its rows go first: a pre-filled
+  // roster on an upcoming session must not block the day/time reconciliation.
+  db.prepare(`DELETE FROM session_roster WHERE session_id IN (${target})`).run(groupId, today);
+  const result = db.prepare(`DELETE FROM sessions WHERE id IN (${target})`).run(groupId, today);
   return result.changes;
 }
 
 export function createGroup(db: DB, settings: SettingsService, actor: SessionUser, input: GroupInput, now: Date): Group {
   validateGroupInput(db, input, settings);
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   const today = todayDateOnly(now);
   const id = db.transaction(() => {
     const result = db
@@ -201,13 +203,16 @@ export function updateGroup(db: DB, settings: SettingsService, actor: SessionUse
     ).run(merged.name.trim(), merged.gradeId, JSON.stringify(merged.days), merged.startTime, merged.endTime, merged.capacity, id);
     const removed = removeEmptyUpcomingSessions(db, id, today);
     const created = insertSessionsInRange(db, settings, today, addDays(today, 28), { now, groupId: id });
+    // The regenerated sessions must start with the whole current group, not an
+    // empty list (owner report 3).
+    fillUpcomingRosters(db, id, today);
     writeLog(db, {
       action: 'groups.update',
       entity: 'groups',
       entityId: id,
       details: { before, after: merged, sessionsRemoved: removed, sessionsCreated: created },
       userId: actor.id,
-      at: now.toISOString(),
+      at: toLocalISO(now),
     });
   })();
   return getGroup(db, id)!;
@@ -227,7 +232,7 @@ export function archiveGroup(db: DB, actor: SessionUser, id: number, now: Date):
       entityId: id,
       details: { sessionsRemoved: removed },
       userId: actor.id,
-      at: now.toISOString(),
+      at: toLocalISO(now),
     });
   })();
 }
@@ -241,5 +246,9 @@ export function ensureSessionsForDate(db: DB, settings: SettingsService, date: s
 /** Keeps the schedule filled for the next `days` days (startup and daily use). */
 export function ensureSessionsAhead(db: DB, settings: SettingsService, now: Date = new Date(), days = 28): number {
   const today = todayDateOnly(now);
-  return generateSessionsForRange(db, settings, today, addDays(today, days), { now });
+  const created = generateSessionsForRange(db, settings, today, addDays(today, days), { now });
+  // Heals databases whose coming sessions hold a partial roster (created by an
+  // older build that added only the newcomer).
+  for (const group of listGroups(db)) fillUpcomingRosters(db, group.id, today);
+  return created;
 }

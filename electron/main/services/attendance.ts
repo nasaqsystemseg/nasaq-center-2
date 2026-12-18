@@ -27,6 +27,29 @@ export interface StudentCard {
   warnings: string[];
 }
 
+/**
+ * Codes are unique inside a grade, so a scan resolves the student through the
+ * grade of the session's group. An open session has no group; a code that two
+ * grades share is refused there (`CODE_AMBIGUOUS`).
+ */
+function sessionGradeId(db: DB, sessionId: number): number | null {
+  const row = db
+    .prepare('SELECT g.grade_id AS gradeId FROM sessions ss LEFT JOIN groups g ON g.id=ss.group_id WHERE ss.id=?')
+    .get(sessionId) as { gradeId: number | null } | undefined;
+  return row?.gradeId ?? null;
+}
+
+/**
+ * The session grade answers first, so his own student always wins. A makeup
+ * visitor from another grade still resolves when that number is unique there;
+ * a number two other grades share is refused instead of guessed.
+ */
+function findStudentForSession(db: DB, code: number, sessionId: number) {
+  const gradeId = sessionGradeId(db, sessionId);
+  if (gradeId == null) return findStudentByCode(db, code);
+  return findStudentByCode(db, code, gradeId) ?? findStudentByCode(db, code, null);
+}
+
 export function getSessionStudentCard(
   db: DB,
   settings: SettingsService,
@@ -34,13 +57,13 @@ export function getSessionStudentCard(
   code: number,
   now: Date,
 ): StudentCard | null {
-  const student = findStudentByCode(db, code);
-  if (!student) return null;
-  if (student.status === 'archived') throw new Error('NOT_FOUND:student');
   const session = db.prepare('SELECT group_id, kind, no_roster FROM sessions WHERE id=?').get(sessionId) as
     | { group_id: number | null; kind: string; no_roster: number }
     | undefined;
   if (!session) throw new Error('NOT_FOUND:session');
+  const student = findStudentForSession(db, code, sessionId);
+  if (!student) return null;
+  if (student.status === 'archived') throw new Error('NOT_FOUND:student');
   const roster = db.prepare('SELECT 1 FROM session_roster WHERE session_id=? AND student_id=?').get(sessionId, student.id);
   const inGroup = session.group_id != null && student.group_id === session.group_id;
   const inSession = session.kind === 'extra_open' ? true : !!roster || inGroup;
@@ -105,13 +128,13 @@ export function registerAttendance(
   const makeupEnabled = settings.getBool('attendance.makeupEnabled');
   if (input.late && !allowLate) throw new Error('LATE_NOT_ALLOWED');
   if (input.makeup && !makeupEnabled) throw new Error('MAKEUP_DISABLED');
-  const student = findStudentByCode(db, input.code);
-  if (!student) throw new Error('INVALID_STUDENT');
-  if (student.status === 'archived') throw new Error('NOT_FOUND:student');
   const session = db.prepare('SELECT * FROM sessions WHERE id=?').get(input.sessionId) as
     | { id: number; status: SessionListItem['status']; group_id: number | null; kind: string; no_roster: number }
     | undefined;
   if (!session) throw new Error('NOT_FOUND:session');
+  const student = findStudentForSession(db, input.code, input.sessionId);
+  if (!student) throw new Error('INVALID_STUDENT');
+  if (student.status === 'archived') throw new Error('NOT_FOUND:student');
   if (session.status === 'finished') throw new Error('SESSION_FINISHED');
   if (session.status === 'cancelled') throw new Error('SESSION_CANCELLED');
 
@@ -143,7 +166,7 @@ export function registerAttendance(
   }
 
   const at = toLocalISO(now);
-  const iso = now.toISOString();
+  const iso = toLocalISO(now);
   let attendanceId = 0;
   db.transaction(() => {
     const existing = db
@@ -208,7 +231,7 @@ export function updateAttendance(
   if (changes.type === 'makeup' && !row.session_id) throw new Error('INVALID_INPUT');
   if (changes.status === 'late' && !settings.getBool('attendance.allowLate')) throw new Error('LATE_NOT_ALLOWED');
   if (changes.type === 'makeup' && !settings.getBool('attendance.makeupEnabled')) throw new Error('MAKEUP_DISABLED');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     db.prepare('UPDATE attendances SET status=COALESCE(?,status), type=COALESCE(?,type) WHERE id=?').run(
       changes.status ?? null,
@@ -247,7 +270,7 @@ export function addAttendanceToFinished(
   if (session.status !== 'finished' && session.status !== 'running') throw new Error('SESSION_NOT_RUNNING');
   if (input.status === 'late' && !settings.getBool('attendance.allowLate')) throw new Error('LATE_NOT_ALLOWED');
   if (input.type === 'makeup' && !settings.getBool('attendance.makeupEnabled')) throw new Error('MAKEUP_DISABLED');
-  const student = findStudentByCode(db, input.code);
+  const student = findStudentForSession(db, input.code, input.sessionId);
   if (!student) throw new Error('INVALID_STUDENT');
   const existing = db
     .prepare('SELECT id, auto_generated, status, type FROM attendances WHERE session_id=? AND student_id=? AND cancelled_at IS NULL')
@@ -258,7 +281,7 @@ export function addAttendanceToFinished(
   // session ended is only a placeholder, so «إضافة تسجيل» fixes it in place.
   if (existing && existing.auto_generated !== 1) throw new Error('DUPLICATE:attendance');
   const at = toLocalISO(now);
-  const iso = now.toISOString();
+  const iso = toLocalISO(now);
   const status = input.status ?? 'present';
   const type = input.type ?? 'regular';
   let id = 0;
@@ -314,7 +337,7 @@ export function cancelAttendance(
     | { id: number; session_id: number; student_id: number; status: string; type: string }
     | undefined;
   if (!row) throw new Error('NOT_FOUND:attendance');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     db.prepare('UPDATE attendances SET cancelled_at=?, cancelled_by=?, cancel_reason=? WHERE id=?').run(at, actor.id, reason.trim(), attendanceId);
     writeLog(db, {

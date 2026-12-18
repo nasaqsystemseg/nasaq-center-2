@@ -9,7 +9,7 @@ import {
   IMPORT_ROW_LIMIT,
   type StudentImportPayload,
 } from './studentImport';
-import { listStudents } from './students';
+import { createStudent, listStudents } from './students';
 
 let f: Fixture;
 
@@ -205,9 +205,12 @@ describe('student import — commit', () => {
       ['كريم سمير', '', '2ث', '', '', ''],
     ]);
     const result = await commitStudentImport(f.db, f.settings, f.admin, payload, AT);
-    expect(result).toEqual({ imported: 2, firstCode: 1004, lastCode: 1005 });
+    // Each imported row continues the sequence of its own grade (owner request).
+    expect(result).toEqual({ imported: 2, firstCode: 1003, lastCode: 1001 });
 
-    const rows = f.db.prepare('SELECT code, name, phone, grade_id, notes, registered_at FROM students ORDER BY code DESC LIMIT 2').all() as {
+    const rows = f.db
+      .prepare('SELECT code, name, phone, grade_id, notes, registered_at FROM students WHERE name IN (?, ?)')
+      .all('ياسمين علي', 'كريم سمير') as {
       code: number;
       name: string;
       phone: string | null;
@@ -215,21 +218,23 @@ describe('student import — commit', () => {
       notes: string | null;
       registered_at: string;
     }[];
-    expect(rows.map((row) => row.code)).toEqual([1005, 1004]);
-    expect(rows[1]?.name).toBe('ياسمين علي');
-    expect(rows[1]?.phone).toBe('01055556666');
-    expect(rows[1]?.notes).toBe('ملاحظة');
-    expect(rows[1]?.registered_at.startsWith('2026-01-10')).toBe(true);
-    expect(rows[0]?.grade_id).toBe(2);
+    const byName = new Map(rows.map((row) => [row.name, row]));
+    // Grade 1 already holds 1001 and 1002; grade 2 holds 1003.
+    expect(byName.get('ياسمين علي')?.code).toBe(1003);
+    expect(byName.get('كريم سمير')?.code).toBe(1001);
+    expect(byName.get('ياسمين علي')?.phone).toBe('01055556666');
+    expect(byName.get('ياسمين علي')?.notes).toBe('ملاحظة');
+    expect(byName.get('ياسمين علي')?.registered_at.startsWith('2026-01-10')).toBe(true);
+    expect(byName.get('كريم سمير')?.grade_id).toBe(2);
 
     const assignment = f.db
-      .prepare('SELECT group_id FROM student_group_assignments WHERE student_id=(SELECT id FROM students WHERE code=1004) AND to_date IS NULL')
+      .prepare('SELECT group_id FROM student_group_assignments WHERE student_id=(SELECT id FROM students WHERE code=1003 AND grade_id=1) AND to_date IS NULL')
       .get() as { group_id: number };
     expect(assignment.group_id).toBe(1);
 
     const logs = importLogs();
     expect(logs).toHaveLength(1);
-    expect(JSON.parse(logs[0]!.details_json)).toMatchObject({ fileName: 'students.csv', rows: 2, firstCode: 1004, lastCode: 1005 });
+    expect(JSON.parse(logs[0]!.details_json)).toMatchObject({ fileName: 'students.csv', rows: 2, firstCode: 1003, lastCode: 1001 });
 
     const all = listStudents(f.db, f.settings, { status: 'all', pageSize: 200 }, AT);
     expect(all.total).toBe(5);
@@ -260,5 +265,34 @@ describe('student import — commit', () => {
         AT,
       ),
     ).rejects.toThrow('IMPORT_HAS_ERRORS');
+  });
+});
+
+describe('student import — codes are numbered per grade (owner request)', () => {
+  it('continues each grade on its own even when the rows interleave', async () => {
+    f.settings.update({ 'students.codeStart': 1 }, f.admin.id);
+    const payload = base([
+      ['صف أول أ', '', 'الصف الأول الثانوي', 'مجموعة 1', '', ''],
+      ['صف تاني أ', '', '2ث', '', '', ''],
+      ['صف أول ب', '', 'الصف الأول الثانوي', '', '', ''],
+      ['صف تاني ب', '', '2ث', '', '', ''],
+    ]);
+    const result = await commitStudentImport(f.db, f.settings, f.admin, payload, AT);
+    expect(result.imported).toBe(4);
+
+    const rows = f.db
+      .prepare('SELECT name, code, grade_id FROM students WHERE name LIKE ? ORDER BY name')
+      .all('صف %') as { name: string; code: number; grade_id: number }[];
+    const byName = new Map(rows.map((row) => [row.name, row]));
+    // Grade 1 and grade 2 each start at 1 and continue 2 inside their own grade.
+    expect(byName.get('صف أول أ')?.code).toBe(1);
+    expect(byName.get('صف أول ب')?.code).toBe(2);
+    expect(byName.get('صف تاني أ')?.code).toBe(1);
+    expect(byName.get('صف تاني ب')?.code).toBe(2);
+    expect(byName.get('صف أول أ')?.grade_id).not.toBe(byName.get('صف تاني أ')?.grade_id);
+
+    // A student created by hand afterwards continues the same sequence.
+    const next = createStudent(f.db, f.settings, f.admin, { name: 'طالب بعد الاستيراد', gradeId: 2 }, AT);
+    expect(next.student.code).toBe(3);
   });
 });

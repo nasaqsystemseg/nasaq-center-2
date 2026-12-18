@@ -1,12 +1,26 @@
 import type { ReactNode } from 'react';
 
-export function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label?: ReactNode }) {
+export function Switch({
+  checked,
+  onChange,
+  disabled,
+  label,
+  ariaLabel,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+  label?: ReactNode;
+  /** Required when the visible text lives outside this component. */
+  ariaLabel?: string;
+}) {
   return (
     <label className={`flex cursor-pointer items-center gap-2 text-sm text-ink-body ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? 'bg-primary-600' : 'bg-neutral-border'}`}

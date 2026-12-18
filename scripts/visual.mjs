@@ -173,6 +173,21 @@ async function capture(page, name, { dark, compare, scale }) {
   const file = path.join(OUT, `${name}${suffix}.png`);
   await page.screenshot({ path: file, animations: 'disabled' });
   console.log(`captured ${path.relative(ROOT, file)}`);
+  // A screen that needs scrolling hides controls below the fold: report it.
+  // The app scrolls inside <main> (AppShell), not the document, so measure both.
+  const scroll = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    return {
+      documentHeight: document.documentElement.scrollHeight,
+      viewport: window.innerHeight,
+      mainClient: main?.clientHeight ?? null,
+      mainScroll: main?.scrollHeight ?? null,
+    };
+  });
+  const mainOverflow = scroll.mainScroll != null && scroll.mainClient != null && scroll.mainScroll > scroll.mainClient + 1;
+  console.log(
+    `[visual] ${name}${suffix} doc=${scroll.documentHeight}/${scroll.viewport} main=${scroll.mainScroll ?? '?'}/${scroll.mainClient ?? '?'}${mainOverflow ? ' MAIN-OVERFLOW' : ''}`,
+  );
   const ref = SCREENS[name].ref;
   // Dark captures are reviewed by eye; the references are light-mode images.
   if (!compare || dark || !ref || scale !== 1) return null;

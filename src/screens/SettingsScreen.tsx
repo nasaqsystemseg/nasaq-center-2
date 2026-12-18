@@ -196,6 +196,10 @@ export function SettingsScreen() {
   const [gradeBusy, setGradeBusy] = useState(false);
   // Deposit money is stored in piasters; the field keeps the raw text so typing "12." is not reverted.
   const [depositFixed, setDepositFixed] = useState('');
+  // Owner report 4: apply the code start to future students, and optionally
+  // renumber the current ones, as two separate confirmed actions.
+  const [codeAction, setCodeAction] = useState<'reset' | 'renumber' | null>(null);
+  const [codeBusy, setCodeBusy] = useState(false);
 
   const { data: settings, loading } = useQuery<Draft>('settings.get');
   const { data: users, reload: reloadUsers } = useQuery<UserRow[]>('users.list', undefined, [], canUsers);
@@ -258,6 +262,39 @@ export function SettingsScreen() {
     setDraft(baseline);
     setDepositFixed(String(num(baseline['handouts.depositFixedCents'], 5000) / 100));
     toast('info', 'تم إلغاء التغييرات غير المحفوظة');
+  };
+
+  const applyCodeSequence = async () => {
+    setCodeBusy(true);
+    try {
+      const result = await invoke<{ start: number; nextCode: number }>('students.resetCodeSequence');
+      toast('success', `ابدأ كود الطلاب الجدد من ${result.start} — أول كود متاح ${result.nextCode}`);
+      setCodeAction(null);
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setCodeBusy(false);
+    }
+  };
+
+  const renumberCodes = async () => {
+    setCodeBusy(true);
+    try {
+      const result = await invoke<{ renumbered: number; firstCode: number | null; lastCode: number | null; nextCode: number }>(
+        'students.renumberCodes',
+      );
+      toast(
+        'success',
+        result.renumbered === 0
+          ? 'لا يوجد طلاب نشطون لإعادة ترقيمهم'
+          : `أُعيد ترقيم ${result.renumbered} طالبًا داخل كل صف بدءًا من ${result.firstCode}`,
+      );
+      setCodeAction(null);
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setCodeBusy(false);
+    }
   };
 
   const uploadLogo = async () => {
@@ -924,14 +961,40 @@ export function SettingsScreen() {
               {tab === 'students' && (
                 <Section title="الطلاب والكود">
                   <div className="grid grid-cols-2 gap-3">
-                    <Input label="رقم بداية الكود" type="number" value={String(num(draft['students.codeStart'], 1001))} onChange={(e) => set('students.codeStart', Number(e.target.value))} className="num" />
+                    <Input label="رقم بداية الكود (لكل صف)" type="number" value={String(num(draft['students.codeStart'], 1001))} onChange={(e) => set('students.codeStart', Number(e.target.value))} className="num" />
                     <Input label="عدد أرقام الكود" type="number" min={1} max={8} value={String(num(draft['students.codeDigits'], 4))} onChange={(e) => set('students.codeDigits', Number(e.target.value))} className="num" />
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[12px] text-ink-body">منع تكرار الكود</span>
                     <Chip size="sm" color="success">مفعّل دائمًا</Chip>
                   </div>
-                  <Banner tone="info">الكود يُولَّد تلقائيًا عند إضافة الطالب ويبدأ من رقم البداية. لا يمكن أن يتكرر كود طالبين.</Banner>
+                  <Banner tone="info">
+                    كل صف دراسي يرقّم طلابه بنفسه: إذا وصلت «أولى ثانوي» إلى 200 يبدأ أول طالب في «ثانية ثانوي» من رقم البداية.
+                    تغيير رقم البداية يسري على الطلاب الجدد فقط، ولا يغيّر أكواد الطلاب الحاليين. «عدد الأرقام» يتحكم في شكل الطباعة واللصق.
+                  </Banner>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      data-testid="code-reset-sequence"
+                      disabled={!canManage || codeBusy || changedKeys.includes('students.codeStart')}
+                      onClick={() => setCodeAction('reset')}
+                    >
+                      بدء الترقيم من الرقم المحدد
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      data-testid="code-renumber"
+                      disabled={!canManage || codeBusy || changedKeys.includes('students.codeStart')}
+                      onClick={() => setCodeAction('renumber')}
+                    >
+                      إعادة ترقيم الطلاب الحاليين
+                    </Button>
+                    {changedKeys.includes('students.codeStart') && (
+                      <span className="text-[10px] font-semibold text-warning">احفظ رقم البداية أولًا ثم طبّقه.</span>
+                    )}
+                  </div>
                 </Section>
               )}
 
@@ -978,6 +1041,11 @@ export function SettingsScreen() {
                       <Input label="بدء الاستحقاق بعد يوم" type="number" min={1} max={28} value={String(num(draft['collection.startAfterDay'], 15))} onChange={(e) => set('collection.startAfterDay', Number(e.target.value))} className="num" />
                     </div>
                     <SwitchRow label="تسجيل الدفع من الحضور" checked={bool(draft['collection.payFromAttendance'], true)} onChange={(v) => set('collection.payFromAttendance', v)} />
+                    <SwitchRow
+                      label="أزرار العمليات بجانب الكيباد"
+                      checked={bool(draft['collection.operationButtons'], true)}
+                      onChange={(v) => set('collection.operationButtons', v)}
+                    />
                     <SwitchRow label="طباعة الإيصال" checked={bool(draft['collection.printReceipt'])} onChange={(v) => set('collection.printReceipt', v)} />
                   </Section>
                   <Section title="الإعفاء وحجز المذكرات">
@@ -1297,6 +1365,18 @@ export function SettingsScreen() {
                     <Input label="حد اللون الأخضر %" type="number" min={1} max={100} value={String(num(draft['exams.greenAtLeastPct'], 85))} onChange={(e) => set('exams.greenAtLeastPct', Number(e.target.value))} className="num" />
                   </div>
                   <Banner tone="info">تُستخدم هذه القيم في شرائح توزيع الدرجات وتقييم الامتحانات.</Banner>
+                  <Section title="المتابعات">
+                    <Input
+                      label="الدرجة العظمى الافتراضية للمتابعة"
+                      type="number"
+                      min={1}
+                      max={1000}
+                      value={String(num(draft['followups.defaultMaxDegree'], 10))}
+                      onChange={(e) => set('followups.defaultMaxDegree', Number(e.target.value))}
+                      className="num"
+                    />
+                    <Banner tone="info">تُستخدم كقيمة مبدئية في نافذة إنشاء المتابعة اليومية أو الأسبوعية.</Banner>
+                  </Section>
                 </Section>
               )}
 
@@ -1309,6 +1389,14 @@ export function SettingsScreen() {
                       <Input label="حد خطر حضور المجموعة %" type="number" min={0} max={100} value={String(num(draft['analytics.riskAttendancePercent'], 70))} onChange={(e) => set('analytics.riskAttendancePercent', Number(e.target.value))} className="num" />
                       <Input label="نقاط التراجع" type="number" min={1} max={100} value={String(num(draft['analytics.declinePoints'], 10))} onChange={(e) => set('analytics.declinePoints', Number(e.target.value))} className="num" />
                     </div>
+                    <div className="mt-3 text-[10px] font-semibold text-ink-muted">توزيع جزء الدرجات بين الامتحانات والمتابعات</div>
+                    <div className="mt-1.5 grid grid-cols-2 gap-3">
+                      <Input label="نسبة الامتحانات من الدرجات %" type="number" min={0} max={100} value={String(num(draft['analytics.examsShare'], 60))} onChange={(e) => set('analytics.examsShare', Number(e.target.value))} className="num" />
+                      <Input label="نسبة المتابعات من الدرجات %" type="number" min={0} max={100} value={String(num(draft['analytics.followupsShare'], 40))} onChange={(e) => set('analytics.followupsShare', Number(e.target.value))} className="num" />
+                      <Input label="نسبة المتابعة اليومية %" type="number" min={0} max={100} value={String(num(draft['analytics.dailyShare'], 50))} onChange={(e) => set('analytics.dailyShare', Number(e.target.value))} className="num" />
+                      <Input label="نسبة المتابعة الأسبوعية %" type="number" min={0} max={100} value={String(num(draft['analytics.weeklyShare'], 50))} onChange={(e) => set('analytics.weeklyShare', Number(e.target.value))} className="num" />
+                    </div>
+                    <Banner tone="info">تُطبَّع النسب تلقائيًا عند حساب Score، فمجموع 100 ليس شرطًا. وإن لم توجد متابعات تبقى درجات الامتحانات كما هي.</Banner>
                   </Section>
                   <Section title="أنواع التنبيهات">
                     <SwitchRow label="تنبيهات الدفع" checked={bool(draft['alerts.payment'], true)} onChange={(v) => set('alerts.payment', v)} />
@@ -1631,6 +1719,37 @@ export function SettingsScreen() {
       </Popup>
 
       <Popup
+        open={codeAction != null}
+        onClose={() => setCodeAction(null)}
+        title={codeAction === 'renumber' ? 'إعادة ترقيم الطلاب الحاليين' : 'بدء الترقيم من الرقم المحدد'}
+        confirmLabel={codeAction === 'renumber' ? 'إعادة الترقيم الآن' : 'بدء الترقيم'}
+        danger={codeAction === 'renumber'}
+        onConfirm={() => void (codeAction === 'renumber' ? renumberCodes() : applyCodeSequence())}
+        loading={codeBusy}
+        width={500}
+      >
+        <div className="flex flex-col gap-2 text-xs leading-6 text-ink-body">
+          {codeAction === 'renumber' ? (
+            <>
+              <Banner tone="danger">
+                سيُعاد ترقيم كل الطلاب الحاليين داخل كل صف بالتسلسل بدءًا من {String(num(draft['students.codeStart'], 1001))}.
+                تُحدَّث أكواد الطلاب والأرشيف. لا يمكن التراجع إلا من نسخة احتياطية.
+              </Banner>
+              <p>العملية تُسجَّل في سجل العمليات، ولا تغيّر أي بيانات أخرى (الحضور، المدفوعات، الدرجات).</p>
+            </>
+          ) : (
+            <>
+              <p>
+                سيبدأ كود الطلاب الجدد في كل صف من <b className="num">{String(num(draft['students.codeStart'], 1001))}</b> مع تخطي أي كود
+                مستخدم في نفس الصف، ويعود كود الطالب المحذوف متاحًا لأول طالب جديد في صفه. أكواد الطلاب الحاليين لن تتغير.
+              </p>
+              <p>استخدم «إعادة ترقيم الطلاب الحاليين» فقط إذا أردت نقلهم إلى النمط الجديد أيضًا.</p>
+            </>
+          )}
+        </div>
+      </Popup>
+
+      <Popup
         open={resetDataOpen}
         onClose={() => setResetDataOpen(false)}
         title="تصفير بيانات التشغيل"
@@ -1734,7 +1853,7 @@ function SwitchRow({ label, checked, onChange }: { label: string; checked: boole
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-[12px] text-ink-body">{label}</span>
-      <Switch checked={checked} onChange={onChange} />
+      <Switch checked={checked} onChange={onChange} ariaLabel={label} />
     </div>
   );
 }

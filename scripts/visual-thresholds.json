@@ -1,6 +1,10 @@
 {
   "default": 0.08,
   "exceptions": {
+    "dashboard": {
+      "limit": 0.09,
+      "reason": "v1.4.6/1.4.7: the owner replaced the NASAQ wordmark with the new logo (cut-out mark on light surfaces, tile in dark) in the sidebar, title bar and boot screen. Reference s02 still draws the old text wordmark, so the brand areas differ by 8.11%; layout, cards and demo data match. Headroom stays at 1%."
+    },
     "barcode": {
       "limit": 0.12,
       "reason": "T-118 investigation: reference s15 is drawn without the persistent sidebar required by SPEC §1 item 15 (DV-002), so every element shifts horizontally; the rest of the diff is demo data and barcode module patterns. Card grid, print panel and controls match. Kept as the only screen above 8%."

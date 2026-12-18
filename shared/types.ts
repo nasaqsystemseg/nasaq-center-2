@@ -80,6 +80,8 @@ export interface StudentDetail extends StudentListItem {
     status: 'present' | 'absent' | 'late';
     type: 'regular' | 'makeup';
     recordedAt: string | null;
+    /** The session's note, when one was written (what was explained / homework). */
+    sessionNote: string | null;
   }[];
   attendanceRate: number | null;
   attendedCount: number;
@@ -94,6 +96,8 @@ export interface StudentDetail extends StudentListItem {
     status: 'active' | 'cancelled';
     createdAt: string;
     note: string | null;
+    /** The paid handout's name, so «دفع مذكرة» is never shown without it. */
+    handoutName: string | null;
   }[];
   handoutOperations: {
     id: number;
@@ -107,6 +111,7 @@ export interface StudentDetail extends StudentListItem {
   exams: {
     id: number;
     name: string;
+    kind: 'exam' | 'daily' | 'weekly';
     date: string;
     degree: number;
     maxDegree: number;
@@ -131,6 +136,8 @@ export interface SessionListItem {
   absentCount: number;
   makeupCount: number;
   cancelReason: string | null;
+  /** Free-text session note (what was explained / homework), migration 12. */
+  notes: string | null;
   startedAt: string | null;
   endedAt: string | null;
 }
@@ -206,9 +213,13 @@ export interface HandoutOperationRow {
   lateReserve: boolean;
 }
 
+export type ExamKind = 'exam' | 'daily' | 'weekly';
+
 export interface ExamRow {
   id: number;
   name: string;
+  /** 'exam' for every row created before follow-ups existed. */
+  kind: ExamKind;
   gradeId: number;
   gradeName: string;
   groupId: number | null;
@@ -216,6 +227,8 @@ export interface ExamRow {
   maxDegree: number;
   passDegree: number | null;
   date: string;
+  /** Optional time of day (HH:MM); null means the record lasts the whole date. */
+  time: string | null;
   createdAt: string;
   studentsCount: number;
   enteredCount: number;

@@ -41,6 +41,8 @@ interface PaymentStatusData {
   /** N-06: unpaid past months that block a clean «paid» status. */
   arrearsMonths?: number;
   arrears?: string[];
+  /** Money already recorded per month, so a partial payment shows only the rest. */
+  paidByMonth?: Record<string, number>;
 }
 
 interface MonthsData {
@@ -74,8 +76,12 @@ export function CollectionScreen() {
   const canHandout = usePerm('handouts.reserve');
   const keypadEnabled = useSettingBool('attendance.keypadEnabled', true);
   const exemptionEnabled = useSettingBool('collection.exemptionEnabled', true);
+  // Owner report 2: operation buttons beside the keypad instead of a dropdown.
+  const operationButtons = useSettingBool('collection.operationButtons', true);
   const settings = useAppStore((s) => s.bootstrap?.settings ?? {});
   const mode = settings['collection.mode'] === 'per_session' ? 'per_session' : 'monthly';
+  // Owner report 11: the keypad order setting must reach the collection keypad.
+  const keypadOrder = settings['theme.keypadOrder'] === 'asc' ? 'asc' : 'calc';
 
   const [gradeId, setGradeId] = useState('');
   const [code, setCode] = useState('');
@@ -133,18 +139,19 @@ export function CollectionScreen() {
     const step = Number(settings['collection.prorateRounding'] ?? 100);
     return { [status.startMonth]: proratedAmountCents(price.subscription, status.startMonthRatioBp, step) };
   }, [price, status?.startMonth, status?.startMonthRatioBp, settings]);
-  const charges = useMemo(
-    () =>
-      price
-        ? subscriptionCharges(
-            price.subscription,
-            selectedMonths,
-            exemptionEnabled ? (exemptions ?? []) : [],
-            firstMonthOverrides,
-          )
-        : [],
-    [price, selectedMonths, exemptions, exemptionEnabled, firstMonthOverrides],
-  );
+  const charges = useMemo(() => {
+    if (!price) return [];
+    const list = subscriptionCharges(
+      price.subscription,
+      selectedMonths,
+      exemptionEnabled ? (exemptions ?? []) : [],
+      firstMonthOverrides,
+    );
+    // A month that already carries money shows only what is still owed, so the
+    // estimate equals the amount that will be recorded.
+    const paid = status?.paidByMonth ?? {};
+    return list.map((charge) => ({ ...charge, amount: Math.max(0, charge.amount - (paid[charge.month] ?? 0)) }));
+  }, [price, selectedMonths, exemptions, exemptionEnabled, firstMonthOverrides, status?.paidByMonth]);
   const estimated = useMemo(() => {
     if (!price) return 0;
     if (mode === 'per_session') return price.session * sessionsCount;
@@ -180,7 +187,8 @@ export function CollectionScreen() {
       return;
     }
     try {
-      const detail = await invoke<StudentDetail>('students.get', { code: Number(value) });
+      // Codes repeat per grade, so the lookup carries the selected grade.
+      const detail = await invoke<StudentDetail>('students.get', { code: Number(value), gradeId: Number(gradeId) });
       if (detail.gradeId !== Number(gradeId)) {
         setStudent(null);
         setLookupError('الطالب مش من الصف المختار');
@@ -193,7 +201,9 @@ export function CollectionScreen() {
       setCode(String(detail.code));
     } catch (err) {
       setStudent(null);
-      setLookupError(errorText(err));
+      // The code exists in another grade: the collection wording is clearer
+      // than the generic «الكود غير موجود».
+      setLookupError((err as { code?: string })?.code === 'NOT_FOUND' ? 'الطالب مش من الصف المختار' : errorText(err));
     }
   };
 
@@ -426,6 +436,7 @@ export function CollectionScreen() {
                     setLookupError(null);
                   }}
                   onSubmit={submitCode}
+                  order={keypadOrder}
                 />
               </div>
             )}
@@ -467,8 +478,40 @@ export function CollectionScreen() {
                 )}
               </Card>
 
+              {operationButtons && (
+                <div className="flex flex-col gap-1.5" data-testid="collection-operation-buttons">
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    icon={<BookMarked size={14} className="text-warning" />}
+                    disabled={!student || !canHandout}
+                    onClick={() => openHandout('reserve')}
+                  >
+                    حجز مذكرة
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    icon={<Wallet size={14} className="text-purple" />}
+                    disabled={!student || !canHandout}
+                    onClick={() => openHandout('pay')}
+                  >
+                    دفع مذكرة
+                  </Button>
+                </div>
+              )}
+
+              {!operationButtons && (
               <div className="relative">
-                <Button variant="secondary" fullWidth iconEnd={<ChevronDown size={14} />} onClick={() => setShowOps((v) => !v)} disabled={!student}>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  iconEnd={<ChevronDown size={14} />}
+                  onClick={() => setShowOps((v) => !v)}
+                  disabled={!student}
+                  aria-haspopup="menu"
+                  aria-expanded={showOps}
+                >
                   عمليات أخرى
                 </Button>
                 {showOps && student && (
@@ -491,6 +534,7 @@ export function CollectionScreen() {
                   </>
                 )}
               </div>
+              )}
 
               {student && status && (
                 <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[10px] leading-5 text-primary-700">

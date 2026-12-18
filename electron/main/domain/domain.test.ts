@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatMoney, parseMoneyToCents, applyPercent, sumCents } from './money';
 import { getPaymentStatus, nextPaymentMonths, type PaymentStatusInput } from './paymentStatus';
-import { calculateStudentScore, gradeBand, scoreColor } from './score';
+import { calculateGroupScore, calculateStudentScore, gradeBand, scoreColor } from './score';
 import { normalizeArabic, normalizeDigits, parseSearchShortcut } from './arabic';
 import { nextStudentCode, canTransition } from './sessionState';
 import { addDays, addMonths, formatDateLong, formatTime12, monthKey, weekdayName } from './time';
@@ -140,6 +140,94 @@ describe('score and risk', () => {
     expect(s.riskReasons).toContain('declining');
     expect(s.risk).toBe('yellow');
   });
+  // FEATURE-FOLLOWUPS, decision 2: follow-ups count beside exams, in one place.
+  it('blends exams and follow-ups with the configured shares', () => {
+    const s = calculateStudentScore({ examPercents: [60], dailyPercents: [100], attendanceRate: 50, highAbsence: false });
+    // 60% exams at 60 and 40% follow-ups at 100 -> 76 academics, then 70/30.
+    expect(s.avgDegreePct).toBeCloseTo(76, 6);
+    expect(s.score).toBeCloseTo(68.2, 6);
+    expect(s.followupAvgPct).toBe(100);
+  });
+
+  it('keeps exactly the exam-only result when no follow-ups exist', () => {
+    const base = calculateStudentScore({ examPercents: [80, 60], attendanceRate: 75, highAbsence: false });
+    const withEmpty = calculateStudentScore({
+      examPercents: [80, 60],
+      dailyPercents: [],
+      weeklyPercents: [],
+      attendanceRate: 75,
+      highAbsence: false,
+    });
+    expect(withEmpty).toEqual(base);
+  });
+
+  it('uses the follow-ups alone when the student has no exams', () => {
+    const s = calculateStudentScore({ examPercents: [], dailyPercents: [90], weeklyPercents: [90], attendanceRate: null, highAbsence: false });
+    expect(s.avgDegreePct).toBe(90);
+    expect(s.score).toBe(90);
+  });
+
+  it('respects a zero share and never divides by zero', () => {
+    const examsOnly = calculateStudentScore({
+      examPercents: [70],
+      dailyPercents: [100],
+      attendanceRate: null,
+      highAbsence: false,
+      shares: { examsShare: 100, followupsShare: 0 },
+    });
+    expect(examsOnly.avgDegreePct).toBe(70);
+    const followupsOnly = calculateStudentScore({
+      examPercents: [70],
+      dailyPercents: [100],
+      attendanceRate: null,
+      highAbsence: false,
+      shares: { examsShare: 0, followupsShare: 100 },
+    });
+    expect(followupsOnly.avgDegreePct).toBe(100);
+    const equal = calculateStudentScore({
+      examPercents: [60],
+      dailyPercents: [100],
+      attendanceRate: null,
+      highAbsence: false,
+      shares: { examsShare: 0, followupsShare: 0, dailyShare: 0, weeklyShare: 0 },
+    });
+    expect(equal.avgDegreePct).toBe(80);
+  });
+
+  it('splits daily and weekly inside the follow-up part', () => {
+    const s = calculateStudentScore({ examPercents: [], dailyPercents: [40], weeklyPercents: [80], attendanceRate: null, highAbsence: false });
+    expect(s.followupAvgPct).toBe(60);
+    expect(s.dailyAvgPct).toBe(40);
+    expect(s.weeklyAvgPct).toBe(80);
+  });
+
+  it('counts follow-ups in the trend and the decline reason', () => {
+    const s = calculateStudentScore({
+      examPercents: [],
+      dailyPercents: [90, 80, 50, 40],
+      orderedPercents: [90, 80, 50, 40],
+      attendanceRate: 90,
+      highAbsence: false,
+    });
+    expect(s.trend).toBe('down');
+    expect(s.riskReasons).toContain('declining');
+  });
+
+  it('includes follow-ups in the group score without changing exam-only groups', () => {
+    const base = calculateGroupScore({ examPercents: [80, 40], attendanceRate: 50, studentsCount: 2 });
+    const withEmpty = calculateGroupScore({
+      examPercents: [80, 40],
+      dailyPercents: [],
+      weeklyPercents: [],
+      attendanceRate: 50,
+      studentsCount: 2,
+    });
+    expect(withEmpty.score).toBe(base.score);
+    expect(withEmpty.stddev).toBe(base.stddev);
+    const mixed = calculateGroupScore({ examPercents: [60], dailyPercents: [100], attendanceRate: 50, studentsCount: 2 });
+    expect(mixed.avgDegreePct).toBeCloseTo(76, 6);
+  });
+
   it('maps grade bands at the documented boundaries', () => {
     expect(gradeBand(90)).toBe('excellent');
     expect(gradeBand(89.9)).toBe('veryGood');

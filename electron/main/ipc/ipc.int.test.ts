@@ -167,6 +167,22 @@ describe('ipc — channel registry', () => {
     expect(secretaryItems[0]!.payment.state).not.toBe('exempt');
   });
 
+  it('keeps the requested recordType on payment details so the log can cancel (Phase 10)', async () => {
+    const paid = await registry.invoke('payments.register', { studentId: f.students[0]!.id, months: 1 });
+    expect(paid.ok).toBe(true);
+    const list = await registry.invoke('payments.list', {});
+    const row = (list as { data: { items: { id: number; recordType: string }[] } }).data.items[0]!;
+    expect(row.recordType).toBe('payment');
+
+    const detail = await registry.invoke('payments.detail', { recordType: 'payment', id: row.id });
+    expect(detail.ok).toBe(true);
+    const data = (detail as { data: { recordType: string; status: string; operationType: string } }).data;
+    // The payments log renders «إلغاء العملية» only for recordType 'payment'.
+    expect(data.recordType).toBe('payment');
+    expect(data.status).toBe('active');
+    expect(data.operationType).toBe('subscription');
+  });
+
   it('keeps exemptions invisible and unreachable for a secretary', async () => {
     const student = f.students[0]!;
     registerExemption(

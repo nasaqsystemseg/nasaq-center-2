@@ -17,6 +17,7 @@ export const PERMISSION_KEYS = [
   'students.create',
   'students.edit',
   'students.archive',
+  'students.delete',
   'attendance.register',
   'attendance.edit_after_end',
   'attendance.makeup',
@@ -26,6 +27,10 @@ export const PERMISSION_KEYS = [
   'handouts.deliver',
   'exams.enter',
   'exams.edit',
+  'followups.view',
+  'followups.create',
+  'followups.enter',
+  'followups.edit',
   'reports.view',
   'reports.export',
   'expenses.add',
@@ -78,6 +83,7 @@ export const ADMIN_ONLY_KEYS: PermissionKey[] = [
   'license.manage',
   'system.view',
   'data.reset',
+  'students.delete',
 ];
 
 export const SECRETARY_DEFAULTS: PermissionKey[] = [
@@ -103,6 +109,9 @@ export const SECRETARY_DEFAULTS: PermissionKey[] = [
   'handouts.deliver',
   'exams.enter',
   'exams.edit',
+  'followups.view',
+  'followups.enter',
+  'followups.edit',
   'expenses.add',
 ];
 
@@ -125,6 +134,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'students.create': 'إضافة طالب',
   'students.edit': 'تعديل طالب',
   'students.archive': 'أرشفة طالب',
+  'students.delete': 'حذف نهائي لطالب',
   'attendance.register': 'تسجيل حضور',
   'attendance.edit_after_end': 'تعديل الحضور بعد الإنهاء',
   'attendance.makeup': 'تسجيل تعويض',
@@ -134,6 +144,10 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'handouts.deliver': 'تسليم مذكرة',
   'exams.enter': 'إدخال درجة',
   'exams.edit': 'تعديل درجة',
+  'followups.view': 'رؤية المتابعات',
+  'followups.create': 'إنشاء متابعة',
+  'followups.enter': 'إدخال درجة متابعة',
+  'followups.edit': 'تعديل درجة متابعة',
   'reports.view': 'عرض التقارير',
   'reports.export': 'تصدير التقارير',
   'expenses.add': 'إضافة مصروف',

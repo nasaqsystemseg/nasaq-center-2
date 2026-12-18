@@ -19,9 +19,8 @@ export interface ArchiveDay {
  * Every day of the month up to today (newest first), so the list can show the
  * grey «no sessions» days the reference image has. `edits` counts post-end
  * changes only (registering during a running session is normal operation, not
- * an edit), and `hasNotes` marks a day whose registrations carry a note worth
- * reviewing: a cancellation reason or a makeup linked to an absence. The
- * schema has no free-text day note, so the icon reflects those records.
+ * an edit), and `hasNotes` marks a day with a session note (what was explained
+ * or the homework), written from the attendance screen (migration 12).
  */
 export function archiveDays(db: DB, month: string, now: Date = new Date()): ArchiveDay[] {
   const from = startOfMonth(month);
@@ -52,8 +51,8 @@ export function archiveDays(db: DB, month: string, now: Date = new Date()): Arch
     .all(`${from}T00:00:00`, `${to}T23:59:59`) as { date: string; n: number }[];
   const noteRows = db
     .prepare(
-      `SELECT DISTINCT se.date FROM attendances a JOIN sessions se ON se.id=a.session_id
-       WHERE se.date BETWEEN ? AND ? AND (a.cancelled_at IS NOT NULL OR a.makes_up_session_id IS NOT NULL)`,
+      `SELECT DISTINCT date FROM sessions
+       WHERE date BETWEEN ? AND ? AND notes IS NOT NULL AND TRIM(notes) != ''`,
     )
     .all(from, to) as { date: string }[];
   const edits = new Map(editRows.map((r) => [r.date, r.n]));

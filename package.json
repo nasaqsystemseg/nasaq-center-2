@@ -1,6 +1,6 @@
 {
   "name": "nasaq-center",
-  "version": "1.2.2",
+  "version": "1.4.17",
   "description": "نسق سنتر — نظام إدارة السنتر التعليمي (offline Windows desktop app)",
   "main": "./out/main/index.js",
   "author": "Nasaq Center",
@@ -15,6 +15,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run --config vitest.unit.config.ts",
     "test:int": "vitest run --config vitest.int.config.ts",
+    "test:tz": "node scripts/run-tz.mjs",
+    "test:tz:cairo": "node scripts/run-tz.mjs Africa/Cairo",
+    "test:tz:utc": "node scripts/run-tz.mjs UTC",
     "test:coverage": "vitest run --config vitest.coverage.config.ts --coverage",
     "test:e2e": "electron-vite build && playwright test",
     "test:e2e:fresh": "electron-vite build && playwright test -c playwright.fresh.config.ts",

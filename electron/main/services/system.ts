@@ -8,6 +8,7 @@ import { writeLog } from './logs';
 import type { AppPaths } from '../ipc/registry';
 import type { LicenseService } from '../license/service';
 import type { SettingsService } from './settings';
+import { toLocalISO } from '@shared/domain/time';
 
 export interface BackupEntry {
   id: number | null;
@@ -140,7 +141,7 @@ export async function createBackup(
   // Verify the snapshot itself, not just the live database.
   const preview = previewBackup(dest, options.key);
   const ok = preview.valid && preview.integrityOk;
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   const status = options.status ?? 'success';
   const result = db
     .prepare('INSERT INTO backups_log (path, size, at, status, integrity_ok) VALUES (?,?,?,?,?)')
@@ -236,7 +237,7 @@ export function previewBackup(backupPath: string, dbKey?: string, recoveryKey?: 
     path: backupPath,
     fileName: path.basename(backupPath),
     size: fs.statSync(backupPath).size,
-    at: fs.statSync(backupPath).mtime.toISOString(),
+    at: toLocalISO(new Date(fs.statSync(backupPath).mtime)),
     integrityOk: false,
     schemaVersion: null,
     counts: empty,
@@ -267,7 +268,7 @@ export function previewBackup(backupPath: string, dbKey?: string, recoveryKey?: 
       path: backupPath,
       fileName: path.basename(backupPath),
       size: fs.statSync(backupPath).size,
-      at: fs.statSync(backupPath).mtime.toISOString(),
+      at: toLocalISO(new Date(fs.statSync(backupPath).mtime)),
       integrityOk: integrity === 'ok',
       schemaVersion: Number(probe.pragma('user_version', { simple: true }) ?? 0),
       counts: {
@@ -329,7 +330,7 @@ export async function restoreBackup(
     entityId: null,
     details: { source: backupPath, safetyBackup: safetyBackup.path, crossDevice: adoptedKey != null },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
   return { restartRequired: true, safetyBackup, crossDevice: adoptedKey != null };
 }
@@ -357,7 +358,7 @@ export function deleteBackupFile(db: DB, actor: SessionUser, backupPath: string,
     entityId: null,
     details: { path: backupPath },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
 }
 
@@ -427,7 +428,7 @@ export async function resetOperationalData(
     entityId: null,
     details: { backup: backup.path, deleted },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
   return { backup, deleted };
 }
@@ -590,7 +591,7 @@ export function systemInfo(db: DB, paths: AppPaths, version: string, license: Li
     },
     errors,
     health: { score, ...health },
-    generatedAt: now.toISOString(),
+    generatedAt: toLocalISO(now),
   };
 }
 

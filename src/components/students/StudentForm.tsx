@@ -6,6 +6,7 @@ import { Banner } from '@/components/ui/feedback';
 import { Button } from '@/components/ui/button';
 import { invoke } from '@/services/api';
 import { errorText, initials } from '@/lib/format';
+import { useAppStore } from '@/store/app';
 import type { Grade, Group, StudentDetail } from '@shared/types';
 import { useQuery } from '@/services/api';
 
@@ -57,6 +58,7 @@ export function StudentForm({
 
   const { data: grades } = useQuery<Grade[]>('grades.list', undefined, [open]);
   const { data: groups } = useQuery<Group[]>('groups.list', undefined, [open]);
+  const codeStart = Number(useAppStore((s) => s.bootstrap?.settings['students.codeStart']) ?? 1001);
 
   useEffect(() => {
     if (!open) return;
@@ -313,7 +315,9 @@ export function StudentForm({
           {capacityWarning && <Banner tone="warning">{capacityWarning}</Banner>}
           {error && <Banner tone="danger">{error}</Banner>}
           {!student && (
-            <div className="text-[10px] leading-4 text-ink-faint">سيتم توليد كود الطالب تلقائيًا ويبدأ من 1001 ولا يُعاد استخدامه.</div>
+            <div className="text-[10px] leading-4 text-ink-faint">
+              سيتم توليد كود الطالب تلقائيًا من رقم بداية صفه ({Number.isFinite(codeStart) && codeStart > 0 ? codeStart : 1001})، لأن كل صف يُرقّم طلابه بنفسه. إذا حُذف طالب نهائيًا يعود كوده متاحًا لأول طالب جديد في نفس الصف.
+            </div>
           )}
         </div>
       </Popup>

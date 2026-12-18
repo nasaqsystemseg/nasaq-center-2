@@ -23,3 +23,12 @@ snapshots/
 
 # heavy handoff archives stay local (GitHub rejects >100MB files)
 handoff/*.zip
+
+# local build output and archives
+release-build/
+release-keygen-build/
+/*.zip
+*.tsbuildinfo
+
+# personal recovery code file, never commit
+reference/logo/instinct-recovery-code.txt

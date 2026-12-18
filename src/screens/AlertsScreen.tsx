@@ -17,9 +17,13 @@ import { Select } from '@/components/ui/input';
 import { Tabs } from '@/components/ui/tabs';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/feedback';
 import { StudentPanel } from '@/components/students/StudentPanel';
-import { useQuery } from '@/services/api';
+import { StudentForm } from '@/components/students/StudentForm';
+import { PaymentDialog } from '@/components/payments/PaymentDialog';
+import { ReasonPopup } from '@/components/common/ReasonPopup';
+import { invoke, useQuery } from '@/services/api';
 import { useAppStore } from '@/store/app';
 import { errorText, formatDateTime } from '@/lib/format';
+import type { StudentDetail } from '@shared/types';
 
 type AlertType = 'payment' | 'absence' | 'handout' | 'group' | 'info';
 type AlertPriority = 'high' | 'followup' | 'info';
@@ -34,6 +38,7 @@ interface AlertRow {
   message: string;
   at: string | null;
   action: 'student' | 'collection' | 'handouts' | 'performance' | 'archive';
+  read: boolean;
 }
 
 const TYPE_META: Record<AlertType, { label: string; icon: React.ReactNode; tone: string }> = {
@@ -68,26 +73,56 @@ const ACTION_ROUTE: Record<AlertRow['action'], string> = {
 
 export function AlertsScreen() {
   const navigate = useAppStore((s) => s.navigate);
+  const toast = useAppStore((s) => s.toast);
   const [type, setType] = useState('all');
   const [priority, setPriority] = useState('all');
   const [search, setSearch] = useState('');
   const [studentId, setStudentId] = useState<number | null>(null);
+  // The card's quick actions open the real dialogs, so an alert never leads to a dead button.
+  const [editStudent, setEditStudent] = useState<StudentDetail | null>(null);
+  const [payStudent, setPayStudent] = useState<StudentDetail | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<StudentDetail | null>(null);
+  const [archiving, setArchiving] = useState(false);
   const PAGE_SIZE = 25;
   const [page, setPage] = useState(0);
 
-  const { data, loading, error, reload } = useQuery<{ items: AlertRow[]; total: number }>('alerts.list', { limit: 200 });
+  // The type and priority filters run in main before the page is cut: a center
+  // with hundreds of late payments must still see its absence alerts.
+  const { data, loading, error, reload } = useQuery<{
+    items: AlertRow[];
+    total: number;
+    unread: number;
+    counts: { type: Record<string, number>; priority: Record<string, number> };
+  }>(
+    'alerts.list',
+    {
+      limit: 200,
+      type: type === 'all' ? undefined : type,
+      priority: priority === 'all' ? undefined : priority,
+    },
+    [type, priority],
+  );
+  const unread = data?.unread ?? 0;
+  const counts = {
+    high: data?.counts?.priority?.high ?? 0,
+    followup: data?.counts?.priority?.followup ?? 0,
+    info: data?.counts?.priority?.info ?? 0,
+  };
+  const typeCounts = data?.counts?.type ?? {};
+  const markRead = (payload: { ids?: string[]; all?: boolean }) => {
+    void invoke('alerts.markRead', payload)
+      .then(() => reload())
+      .catch((err: unknown) => toast('error', errorText(err)));
+  };
 
   const items = useMemo(() => data?.items ?? [], [data]);
   const filtered = useMemo(() => {
-    let rows = items;
-    if (type !== 'all') rows = rows.filter((row) => row.type === type);
-    if (priority !== 'all') rows = rows.filter((row) => row.priority === priority);
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      rows = rows.filter((row) => row.studentName.toLowerCase().includes(q) || row.message.toLowerCase().includes(q));
-    }
-    return rows;
-  }, [items, type, priority, search]);
+    const term = search.trim().toLowerCase();
+    if (!term) return items;
+    return items.filter(
+      (row) => row.studentName.toLowerCase().includes(term) || row.message.toLowerCase().includes(term),
+    );
+  }, [items, search]);
 
   useEffect(() => {
     setPage(0);
@@ -97,24 +132,17 @@ export function AlertsScreen() {
   const safePage = Math.min(page, pageCount - 1);
   const paged = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
-  const counts = useMemo(
-    () => ({
-      high: items.filter((row) => row.priority === 'high').length,
-      followup: items.filter((row) => row.priority === 'followup').length,
-      info: items.filter((row) => row.priority === 'info').length,
-    }),
-    [items],
-  );
-
-  const typeCounts = useMemo(() => {
-    const map: Record<string, number> = { all: items.length };
-    for (const row of items) map[row.type] = (map[row.type] ?? 0) + 1;
-    return map;
-  }, [items]);
+  const totalAll = useMemo(() => Object.values(typeCounts).reduce((acc, n) => acc + (n ?? 0), 0), [typeCounts]);
 
   return (
     <>
       <PageHeader subtitle="متابعة كل التنبيهات والوصول السريع للحالة" />
+
+      {(data?.total ?? 0) > items.length && (
+        <div className="mb-3 rounded-control border border-warning/40 bg-warning-bg px-3 py-2 text-[11px] font-semibold text-warning">
+          يُعرض أول {items.length} تنبيه من {data?.total}. اختر نوعًا أو أولوية لتضييق القائمة.
+        </div>
+      )}
 
       <div className="mb-3 grid grid-cols-3 gap-3">
         <CountCard label="تنبيهات عالية الأولوية" value={counts.high} tone="danger" icon={<AlertTriangle size={18} />} />
@@ -147,15 +175,24 @@ export function AlertsScreen() {
           />
         </div>
         <span className="pb-2 text-[11px] text-ink-muted">
-          {filtered.length} من {items.length} تنبيه
+          {filtered.length} من {data?.total ?? items.length} تنبيه — {unread} غير مقروء
         </span>
+        <button
+          type="button"
+          data-testid="alerts-mark-all"
+          disabled={unread === 0}
+          onClick={() => markRead({ all: true })}
+          className="mb-0.5 rounded-chip border border-line px-3 py-1.5 text-[11px] font-bold text-ink-muted hover:bg-neutral-bg disabled:opacity-40"
+        >
+          تعليم الكل كمقروء
+        </button>
       </Card>
 
       <Tabs
         value={type}
         onChange={setType}
         items={[
-          { key: 'all', label: `الكل (${typeCounts.all ?? 0})` },
+          { key: 'all', label: `الكل (${totalAll})` },
           { key: 'payment', label: `الدفع (${typeCounts.payment ?? 0})` },
           { key: 'absence', label: `الغياب (${typeCounts.absence ?? 0})` },
           { key: 'handout', label: `المذكرات (${typeCounts.handout ?? 0})` },
@@ -188,10 +225,14 @@ export function AlertsScreen() {
             {paged.map((row) => {
               const meta = TYPE_META[row.type];
               return (
-                <div key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-primary-50/40">
+                <div
+                  key={row.id}
+                  className={`flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-primary-50/40 ${row.read ? 'opacity-60' : ''}`}
+                >
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${meta.tone}`}>{meta.icon}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
+                      {!row.read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary-600" aria-label="غير مقروء" />}
                       <span className="text-[13px] font-bold text-ink-strong">{row.studentName}</span>
                       <Chip size="sm" color={PRIORITY_META[row.priority].color}>{PRIORITY_META[row.priority].label}</Chip>
                       <span className="text-[10px] text-ink-faint">{meta.label}</span>
@@ -205,6 +246,7 @@ export function AlertsScreen() {
                     type="button"
                     data-testid={`alert-open-${row.id}`}
                     onClick={() => {
+                      if (!row.read) markRead({ ids: [row.id] });
                       if (row.studentId) setStudentId(row.studentId);
                       else navigate(ACTION_ROUTE[row.action] as never);
                     }}
@@ -246,10 +288,62 @@ export function AlertsScreen() {
         open={studentId != null}
         contextChip={null}
         onClose={() => setStudentId(null)}
-        onEdit={() => undefined}
-        onPay={() => undefined}
-        onArchive={() => undefined}
+        onEdit={(student) => {
+          setStudentId(null);
+          setEditStudent(student);
+        }}
+        onPay={(student) => {
+          setStudentId(null);
+          setPayStudent(student);
+        }}
+        onArchive={(student) => {
+          setStudentId(null);
+          setArchiveTarget(student);
+        }}
         onChanged={() => reload()}
+      />
+
+      <StudentForm
+        open={editStudent != null}
+        student={editStudent}
+        onClose={() => setEditStudent(null)}
+        onSaved={(student) => {
+          setEditStudent(null);
+          toast('success', 'تم حفظ بيانات الطالب');
+          setStudentId(student.id);
+          reload();
+        }}
+      />
+
+      <PaymentDialog
+        open={payStudent != null}
+        student={payStudent}
+        onClose={() => setPayStudent(null)}
+        onPaid={() => {
+          toast('success', 'تم تسجيل الدفعة');
+          reload();
+        }}
+      />
+
+      <ReasonPopup
+        open={archiveTarget != null}
+        onClose={() => setArchiveTarget(null)}
+        title={archiveTarget ? `أرشفة ${archiveTarget.name}` : 'أرشفة الطالب'}
+        label="سبب الأرشفة"
+        confirmLabel={archiving ? 'جارٍ الأرشفة...' : 'أرشفة الطالب'}
+        hint="لن يظهر الطالب في القوائم النشطة، وتبقى كل سجلاته محفوظة."
+        onConfirm={(reason) => {
+          if (!archiveTarget || archiving) return;
+          setArchiving(true);
+          void invoke('students.archive', { id: archiveTarget.id, reason })
+            .then(() => {
+              toast('success', 'تم أرشفة الطالب');
+              setArchiveTarget(null);
+              reload();
+            })
+            .catch((err: unknown) => toast('error', errorText(err)))
+            .finally(() => setArchiving(false));
+        }}
       />
     </>
   );

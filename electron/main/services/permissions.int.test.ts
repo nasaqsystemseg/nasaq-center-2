@@ -29,6 +29,12 @@ describe('permissions — role matrix', () => {
     expect(matrix.get('phone_view')).toBe(false);
     expect(matrix.get('payments.cancel')).toBe(false);
     expect(matrix.get('data.reset')).toBe(false);
+    // Follow-ups have their own keys: a secretary enters and corrects scores
+    // but never creates a new follow-up list (FEATURE-FOLLOWUPS, decision 4).
+    expect(matrix.get('followups.view')).toBe(true);
+    expect(matrix.get('followups.enter')).toBe(true);
+    expect(matrix.get('followups.edit')).toBe(true);
+    expect(matrix.get('followups.create')).toBe(false);
   });
 
   it('honours explicit per-user grants and denials', () => {

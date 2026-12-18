@@ -74,6 +74,20 @@ export function zonedNow(timeZone: string, instant: Date = new Date()): Date {
   return new Date(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
 }
 
+/**
+ * B-F: converts a stored UTC instant (`…Z`) to the centre's local ISO string.
+ * Returns null when the value is not provably UTC or the zone is unknown — a
+ * migration must skip such a row instead of guessing with the host clock.
+ */
+export function utcIsoToCentreLocalIso(timeZone: string, iso: string): string | null {
+  if (!/Z$/.test(iso)) return null;
+  const instant = new Date(iso);
+  if (Number.isNaN(instant.getTime())) return null;
+  const parts = zonedParts(timeZone, instant);
+  if (!parts) return null;
+  return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}T${pad2(parts.hour)}:${pad2(parts.minute)}:${pad2(parts.second)}`;
+}
+
 export function zonedDateOnly(timeZone: string, instant: Date = new Date()): string {
   return toDateOnly(zonedNow(timeZone, instant));
 }

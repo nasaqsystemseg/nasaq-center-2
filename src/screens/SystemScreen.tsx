@@ -286,6 +286,31 @@ export function SystemScreen() {
                   <div className="h-full rounded-full bg-success" style={{ width: `${Math.min(100, info.health.score)}%` }} />
                 </div>
               </div>
+              <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-2 text-[10px]">
+                <span className="text-ink-muted">الأخطاء المسجلة</span>
+                <span className="num font-semibold text-ink-strong">{info.errors.length}</span>
+              </div>
+              <div className="mt-1 flex items-center justify-between text-[10px]">
+                <span className="text-ink-muted">آخر قياس</span>
+                <span className="num font-semibold text-ink-strong">{formatTime12(info.generatedAt)}</span>
+              </div>
+            </Card>
+
+            <Card className="p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold text-success">طريقة التحديث</div>
+                  <div className="mt-2 text-xl font-extrabold text-ink-strong">يدوي</div>
+                  <div className="mt-0.5 text-[10px] text-ink-muted">لا يوجد تحديث تلقائي في هذا الإصدار</div>
+                </div>
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-success-bg text-success">
+                  <CloudDownload size={22} />
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-2 text-[10px]">
+                <span className="text-ink-muted">التحديث يتم بتثبيت ملف الإعداد الجديد</span>
+                <Chip size="sm" color="neutral">{info.version.app}</Chip>
+              </div>
             </Card>
 
             <Card className="p-4">
@@ -305,26 +330,11 @@ export function SystemScreen() {
                 <span className="text-ink-muted">تاريخ الانتهاء</span>
                 <span className="num font-semibold text-ink-strong">{info.license.expiresAt?.slice(0, 10) ?? '—'}</span>
               </div>
-              <div className="mt-1 flex items-center justify-between text-[10px]">
-                <span className="text-ink-muted">الأجهزة المفعلة</span>
-                <span className="num font-semibold text-ink-strong">1 / 1</span>
-              </div>
-            </Card>
-
-            <Card className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-success">آخر تحديث</div>
-                  <div className="mt-2 text-xl font-extrabold text-ink-strong">يدوي</div>
-                  <div className="mt-0.5 text-[10px] text-ink-muted">مؤجل لإصدار لاحق</div>
-                </div>
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-success-bg text-success">
-                  <CloudDownload size={22} />
-                </div>
-              </div>
-              <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-2 text-[10px]">
-                <span className="text-ink-muted">قناة التحديث</span>
-                <Chip size="sm" color="neutral">بدون تحديث تلقائي</Chip>
+              <div className="mt-1 flex items-center justify-between gap-2 text-[10px]">
+                <span className="shrink-0 text-ink-muted">الجهاز المرخّص</span>
+                <span className="num truncate font-semibold text-ink-strong" dir="ltr" title={info.license.deviceId}>
+                  {info.license.deviceId ? `${info.license.deviceId.slice(0, 12)}…` : '—'}
+                </span>
               </div>
             </Card>
 

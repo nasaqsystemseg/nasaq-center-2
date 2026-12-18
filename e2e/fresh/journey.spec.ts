@@ -129,6 +129,12 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByRole('button', { name: 'تسجيل حضور' }).click();
     await expect(page.getByText('آخر تسجيل', { exact: true })).toBeVisible();
 
+    // 6a. A session note (what was explained / homework) saves from the
+    // attendance screen and later raises the document icon in the archive.
+    await page.getByTestId('session-note-input').fill('شرح الوحدة الأولى — واجب صفحة 12');
+    await page.getByTestId('session-note-save').click();
+    await expect(page.getByText('تم حفظ ملاحظة الحصة').last()).toBeVisible();
+
     // 6b. The student panel carries the «حالة الطالب في هذه الحصة» chip (T-115).
     await page.getByTestId('attendance-roster-1001').click();
     await expect(page.getByTestId('panel-session-status')).toContainText('حالة الطالب في هذه الحصة: حضر');
@@ -146,6 +152,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     // The grade price entered in step 1 (250 ج.م) is the amount charged.
     await expect(page.getByText('250 ج.م').first()).toBeVisible();
 
+
     // 8. End the session.
     await goTo(page, 'groups');
     await page.getByTestId('session-card').filter({ hasText: 'مجموعة الاختبار' }).first().click();
@@ -157,7 +164,30 @@ test('a new center can operate a full day from an empty profile', async () => {
     // month appear with the grey «0 حصص» dot (T-115).
     await goTo(page, 'archive');
     await expect(page.getByText('مجموعة الاختبار').first()).toBeVisible();
+    // The session note is shown in the day details and marks the day in the list.
+    await expect(page.getByTestId('archive-session-note')).toContainText('شرح الوحدة الأولى — واجب صفحة 12');
+    await expect(page.getByTestId('archive-day-notes').first()).toBeVisible();
+    // A day without sessions gets the faded grey dot. On the 1st of a month the
+    // current month has no earlier day, so look at the newest earlier month and
+    // then return — the check holds on every run date instead of only mid-month.
+    const monthSelect = page.getByTestId('archive-month');
+    const currentMonth = await monthSelect.inputValue();
+    const earlierMonth = await monthSelect
+      .locator('option')
+      .evaluateAll(
+        (options, current) => options.map((option) => (option as HTMLOptionElement).value).find((value) => value !== current) ?? null,
+        currentMonth,
+      );
+    expect(earlierMonth).not.toBeNull();
+    await monthSelect.selectOption(earlierMonth!);
     await expect(page.locator('[data-testid^="archive-day-"][data-empty="true"]').first()).toBeVisible();
+    await monthSelect.selectOption(currentMonth);
+    // Selecting a month opens its first day, not today, so pick today's cell
+    // back before expecting today's finished session.
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    await page.getByTestId(`archive-day-${todayKey}`).click();
+    await expect(page.getByText('مجموعة الاختبار').first()).toBeVisible();
 
     // 10. Edit mode on the finished session: change a status.
     await page.getByTestId('archive-edit-toggle').click();
@@ -178,8 +208,9 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByTestId('attendance-cancel-confirm').click();
     await expect(page.getByText('ملغي', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/ألغاه/)).toBeVisible();
-    // The day now carries a notes icon in the archive list.
-    await expect(page.getByTestId('archive-day-notes').first()).toBeVisible();
+    // A cancellation is an edit, not a note: the document icon came from the
+    // session note written in step 6a, not from the cancellation reason.
+    await expect(page.getByTestId('archive-session-note')).toContainText('شرح الوحدة الأولى');
 
     // 12. Add the registration back and see the edit trail.
     await page.getByTestId('archive-add-open').click();
@@ -192,7 +223,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     // 13. Register a full exemption from the student panel (admin only).
     await goTo(page, 'students');
     await page.getByRole('row', { name: /طالب الاختبار/ }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'المدفوعات', exact: true }).click();
+    await page.getByRole('dialog').getByRole('tab', { name: 'المدفوعات', exact: true }).click();
     await page.getByTestId('exemption-open').click();
     await page.getByTestId('exemption-reason').fill('حالة اجتماعية');
     await page.getByTestId('exemption-save').click();
@@ -212,7 +243,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     await goTo(page, 'students');
     await expect(page.getByRole('row', { name: /طالب الاختبار/ }).getByText('مدفوع')).toBeVisible();
     await page.getByRole('row', { name: /طالب الاختبار/ }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'المدفوعات', exact: true }).click();
+    await page.getByRole('dialog').getByRole('tab', { name: 'المدفوعات', exact: true }).click();
     await expect(page.getByTestId('exemption-open')).toHaveCount(0);
     await expect(page.getByText('الإعفاءات', { exact: true })).toHaveCount(0);
 
@@ -226,7 +257,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     await expect(page.getByText('مدير الاختبار').first()).toBeVisible();
     await goTo(page, 'students');
     await page.getByRole('row', { name: /طالب الاختبار/ }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'المدفوعات', exact: true }).click();
+    await page.getByRole('dialog').getByRole('tab', { name: 'المدفوعات', exact: true }).click();
     await page.getByTestId('exemption-cancel').click();
     await page.getByLabel('سبب الإلغاء').fill('تحسنت الحالة');
     await page.getByRole('button', { name: 'تأكيد الإلغاء' }).click();
@@ -273,7 +304,7 @@ test('a new center can operate a full day from an empty profile', async () => {
 
     // 18. Deactivate a handout category and cascade back to active.
     await goTo(page, 'handouts');
-    await page.getByRole('button', { name: 'إدارة المذكرات' }).click();
+    await page.getByRole('tab', { name: 'إدارة المذكرات' }).click();
     await page.getByTestId('handout-cat-toggle').first().click();
     await expect(page.getByText('تم إيقاف التصنيف ومذكراته')).toBeVisible();
     await page.getByTestId('handout-cat-toggle').first().click();
@@ -299,7 +330,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByLabel('التصنيف *').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'تسجيل', exact: true }).click();
     await expect(page.getByText('تمت إضافة المذكرة')).toBeVisible();
-    await page.getByRole('button', { name: 'إدارة المذكرات' }).click();
+    await page.getByRole('tab', { name: 'إدارة المذكرات' }).click();
     await expect(page.getByText('ملزمة الاختبار').first()).toBeVisible();
 
     await goTo(page, 'collection');
@@ -308,8 +339,10 @@ test('a new center can operate a full day from an empty profile', async () => {
     await depositCode.fill('1001');
     await depositCode.press('Enter');
     await expect(page.getByText('طالب الاختبار').first()).toBeVisible();
-    await page.getByRole('button', { name: 'عمليات أخرى' }).click();
-    await page.getByRole('button', { name: 'حجز مذكرة' }).click();
+    // The operation buttons live beside the keypad by default (owner report 7),
+    // so they are pressed directly instead of the old «عمليات أخرى» dropdown.
+    const ops = page.getByTestId('collection-operation-buttons');
+    await ops.getByRole('button', { name: 'حجز مذكرة' }).click();
     const handoutDialog = page.getByRole('dialog').filter({ hasText: 'حجز بعربون' });
     const handoutSelect = handoutDialog.getByLabel('المذكرة');
     const handoutValue = await handoutSelect.locator('option', { hasText: 'ملزمة الاختبار' }).getAttribute('value');
@@ -321,8 +354,7 @@ test('a new center can operate a full day from an empty profile', async () => {
     await page.getByRole('dialog').getByRole('button', { name: 'تم', exact: true }).click();
 
     // The deposit is paid, so the pay dialog shows the remaining 80 ج.م and the admin can cancel.
-    await page.getByRole('button', { name: 'عمليات أخرى' }).click();
-    await page.getByRole('button', { name: 'دفع مذكرة' }).click();
+    await ops.getByRole('button', { name: 'دفع مذكرة' }).click();
     const payDialog = page.getByRole('dialog').filter({ hasText: 'دفع مذكرة' });
     const paySelect = payDialog.getByLabel('المذكرة');
     const payValue = await paySelect.locator('option', { hasText: 'ملزمة الاختبار' }).getAttribute('value');
@@ -369,6 +401,30 @@ test('a new center can operate a full day from an empty profile', async () => {
     await expect(page.getByText(/تم استيراد 2 طالب/)).toBeVisible();
     await page.getByPlaceholder(/ابحث بالاسم/).fill('طالب مستورد');
     await expect(page.getByRole('cell', { name: 'طالب مستورد الأول', exact: true })).toBeVisible();
+
+    // 21b. Two months in ONE receipt from the payment dialog (B-A, phase 9):
+    // the imported student has paid nothing, so the receipt covers the current
+    // and the next month. The 1.3.0 code wrote the request id on every row with
+    // a unique index, so the second row aborted the whole receipt.
+    await page.getByRole('row', { name: /طالب مستورد الأول/ }).click();
+    await page.getByRole('dialog').getByRole('tab', { name: 'المدفوعات', exact: true }).click();
+    await page.getByRole('button', { name: 'تسجيل دفعة جديدة' }).click();
+    const monthPay = page.getByRole('dialog').filter({ hasText: 'تسجيل دفعة اشتراك' });
+    await expect(monthPay).toBeVisible();
+    await monthPay.getByTestId('payment-months').getByRole('button', { name: '+' }).click();
+    await monthPay.getByRole('button', { name: 'تسجيل الدفع' }).click();
+    // The dialog title changes to «تم تسجيل الدفع» on success, so assert on the
+    // page: the success card carries the receipt number and the months of the
+    // receipt, which only exists when BOTH rows were written together.
+    await expect(page.getByText('تم تسجيل الدفعة بنجاح')).toBeVisible();
+    await expect(page.getByText(/رقم الإيصال #\d+/)).toBeVisible();
+    await expect(page.getByText(/الأشهر:/)).toBeVisible();
+    const paidDialog = page.getByRole('dialog').filter({ hasText: 'تم تسجيل الدفع' });
+    // The footer confirm is disabled once the receipt exists; close from the card
+    // (the panel also has an aria-label «إغلاق» close button).
+    await paidDialog.getByRole('button', { name: 'إغلاق', exact: true }).last().click();
+    await expect(page.getByText('تم تسجيل الدفعة')).toBeVisible();
+    await page.keyboard.press('Escape');
 
     await goTo(page, 'attendance');
     await page.getByTestId('attendance-add-open').click();

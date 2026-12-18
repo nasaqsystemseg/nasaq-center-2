@@ -87,7 +87,7 @@ describe('students.import — IPC surface', () => {
   it('imports through the registry and returns the created codes', async () => {
     const result = await registry.invoke('students.importCommit', payload([['نور الدين', '', 'الصف الأول الثانوي', '', '', '']]));
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.data).toMatchObject({ imported: 1, firstCode: 1004, lastCode: 1004 });
+    if (result.ok) expect(result.data).toMatchObject({ imported: 1, firstCode: 1003, lastCode: 1003 });
     expect((f.db.prepare('SELECT COUNT(*) AS n FROM students').get() as { n: number }).n).toBe(4);
   });
 

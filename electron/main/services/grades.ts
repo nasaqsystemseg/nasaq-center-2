@@ -2,6 +2,7 @@ import type { DB } from '../db/connection';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
 import type { Grade } from '@shared/types';
+import { toLocalISO } from '@shared/domain/time';
 
 interface GradeRow {
   id: number;
@@ -98,7 +99,7 @@ function assertCanDeactivate(db: DB, id: number): void {
 export function createGrade(db: DB, actor: SessionUser, input: GradeInput, now: Date, mode: BillingMode = 'monthly'): Grade {
   if (!input.name.trim() || !input.shortName.trim()) throw new Error('INVALID_INPUT');
   validatePrices(input.subscriptionPriceCents, input.sessionPriceCents, mode);
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   const id = db.transaction(() => {
     const sort = input.sort ?? Number((db.prepare('SELECT COALESCE(MAX(sort),0)+1 AS n FROM grades').get() as { n: number }).n);
     const result = db
@@ -132,7 +133,7 @@ export function updateGrade(
     mode,
   );
   if (input.active === false && before.active) assertCanDeactivate(db, id);
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.transaction(() => {
     db.prepare(
       `UPDATE grades SET

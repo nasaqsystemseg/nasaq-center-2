@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addDays, todayDateOnly } from '@shared/domain/time';
+import { addDays, toLocalISO, todayDateOnly } from '@shared/domain/time';
 import { createFixture, AT, type Fixture } from './test-fixture';
 import { registerAttendance, cancelAttendance } from './attendance';
 import { endSession } from './sessions';
@@ -104,7 +104,8 @@ describe('analytics refresh — incremental writes', () => {
     const later = new Date(AT.getTime() + 10_000);
     refreshAnalytics(f.db, f.settings, later, { studentIds: [f.students[0]!.id] });
     const stored = performanceData(f.db, f.settings, later, {}, false).analytics;
-    expect(stored.updatedAt).toBe(later.toISOString());
+    // Owner report 10: stored as the centre's local wall clock, not UTC.
+    expect(stored.updatedAt).toBe(toLocalISO(later));
     expect(stored.students).toBe(1);
     expect(stored.groups).toBe(1);
   });

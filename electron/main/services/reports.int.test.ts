@@ -5,6 +5,7 @@ import { cancelPayment, registerSubscriptionPayment } from './payments';
 import { createExpense } from './expenses';
 import { registerAttendance } from './attendance';
 import { endSession } from './sessions';
+import { createExam, enterExamScore } from './exams';
 
 let f: Fixture;
 let paymentId: number;
@@ -66,6 +67,23 @@ describe('reports — financial reconciliation', () => {
     expect(report.financial.current.revenue).toBe(0);
     expect(report.financial.previous?.revenue).toBe(50000);
     expect(report.financial.growth).toBe(-100);
+  });
+
+  it('reports follow-ups beside exams without changing the exam numbers', () => {
+    const before = reportData(f.db, f.settings, { month: '2026-01' }, true).exams;
+    const id = createExam(
+      f.db,
+      f.admin,
+      { name: 'متابعة يومية', kind: 'daily', gradeId: 1, groupId: 1, maxDegree: 10, passDegree: 5, date: '2026-01-22' },
+      AT,
+    ).id;
+    enterExamScore(f.db, f.admin, id, { code: 1001 }, 8, AT, false);
+
+    const after = reportData(f.db, f.settings, { month: '2026-01' }, true);
+    // The exam section is the exams only, byte for byte.
+    expect(after.exams).toEqual(before);
+    expect(after.followups).toMatchObject({ count: 1, average: 80, passRate: 100 });
+    expect(after.followups.byFollowup[0]).toMatchObject({ name: 'متابعة يومية', kind: 'daily' });
   });
 
   it('filters by grade', () => {

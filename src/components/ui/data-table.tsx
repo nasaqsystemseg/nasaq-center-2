@@ -89,6 +89,17 @@ export function DataTable<T>({
                 <tr
                   key={rowKey(row)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            onRowClick(row);
+                          }
+                        }
+                      : undefined
+                  }
+                  tabIndex={onRowClick ? 0 : undefined}
                   className={`border-b border-line/50 transition-colors hover:bg-primary-50/60 ${onRowClick ? 'cursor-pointer' : ''} ${compact ? 'h-12' : 'h-row'} ${rowClassName?.(row) ?? ''}`}
                 >
                   {columns.map((col) => (
@@ -123,6 +134,7 @@ export function DataTable<T>({
               type="button"
               onClick={() => pagination.onPage(Math.max(1, pagination.page - 1))}
               disabled={pagination.page <= 1}
+              aria-label="الصفحة السابقة"
               className="flex h-7 w-7 items-center justify-center rounded border border-line text-ink-muted disabled:opacity-40"
             >
               <ChevronRight size={14} />
@@ -149,6 +161,7 @@ export function DataTable<T>({
               type="button"
               onClick={() => pagination.onPage(Math.min(totalPages, pagination.page + 1))}
               disabled={pagination.page >= totalPages}
+              aria-label="الصفحة التالية"
               className="flex h-7 w-7 items-center justify-center rounded border border-line text-ink-muted disabled:opacity-40"
             >
               <ChevronLeft size={14} />

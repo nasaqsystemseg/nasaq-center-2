@@ -592,3 +592,104 @@ Source: independent review of handoff `nasaq-handoff-20261109-2030` (v1.0.0). De
 - Stages: L=1 D=- T=1 R=1
 - Re-run everything on the final commit and keep raw transcripts in `docs/review/EVIDENCE/` (verify, coverage, e2e incl. fresh journey, FVM, perf, disaster, soak, visual, packaged smoke, keygen smoke). Rebuild both installers (release build must pass the dev-key check), refresh hashes, regenerate TRACE rows for Phase 7, close DV-006, DV-007, DV-014, DV-017 with evidence, run `node scripts/gate.mjs G5`, tag `v1.1.0`, produce handoff v2 stating exactly what was re-run and when.
 - Result 2026-11-26: all suites re-run on the tagged tree and stored in `docs/review/EVIDENCE/T-120/` — verify exit 0 (141 unit / 282 integration), coverage 87.96% lines / 86.33% functions, fresh e2e 7/7, perf 7/7, disaster 3/3, soak 28 days with 192 sessions and 1 restart, visual 3.74–7.99% (barcode 11.09% under its 12% exception), 0 clipping issues at 125/150%, approved baseline 16/16, packaged smoke OK on `Nasaq-Center-1.1.0-Setup.exe`, keygen smoke 172-char key, and `package:release` still refusing the development key. Two defects the re-run exposed were fixed first: B-018 (soak restart pinned to a day that was the weekly off day) and B-019 (hardcoded schema assertion plus a restart that left the analytics scheduler on the closed connection). `TRACE.md` gained the Phase 7 table, DV-006/DV-007/DV-014/DV-017 are closed (no OPEN rows), `RELEASE_NOTES.md` rewritten for 1.1.0 with hashes, decision C-040, handoff `docs/review/HANDOFF_V2.md`, version 1.1.0, gate G5 exit 0, tag `v1.1.0`.
+
+## PHASE 8 — Repair 2
+
+Added by T-143 (Phase 9) from `docs/review/REPAIR_PHASE8.md` §6: these tasks were implemented and verified in the 1.3.0 session but had never been written here (REPAIR_PHASE9 §4 process gap).
+
+### T-130 — Sessions and makeup integrity (N-01, N-02)
+- Pts: 8 | Gate: G5 | Deps: T-120 | Spec: 5.6, 8.4, 8.6 | Image: s04, s05, s06
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- N-01: a cancelled auto-generated session (and a cancelled whole day) keeps its (group, date) slot, so generation never recreates it; manual extra sessions remain possible. N-02: `makes_up_session_id` stores the SESSION the student missed (migration converts old attendance ids), and the absence is found by (session_id, student_id).
+- Delivered 2026-11-29 with the 1.3.0 repair set; evidence `docs/review/EVIDENCE/T-130.md` (`groups.int.test.ts`, `attendance.int.test.ts` and the migration conversion), re-run by T-144.
+
+### T-131 — Payment integrity (N-03, N-04, N-05, N-10)
+- Pts: 8 | Gate: G5 | Deps: T-130 | Spec: 5.2-5.5, 8.7 | Image: s07
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- N-03: per-session payments apply percent and full exemptions, so the recorded amount equals the shown one. N-04: paying an already-paid month returns `ALREADY_PAID` unless the explicit `advance` flag is sent; a `requestId` makes a double Enter/click idempotent; the button is disabled while a request is in flight. N-05: cancellation is receipt-level with one mandatory reason, a custom total is distributed across the months, a zero custom amount needs a note, receipt numbering happens inside the transaction.
+- Delivered 2026-11-29; evidence `docs/review/EVIDENCE/T-131.md`; the multi-month + idempotency holes found by the Phase 9 review are T-140.
+
+### T-132 — New-student status and first payment (N-11, N-12, N-13, N-14)
+- Pts: 5 | Gate: G5 | Deps: T-131 | Spec: 5.2, 8.3, 8.7 | Image: s03, s07
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- Decisions 1-4 of REPAIR_PHASE8 §4 applied in `getPaymentStatus` (`stateForSecretary` includes `not_due`), `registerSubscriptionPayment` (a `not_due` student can pay the start month) and every screen/report that shows the state. Boundary tests with a fixed clock, a contract test that no screen shows «مدفوع» without an active payment, and empty-profile e2e for days 10/20.
+- Delivered 2026-11-29; evidence `docs/review/EVIDENCE/T-132.md`.
+
+### T-133 — First-month proration, admin controlled (N-15)
+- Pts: 8 | Gate: G5 | Deps: T-132 | Spec: 5.2, 5.4, 8.3, 8.7, 8.13 | Image: s03, s07, s13
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- Settings `collection.lateJoinMode`, `prorateMethod`, `fullMonthUntilDay`, `nextMonthAfterDay`, `prorateRounding`; one pure function `firstMonthCharge(...)` used by status, the pay dialog, the student form preview and the receipt; student fields frozen at registration; payment fields `list_price_cents`, `ratio_bp`, `is_prorated`; the receipt line «اشتراك جزئي — من d1 إلى d2 (50%)»; the exemption applies after proration; admin only.
+- Delivered 2026-11-29; evidence `docs/review/EVIDENCE/T-133.md`. Rounding of a FULL month was still wrong — fixed by T-140 (B-E).
+
+### T-134 — Arrears and restore student (N-06, N-07)
+- Pts: 5 | Gate: G5 | Deps: T-131 | Spec: 5.2, 8.3, 8.7 | Image: s03, s07
+- Status: DONE
+- Stages: L=1 D=1 T=1 R=1
+- N-06: the count of unpaid past months is shown in collection and the student panel and can be collected (`collection.allowArrears`, default ON); the status function stays current-month based. N-07: «استعادة الطالب» (admin, reason) returns an archived student to active with the same code and no group, and logs it.
+- Delivered 2026-11-29; evidence `docs/review/EVIDENCE/T-134.md`.
+
+### T-135 — Time bucketing and roster at session end (N-08, N-09)
+- Pts: 5 | Gate: G5 | Deps: T-130 | Spec: 5.9, 9.1 | Image: —
+- Status: DONE
+- Stages: L=1 D=- T=1 R=1
+- N-08: one local timestamp format for all tables and one local-date bucketing function for dashboard, reports, analytics, the payments log and the archive; old rows migrated. N-09: archived/paused students are excluded from the absences generated at session end.
+- Delivered 2026-11-29; evidence `docs/review/EVIDENCE/T-135.md`. The migration used the OS `localtime` and forced `attendance.allowLate`, and the suites were never run under a second TZ — fixed by T-142 (B-F, B-H).
+
+### T-136 — Verification and handoff v3
+- Pts: 5 | Gate: G5 | Deps: T-130, T-131, T-132, T-133, T-134, T-135 | Spec: all | Image: all
+- Status: DONE
+- Stages: L=1 D=- T=1 R=1
+- FVM rows of REPAIR_PHASE8 §7 were added and run; verify, coverage, fresh e2e, soak, disaster and the affected FVM rows were re-run on the final commit; raw transcripts in `docs/review/EVIDENCE/`; installers rebuilt.
+- Delivered 2026-11-29: `npm run verify` green (161 unit / 318 integration), persona runs `artifacts/persona/phase19*.log` (24/24, 8/8, 12/12), installers `release/Nasaq-Center-1.3.0-Setup.exe` and `release-keygen/Nasaq-Keygen-1.3.0-Setup.exe`, packaged smoke `PACKAGED_SMOKE_OK`, `docs/releases/1.3.0.md`, snapshot `snapshots/Nasaq-Center-1.3.0-2026-11-29-0737.zip`. **Gap:** a separate handoff v3 file was never written; T-144's handoff v4 records the 1.3.0 runs, so R=1 here rests on that record and on the evidence listed (see REPAIR_PHASE9 §4).
+
+## PHASE 9 — Repair 3
+
+Copied from `docs/review/REPAIR_PHASE9.md` §5 (independent review of 1.3.0). Defects B-A..B-H. Order is fixed by `NEXT.md` «Mandatory order» (AGENTS.md §15).
+
+### T-140 — Multi-month payments, idempotency and price snapshot (B-A, B-C, B-D, B-E)
+- Pts: 8 | Gate: G5 | Deps: T-136 | Spec: 5.2-5.5, 8.7 | Image: s07
+- Status: DONE (2026-12-01)
+- Stages: L=2 D=2 T=5 R=5
+- B-A (P1, test first, show it failing): a migration drops `ux_payments_request` and creates `payment_requests(request_id TEXT PRIMARY KEY, receipt_no INTEGER NOT NULL, created_at TEXT NOT NULL)`, written ONCE per receipt inside the payment transaction; `replayRequest` reads it and returns the same receipt for the same id. Tests go through the real path (every call carries a requestId): months=3; arrears + the current month in one payment; 3 months with a custom total; replay of the same id returns the same receipt without new rows; per-session payment with a requestId; an e2e on an empty profile that pays 2 months from the payment dialog.
+- Fix the `pay()` test helper to send a unique requestId by default so no future multi-row path can hide.
+- B-C: re-read the month's recorded total inside the transaction and refuse a total above the month price; add a DB-level safety net (trigger) rejecting an active subscription row set whose sum exceeds the recorded list×ratio price unless `is_custom`; add an invariant test over the whole database.
+- B-D: a month is covered when the SUM of its active rows reaches the largest recorded `list_price_cents × ratio_bp` among its rows; test two partial payments and then a price rise.
+- B-E: a full first month is charged at the list price without rounding; rounding applies to prorated amounts only; test with a price of 12,550 piasters.
+- Re-run FVM rows J5-02, J5-03, J5-06, K-04, K-05, K-09 and add K-15..K-17.
+- Evidence: `docs/review/EVIDENCE/T-140.md`; `payments.int.test.ts`, `migrations.int.test.ts`, `firstMonth.test.ts`; e2e step 21b (`artifacts/e2e-fresh-phase9.log`); K rows in `FVM.md` section K.
+
+### T-141 — Permanent delete privacy and cancelled-session reopen (B-B, B-G)
+- Pts: 5 | Gate: G5 | Deps: T-140 | Spec: 5.5, 8.4, 8.3 | Image: s03, s04
+- Status: DONE (2026-12-01)
+- Stages: L=2 D=2 T=4 R=4
+- B-B: stop writing the student's name in the delete log (code, grade id and counts only); scrub name and phone from every earlier log row of that student (`entity='students'` and entity_id, and any `details_json` carrying them) in the same transaction; add a test that searches the whole database file text (logs, notes, exports) for the deleted name and phone and finds none. Record the decision and the deviation from «no hard deletes» in `DECISIONS.md` and `DEVIATIONS.md`.
+- B-G: «إعادة فتح الحصة» (admin, mandatory reason, logged) for a cancelled session: returns to «لم تبدأ» when no other active session of the group exists on that date, otherwise refuses with a clear Arabic message; button in the session panel; test with N-01's regeneration scenario (cancel → reopen → list three times → exactly one session).
+- Evidence: `docs/review/EVIDENCE/T-141.md`; `students.int.test.ts`, `sessions.int.test.ts`; `phase20-persona.log` sections P20.4/P20.10; FVM K-18/K-19.
+
+### T-142 — Migration safety and time-zone tests (B-F, B-H)
+- Pts: 5 | Gate: G5 | Deps: T-140 | Spec: 5.9, 9.1 | Image: —
+- Status: DONE (2026-12-01)
+- Stages: L=2 D=- T=3 R=3
+- B-F: migration 6 must not override an explicit admin choice (insert only when the key is absent); migration 5 must convert old UTC timestamps using the center time zone stored in settings (or skip rows whose format cannot be proven), never the OS `localtime`; take an automatic backup before applying pending migrations on an existing database; migration tests on legacy fixtures built under TZ=UTC and TZ=Africa/Cairo.
+- B-H: run the whole unit and integration suites under both `TZ=Africa/Cairo` and `TZ=UTC` (npm scripts and CI); add tests where a payment at 00:30 local lands on the local day and, on the 1st, in the local month, in dashboard, reports, the payments log and the archive.
+- Evidence: `docs/review/EVIDENCE/T-142.md`; `migrations.int.test.ts`, `repairs.int.test.ts`; `node scripts/run-tz.mjs` 4/4 (`artifacts/tz-phase9.log`); `.github/workflows/ci.yml` `tz` job.
+
+### T-143 — Close the process gaps from Phase 8
+- Pts: 3 | Gate: G5 | Deps: T-136 | Spec: docs | Image: —
+- Status: DONE (2026-12-01)
+- Stages: L=1 D=- T=2 R=2
+- Add the Phase 8 tasks (T-130..T-136) to `docs/plan/TASKS.md` with their real status and evidence links; add FVM rows K-01..K-14 (from REPAIR_PHASE8 §7) plus K-15..K-17 and run each on the running app, storing raw transcripts under `docs/review/EVIDENCE/`.
+- Record in DECISIONS.md / DEVIATIONS.md every undocumented decision of REPAIR_PHASE9 §4 (permanent delete, daily proration after day 25, removal of the unique month index, forced allowLate migration), and update TRACE.md for N-01..N-15.
+- Evidence: `docs/review/EVIDENCE/T-143.md`; `FVM.md` section K (K-01..K-20, 2026-12-01); `TRACE.md` Phase 9 tables; `phase20-persona.log`. Handoff v3 (T-136) was never written — no `HANDOFF_V3.md` exists in the tree; `docs/review/HANDOFF_V4.md` supersedes it and says so.
+
+### T-144 — Verification and handoff v4
+- Pts: 3 | Gate: G5 | Deps: T-140, T-141, T-142, T-143 | Spec: all | Image: all
+- Status: DONE (2026-12-01)
+- Stages: L=0 D=- T=2 R=2
+- Re-run verify (both TZ values), the fresh e2e, the packaged smoke, the persona/simulation runs and the affected FVM rows on the final commit; store raw transcripts; rebuild installers; produce handoff v4 stating exactly what was re-run and when.
+- Evidence: `docs/review/EVIDENCE/T-144.md`; `docs/review/HANDOFF_V4.md`; `artifacts/verify-phase9-final.log`, `artifacts/tz-phase9-final.log`, `artifacts/e2e-fresh-phase9.log`, `artifacts/package-phase9.log`, `artifacts/smoke-phase9.log`.
+

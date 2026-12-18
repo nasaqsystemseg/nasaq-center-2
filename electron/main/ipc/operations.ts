@@ -31,7 +31,17 @@ import {
   cancelHandoutReservation,
   reservationMode,
 } from '../services/handouts';
-import { listExams, createExam, examRoster, enterExamScore, recentExamScores, examSummary, examStudentHistory, getExam } from '../services/exams';
+import {
+  listExams,
+  createExam,
+  examRoster,
+  enterExamScore,
+  recentExamScores,
+  examSummary,
+  examStudentHistory,
+  getExam,
+  getFollowup,
+} from '../services/exams';
 import { dateOnly, idInput, unknownOutput } from './shared';
 
 export function registerOperationsHandlers(registry: IpcRegistry): void {
@@ -379,6 +389,7 @@ export function registerOperationsHandlers(registry: IpcRegistry): void {
 
   registry.add('exams.list', {
     input: z.object({
+      kind: z.enum(['exam', 'daily', 'weekly']).optional(),
       gradeId: z.number().int().positive().optional(),
       groupId: z.number().int().positive().optional(),
       from: dateOnly.optional(),
@@ -386,7 +397,9 @@ export function registerOperationsHandlers(registry: IpcRegistry): void {
     }).optional(),
     output: unknownOutput,
     permission: 'page.exams',
-    handler: (ctx, input) => listExams(ctx.db, input ?? {}),
+    // Defaults to exams: this channel is the exams screen and the filters that
+    // list assessments; follow-ups have their own channel.
+    handler: (ctx, input) => listExams(ctx.db, { ...(input ?? {}), kind: input?.kind ?? 'exam' }),
   });
 
   registry.add('exams.get', {
@@ -411,6 +424,7 @@ export function registerOperationsHandlers(registry: IpcRegistry): void {
       maxDegree: z.number().positive().max(1000),
       passDegree: z.number().min(0).max(1000).nullable().optional(),
       date: dateOnly,
+      time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
     }),
     output: unknownOutput,
     permission: 'settings.manage',
@@ -457,9 +471,111 @@ export function registerOperationsHandlers(registry: IpcRegistry): void {
   });
 
   registry.add('exams.studentHistory', {
-    input: idInput,
+    input: z.object({
+      id: z.number().int().positive(),
+      kind: z.enum(['exam', 'daily', 'weekly']).optional(),
+    }),
     output: unknownOutput,
     permission: 'page.exams',
-    handler: (ctx, input) => examStudentHistory(ctx.db, input.id),
+    handler: (ctx, input) => examStudentHistory(ctx.db, input.id, 12, input.kind ?? 'exam'),
+  });
+
+  // ── Follow-ups ────────────────────────────────────────────────────────────
+  // Same table and same domain function as exams; these channels exist only so
+  // each action has its own permission key and audit action. Every read is
+  // narrowed to a follow-up (`getFollowup`) so `followups.view` can never read
+  // an exam the user is not allowed to open.
+  const followupKind = z.enum(['daily', 'weekly']);
+
+  registry.add('followups.list', {
+    input: z.object({
+      kind: followupKind,
+      gradeId: z.number().int().positive().optional(),
+      groupId: z.number().int().positive().optional(),
+      from: dateOnly.optional(),
+      to: dateOnly.optional(),
+    }),
+    output: unknownOutput,
+    permission: 'followups.view',
+    handler: (ctx, input) => listExams(ctx.db, input),
+  });
+
+  registry.add('followups.create', {
+    input: z.object({
+      kind: followupKind,
+      name: z.string().min(1).max(120),
+      gradeId: z.number().int().positive(),
+      groupId: z.number().int().positive().nullable().optional(),
+      maxDegree: z.number().positive().max(1000),
+      passDegree: z.number().min(0).max(1000).nullable().optional(),
+      date: dateOnly,
+      time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
+    }),
+    output: unknownOutput,
+    permission: 'followups.create',
+    write: true,
+    handler: (ctx, input) => createExam(ctx.db, ctx.user!, input, ctx.now()),
+  });
+
+  registry.add('followups.roster', {
+    input: idInput,
+    output: unknownOutput,
+    permission: 'followups.view',
+    handler: (ctx, input) => {
+      getFollowup(ctx.db, input.id);
+      return examRoster(ctx.db, input.id);
+    },
+  });
+
+  registry.add('followups.enterScore', {
+    input: z.object({
+      examId: z.number().int().positive(),
+      code: z.number().int().positive().optional(),
+      studentId: z.number().int().positive().optional(),
+      degree: z.number().min(0),
+    }),
+    output: unknownOutput,
+    permission: 'followups.enter',
+    write: true,
+    handler: (ctx, input) => {
+      getFollowup(ctx.db, input.examId);
+      const canEdit = hasPermission(ctx.db, ctx.user, 'followups.edit');
+      return enterExamScore(
+        ctx.db,
+        ctx.user!,
+        input.examId,
+        { code: input.code, studentId: input.studentId },
+        input.degree,
+        ctx.now(),
+        canEdit,
+      );
+    },
+  });
+
+  registry.add('followups.recent', {
+    input: z.object({ examId: z.number().int().positive(), limit: z.number().int().min(1).max(50).optional() }),
+    output: unknownOutput,
+    permission: 'followups.view',
+    handler: (ctx, input) => {
+      getFollowup(ctx.db, input.examId);
+      return recentExamScores(ctx.db, input.examId, input.limit ?? 8);
+    },
+  });
+
+  registry.add('followups.summary', {
+    input: idInput,
+    output: unknownOutput,
+    permission: 'followups.view',
+    handler: (ctx, input) => {
+      getFollowup(ctx.db, input.id);
+      return examSummary(ctx.db, input.id);
+    },
+  });
+
+  registry.add('followups.studentHistory', {
+    input: z.object({ id: z.number().int().positive(), kind: followupKind }),
+    output: unknownOutput,
+    permission: 'followups.view',
+    handler: (ctx, input) => examStudentHistory(ctx.db, input.id, 12, input.kind),
   });
 }

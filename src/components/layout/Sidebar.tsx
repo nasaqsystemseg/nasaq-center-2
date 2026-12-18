@@ -18,7 +18,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       }`}
     >
       <div className="flex h-[86px] shrink-0 items-center justify-center border-b border-line/50">
-        {collapsed ? <Logo variant="compact" /> : <Logo variant="full" className="h-[70px] w-[150px]" />}
+        {collapsed ? <Logo variant="compact" /> : <Logo variant="full" />}
       </div>
 
       <nav className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2.5 py-3">

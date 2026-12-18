@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Keypad } from '@/components/ui/keypad';
 import { invoke } from '@/services/api';
 import { errorText } from '@/lib/format';
+import { playTone } from '@/lib/settings';
 import { useAppStore, type Bootstrap } from '@/store/app';
 
 type Mode = 'secretary' | 'admin';
@@ -50,14 +51,21 @@ export function LoginScreen({ onBootstrap }: { onBootstrap: (b: Bootstrap) => vo
     if (seconds > 0 || loading) return;
     if (value.length < 4) {
       setError('أدخل رمز PIN المكوّن من 4 أرقام على الأقل');
+      playTone('error');
       return;
     }
     setLoading(true);
     setError(null);
     try {
       const next = (await invoke<Bootstrap>('auth.loginPin', { pin: value })) as Bootstrap;
+      // SPEC 8.1: the login screen sounds right and wrong on the PIN pad.
+      playTone('success');
       onBootstrap(next);
+      // QA-ADV: a secretary who signs in while the old route is an admin page
+      // must land on the dashboard, not on «لا توجد صلاحية».
+      useAppStore.getState().navigate('dashboard');
     } catch (err) {
+      playTone('error');
       setError(errorText(err));
       setPin('');
       await refreshLock();
@@ -70,14 +78,18 @@ export function LoginScreen({ onBootstrap }: { onBootstrap: (b: Bootstrap) => vo
     if (seconds > 0 || loading) return;
     if (!username.trim() || !password) {
       setError('أدخل اسم المستخدم وكلمة المرور');
+      playTone('error');
       return;
     }
     setLoading(true);
     setError(null);
     try {
       const next = (await invoke<Bootstrap>('auth.loginAdmin', { username: username.trim(), password })) as Bootstrap;
+      playTone('success');
       onBootstrap(next);
+      useAppStore.getState().navigate('dashboard');
     } catch (err) {
+      playTone('error');
       setError(errorText(err));
       await refreshLock();
     } finally {

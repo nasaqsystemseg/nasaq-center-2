@@ -12,6 +12,7 @@ import { Banner } from '@/components/ui/feedback';
 import { StudentPanel } from '@/components/students/StudentPanel';
 import { StudentForm } from '@/components/students/StudentForm';
 import { StudentImportDialog } from '@/components/students/StudentImportDialog';
+import { StudentReportDialog } from '@/components/students/StudentReportDialog';
 import { StudentAvatar } from '@/components/students/StudentAvatar';
 import { PaymentDialog } from '@/components/payments/PaymentDialog';
 import { ReasonPopup } from '@/components/common/ReasonPopup';
@@ -41,6 +42,7 @@ export function StudentsScreen() {
   const canCreate = usePerm('students.create');
   const canEdit = usePerm('students.edit');
   const canArchive = usePerm('students.archive');
+  const canDelete = usePerm('students.delete');
   const canCustom = usePerm('custom_amount');
   const canPhone = usePerm('phone_view');
   const canMoney = usePerm('money_view');
@@ -75,8 +77,14 @@ export function StudentsScreen() {
   const [moving, setMoving] = useState(false);
   const [capacityBlocked, setCapacityBlocked] = useState(false);
   const [menuStudent, setMenuStudent] = useState<StudentListItem | null>(null);
+  const [reportStudentId, setReportStudentId] = useState<number | null>(null);
   const [statusTarget, setStatusTarget] = useState<{ student: StudentListItem; status: 'active' | 'paused' } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  // Owner report 5: the admin's permanent delete (reason + typed code).
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string; code: number } | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteCode, setDeleteCode] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search.trim()), 280);
@@ -433,7 +441,9 @@ export function StudentsScreen() {
                 { value: 'paid', label: 'مدفوع' },
                 { value: 'due', label: 'مستحق' },
                 { value: 'late', label: 'متأخر' },
-                { value: 'exempt', label: 'معفي' },
+                // QA-ADV SEC-09: «معفي» is admin money information; the filter
+                // is hidden and the main process refuses it without money_view.
+                ...(canMoney ? [{ value: 'exempt', label: 'معفي' }] : []),
               ]}
             />
           </div>
@@ -501,6 +511,8 @@ export function StudentsScreen() {
           pagination={{ page, pageSize, total, onPage: setPage, onPageSize: (size) => { setPageSize(size); setPage(1); } }}
         />
       </Card>
+
+      <StudentReportDialog studentId={reportStudentId} onClose={() => setReportStudentId(null)} />
 
       <StudentPanel
         studentId={selectedId}
@@ -604,6 +616,18 @@ export function StudentsScreen() {
             >
               عرض البطاقة
             </Button>
+            <Button
+              variant="secondary"
+              fullWidth
+              data-testid="student-report"
+              onClick={() => {
+                const target = menuStudent;
+                setMenuStudent(null);
+                setReportStudentId(target.id);
+              }}
+            >
+              كشف حساب الطالب
+            </Button>
             {canEdit && menuStudent.status !== 'archived' && (
               <Button
                 data-testid={menuStudent.status === 'paused' ? 'student-resume' : 'student-pause'}
@@ -660,6 +684,22 @@ export function StudentsScreen() {
                 }}
               >
                 أرشفة الطالب
+              </Button>
+            )}
+            {canDelete && (
+              <Button
+                variant="danger"
+                fullWidth
+                data-testid="student-delete"
+                onClick={() => {
+                  const target = menuStudent;
+                  setMenuStudent(null);
+                  setDeleteTarget({ id: target.id, name: target.name, code: target.code });
+                  setDeleteReason('');
+                  setDeleteCode('');
+                }}
+              >
+                حذف نهائي
               </Button>
             )}
             <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[11px] leading-5 text-primary-700">
@@ -730,6 +770,42 @@ export function StudentsScreen() {
         hint="لن يظهر الطالب في القوائم النشطة، وتبقى كل سجلاته محفوظة."
         onConfirm={(reason) => void archive(reason)}
       />
+
+      <Popup
+        open={deleteTarget != null}
+        onClose={() => setDeleteTarget(null)}
+        title={deleteTarget ? `حذف نهائي — ${deleteTarget.name}` : 'حذف نهائي'}
+        confirmLabel="حذف نهائي"
+        danger
+        loading={deleting}
+        confirmDisabled={deleteReason.trim().length < 3 || Number(deleteCode) !== deleteTarget?.code}
+        onConfirm={() => {
+          if (!deleteTarget || deleting) return;
+          setDeleting(true);
+          void invoke('students.delete', { id: deleteTarget.id, reason: deleteReason.trim(), confirmCode: deleteCode })
+            .then(() => {
+              toast('success', 'تم حذف الطالب نهائيًا');
+              setDeleteTarget(null);
+              reload();
+            })
+            .catch((err: unknown) => toast('error', errorText(err)))
+            .finally(() => setDeleting(false));
+        }}
+      >
+        {deleteTarget && (
+          <div className="flex flex-col gap-2">
+            <div className="rounded-[9px] border border-danger-border bg-danger-bg px-3 py-2 text-[11px] leading-6 text-danger">
+              عملية نهائية لا يمكن التراجع عنها: يختفي الطالب من القوائم والبحث والتحليلات، وتُحذف سجلات الحضور والدرجات والعضوية والصورة.
+              تبقى سجلات المدفوعات والمذكرات والإعفاءات (بلا اسم) حتى لا تتغير الأرقام المالية، ويُسجَّل الحذف في سجل النظام.
+            </div>
+            <div className="text-[11px] text-ink-body">
+              اكتب الكود <b className="num text-ink-strong">{deleteTarget.code}</b> للتأكيد، والسبب.
+            </div>
+            <Input label="كود الطالب" value={deleteCode} onChange={(e) => setDeleteCode(e.target.value)} className="num" inputMode="numeric" />
+            <Input label="السبب (إجباري)" value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} placeholder="مثال: طالب مكرر بالخطأ" />
+          </div>
+        )}
+      </Popup>
 
       <Popup open={savedOpen} onClose={() => setSavedOpen(false)} title="حفظ الفلتر الحالي" confirmLabel="حفظ" onConfirm={saveFilter} confirmDisabled={!savedName.trim()}>
         <Input label="اسم الفلتر" value={savedName} onChange={(e) => setSavedName(e.target.value)} placeholder="مثال: متأخرون الثالث الثانوي" autoFocus />

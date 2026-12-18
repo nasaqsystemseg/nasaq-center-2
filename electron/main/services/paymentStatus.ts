@@ -31,6 +31,8 @@ interface PaymentDbRow {
   sessions_count: number | null;
   amount_cents: number;
   status: 'active' | 'cancelled';
+  list_price_cents: number | null;
+  ratio_bp: number | null;
 }
 
 interface ExemptionDbRow {
@@ -78,36 +80,58 @@ function buildFirstMonthResolver(db: DB, settings: SettingsService) {
   const cache = new Map<string, FirstMonthCharge>();
   const scheduleCache = new Map<number, { days: string[]; cancelled: string[] }>();
   const studentSchedule = new Map<number, { groupId: number | null; days: string[] }>();
+  // Cancelled dates belong to the GROUP, not to the student. They used to be
+  // read once per student, which cost two queries per student on every alert
+  // scan (27 s at 100,000 students). Now one query serves the whole run.
+  const cancelledByGroup = new Map<number, string[]>();
+  let staticLoaded = false;
 
-  const scheduleFor = (studentId: number): { days: string[]; cancelled: string[] } => {
-    const known = scheduleCache.get(studentId);
-    if (known) return known;
-    let entry = studentSchedule.get(studentId);
-    if (!entry) {
-      const row = db
-        .prepare(
-          `SELECT a.group_id AS groupId, gr.days_json AS daysJson
+  /**
+   * Two queries for the whole run instead of two per student. The per-student
+   * form did 200,000 queries on a 100,000-student database, which is what made
+   * the alert scan and the dashboard take tens of seconds.
+   */
+  const loadStatic = (): void => {
+    if (staticLoaded) return;
+    staticLoaded = true;
+    const rows = db
+      .prepare(
+        `SELECT a.student_id AS studentId, a.group_id AS groupId, gr.days_json AS daysJson
            FROM student_group_assignments a LEFT JOIN groups gr ON gr.id=a.group_id
-           WHERE a.student_id=? AND a.to_date IS NULL ORDER BY a.id DESC LIMIT 1`,
-        )
-        .get(studentId) as { groupId: number | null; daysJson: string | null } | undefined;
+          WHERE a.to_date IS NULL
+          ORDER BY a.id DESC`,
+      )
+      .all() as { studentId: number; groupId: number | null; daysJson: string | null }[];
+    for (const row of rows) {
+      // The newest open assignment wins, the same rule the single-row query used.
+      if (studentSchedule.has(row.studentId)) continue;
       let days: string[] = [];
       try {
-        const parsed = row?.daysJson ? JSON.parse(row.daysJson) : [];
+        const parsed = row.daysJson ? JSON.parse(row.daysJson) : [];
         days = Array.isArray(parsed) ? parsed.filter((d): d is string => typeof d === 'string') : [];
       } catch {
         days = [];
       }
-      entry = { groupId: row?.groupId ?? null, days };
-      studentSchedule.set(studentId, entry);
+      studentSchedule.set(row.studentId, { groupId: row.groupId, days });
     }
+    const cancelledRows = db
+      .prepare("SELECT group_id AS groupId, date FROM sessions WHERE status='cancelled'")
+      .all() as { groupId: number | null; date: string }[];
+    for (const row of cancelledRows) {
+      if (row.groupId == null) continue;
+      const list = cancelledByGroup.get(row.groupId) ?? [];
+      if (!list.includes(row.date)) list.push(row.date);
+      cancelledByGroup.set(row.groupId, list);
+    }
+  };
+
+  const scheduleFor = (studentId: number): { days: string[]; cancelled: string[] } => {
+    const known = scheduleCache.get(studentId);
+    if (known) return known;
+    loadStatic();
+    const entry = studentSchedule.get(studentId) ?? { groupId: null, days: [] };
     // Cancelled dates only matter for the `sessions` method of this one group.
-    const cancelled =
-      entry.groupId != null
-        ? (db
-            .prepare("SELECT DISTINCT date FROM sessions WHERE group_id=? AND status='cancelled'")
-            .all(entry.groupId) as { date: string }[]).map((r) => r.date)
-        : [];
+    const cancelled = entry.groupId != null ? (cancelledByGroup.get(entry.groupId) ?? []) : [];
     const value = { days: entry.days, cancelled };
     scheduleCache.set(studentId, value);
     return value;
@@ -127,7 +151,12 @@ function buildFirstMonthResolver(db: DB, settings: SettingsService) {
         deferred: false,
         ratioBp,
         listPriceCents: subscriptionPriceCents,
-        amountCents: proratedAmountCents(subscriptionPriceCents, ratioBp, config.roundingCents),
+        // B-E: a full first month keeps the exact list price; only a prorated
+        // amount is rounded to the configured step.
+        amountCents:
+          ratioBp >= 10000
+            ? subscriptionPriceCents
+            : proratedAmountCents(subscriptionPriceCents, ratioBp, config.roundingCents),
         method: ratioBp >= 10000 ? 'full' : method === 'full' ? 'half' : method,
         fromDay,
         toDay: daysInMonth(startMonth),
@@ -166,7 +195,7 @@ export function loadPaymentContext(db: DB, settings: SettingsService, studentIds
 
   const paymentRows = db
     .prepare(
-      `SELECT student_id, kind, period_month, sessions_count, amount_cents, status
+      `SELECT student_id, kind, period_month, sessions_count, amount_cents, status, list_price_cents, ratio_bp
        FROM payments WHERE kind='subscription'${filter}`,
     )
     .all(...scopeArgs) as PaymentDbRow[];
@@ -179,6 +208,8 @@ export function loadPaymentContext(db: DB, settings: SettingsService, studentIds
       sessionsCount: row.sessions_count,
       amountCents: row.amount_cents,
       status: row.status,
+      listPriceCents: row.list_price_cents,
+      ratioBp: row.ratio_bp,
     });
     payments.set(row.student_id, list);
   }

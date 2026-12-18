@@ -23,7 +23,7 @@ import { Chip, PaymentChip } from '@/components/ui/chip';
 import { BigCodeInput } from '@/components/ui/big-code-input';
 import { Keypad } from '@/components/ui/keypad';
 import { Tabs } from '@/components/ui/tabs';
-import { Select } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { Skeleton, ErrorState, EmptyState, Banner } from '@/components/ui/feedback';
 import { StudentPanel } from '@/components/students/StudentPanel';
 import { StudentAvatar } from '@/components/students/StudentAvatar';
@@ -32,7 +32,7 @@ import { HandoutDialog } from '@/components/handouts/HandoutDialog';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatCode, formatDateLong, formatDateShort, formatMoney, formatTime12, percent, today } from '@/lib/format';
-import { askAdminPassword, playTone, settingBool, useSettingBool } from '@/lib/settings';
+import { askAdminPassword, playTone, settingBool, useSettingBool, useSettingString } from '@/lib/settings';
 import { AddAttendanceDialog, EditAttendanceDialog } from '@/components/attendance/AttendanceEditDialogs';
 import type { AttendanceRow, SessionDetail, SessionListItem } from '@shared/types';
 
@@ -101,6 +101,8 @@ export function AttendanceScreen() {
   const outsideWarning = useSettingBool('attendance.outsideGroupWarning', true);
   const barcodeEnabled = useSettingBool('attendance.barcodeEnabled', true);
   const keypadEnabled = useSettingBool('attendance.keypadEnabled', true);
+  // Owner report 11: the keypad order setting must reach every keypad.
+  const keypadOrder = useSettingString('theme.keypadOrder', 'calc') === 'asc' ? 'asc' : 'calc';
   const payFromAttendance = useSettingBool('collection.payFromAttendance', true);
   const blockLatePayment = useSettingBool('attendance.blockLatePayment', false);
   const canAbsent = usePerm('attendance.edit_after_end');
@@ -125,6 +127,8 @@ export function AttendanceScreen() {
   const [handoutStudent, setHandoutStudent] = useState<{ id: number; name: string; code: number; gradeId: number | null; gradeName?: string | null; action: HandoutAction } | null>(null);
   const [last, setLast] = useState<{ name: string; code: number; status: string; at: string } | null>(null);
   const [makeupSource, setMakeupSource] = useState('');
+  const [noteDraft, setNoteDraft] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -155,6 +159,24 @@ export function AttendanceScreen() {
   const { data: alertsData } = useQuery<{ items: AlertRow[]; total: number }>('alerts.list', { limit: 5 });
 
   const selected = sessions?.find((s) => s.id === sessionId) ?? null;
+  // Session note editor follows the loaded session (what was explained / homework).
+  useEffect(() => {
+    setNoteDraft(detail?.notes ?? '');
+  }, [detail?.id, detail?.notes]);
+  const saveNote = async () => {
+    if (!sessionId || savingNote) return;
+    setSavingNote(true);
+    try {
+      await invoke('sessions.setNotes', { id: sessionId, notes: noteDraft.trim() ? noteDraft.trim() : null });
+      toast('success', 'تم حفظ ملاحظة الحصة');
+      reloadDetail();
+      reloadSessions();
+    } catch (err) {
+      toast('error', errorText(err));
+    } finally {
+      setSavingNote(false);
+    }
+  };
   const editMode = selected?.status === 'finished' && canEditAfterEnd;
   const entryLocked = !canRegister || selected?.status === 'cancelled' || (selected?.status === 'finished' && !canEditAfterEnd);
   // A student outside the group can be registered as a makeup and optionally
@@ -595,6 +617,30 @@ export function AttendanceScreen() {
                   </div>
                 </div>
               </div>
+              {canRegister && selected && (
+                <div className="mt-3 flex items-end gap-2 border-t border-line/60 pt-3">
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      label="ملاحظة الحصة (شرح / واجب)"
+                      value={noteDraft}
+                      onChange={(e) => setNoteDraft(e.target.value)}
+                      placeholder="مثال: شرح الوحدة الأولى — واجب صفحة 12"
+                      maxLength={1000}
+                      data-testid="session-note-input"
+                    />
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void saveNote()}
+                    loading={savingNote}
+                    disabled={noteDraft.trim() === (detail?.notes ?? '')}
+                    data-testid="session-note-save"
+                  >
+                    حفظ الملاحظة
+                  </Button>
+                </div>
+              )}
             </Card>
 
             {detailLoading && <Skeleton className="h-40" />}
@@ -808,6 +854,7 @@ export function AttendanceScreen() {
                           setCardError(null);
                         }}
                         onSubmit={submit}
+                        order={keypadOrder}
                         disabled={entryLocked}
                       />
                     </div>
@@ -827,7 +874,15 @@ export function AttendanceScreen() {
                       </div>
                     )}
                     <div className="relative">
-                      <Button variant="secondary" fullWidth iconEnd={<ChevronDown size={14} />} onClick={() => setShowOps((v) => !v)} disabled={!card}>
+                      <Button
+                        variant="secondary"
+                        fullWidth
+                        iconEnd={<ChevronDown size={14} />}
+                        onClick={() => setShowOps((v) => !v)}
+                        disabled={!card}
+                        aria-haspopup="menu"
+                        aria-expanded={showOps}
+                      >
                         عمليات
                       </Button>
                       {showOps && card && (
@@ -1022,9 +1077,16 @@ export function AttendanceScreen() {
         open={studentId != null}
         contextChip={panelSessionChip}
         onClose={() => setStudentId(null)}
-        onEdit={() => undefined}
+        // Edit and archive live on the students screen; jump there with the card open.
+        onEdit={(student) => {
+          setStudentId(null);
+          navigate('students', String(student.id));
+        }}
         onPay={(student) => setPayStudent(student)}
-        onArchive={() => undefined}
+        onArchive={(student) => {
+          setStudentId(null);
+          navigate('students', String(student.id));
+        }}
         onChanged={refreshAll}
       />
 

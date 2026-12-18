@@ -53,12 +53,29 @@ interface StoredKey {
   data: string;
 }
 
+/**
+ * The stored key cannot be unwrapped: Windows ties a `safeStorage` value to the
+ * installed executable, so any reinstall or update makes an old blob unreadable
+ * (B-052). The caller must ask for the one-time recovery key instead of
+ * crashing; the data is intact and the recovery file can still unwrap it.
+ */
+export class KeyUnlockRequiredError extends Error {
+  constructor() {
+    super('KEY_UNLOCK_REQUIRED');
+    this.name = 'KeyUnlockRequiredError';
+  }
+}
+
 /** Loads the SQLCipher key, generating it (and the one-time recovery key) on first run. */
 export function loadOrCreateDatabaseKey(keyFile: string, recoveryFile: string): { key: string; recoveryKey: string | null } {
   if (fs.existsSync(keyFile)) {
     const stored = JSON.parse(fs.readFileSync(keyFile, 'utf8')) as StoredKey;
     if (stored.mode === 'safeStorage') {
-      return { key: safeStorage.decryptString(Buffer.from(stored.data, 'base64')), recoveryKey: null };
+      try {
+        return { key: safeStorage.decryptString(Buffer.from(stored.data, 'base64')), recoveryKey: null };
+      } catch {
+        throw new KeyUnlockRequiredError();
+      }
     }
     return { key: Buffer.from(stored.data, 'base64').toString('utf8'), recoveryKey: null };
   }
@@ -102,6 +119,24 @@ export function saveDatabaseKey(keyFile: string, key: string): void {
   } else {
     fs.writeFileSync(keyFile, JSON.stringify({ mode: 'plain', data: Buffer.from(key).toString('base64') } satisfies StoredKey));
   }
+}
+
+/**
+ * Rewraps the database key with the recovery key after the installed executable
+ * changed (B-052): the key is unwrapped from `recoveryFile`, checked, and saved
+ * again for this installation so the next start is normal.
+ */
+export function unlockDatabaseKey(keyFile: string, recoveryFile: string, recoveryKey: string): string {
+  if (!fs.existsSync(recoveryFile)) throw new Error('NO_RECOVERY_FILE');
+  let key: string;
+  try {
+    key = unwrapDatabaseKey(recoveryFile, recoveryKey.trim()).trim();
+  } catch {
+    throw new Error('INVALID_RECOVERY_KEY');
+  }
+  if (!/^[0-9a-f]{64}$/i.test(key)) throw new Error('INVALID_RECOVERY_KEY');
+  saveDatabaseKey(keyFile, key);
+  return key;
 }
 
 /** Unwraps the database key from a recovery file using the one-time recovery key. */

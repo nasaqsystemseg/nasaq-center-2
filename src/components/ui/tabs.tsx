@@ -23,11 +23,13 @@ export function Tabs({
 }) {
   if (variant === 'pill') {
     return (
-      <div className={`inline-flex rounded-control bg-neutral-bg p-1 ${className}`}>
+      <div role="tablist" className={`inline-flex rounded-control bg-neutral-bg p-1 ${className}`}>
         {items.map((item) => (
           <button
             key={item.key}
             type="button"
+            role="tab"
+            aria-selected={value === item.key}
             disabled={item.disabled}
             onClick={() => onChange(item.key)}
             className={`flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors ${
@@ -43,11 +45,13 @@ export function Tabs({
     );
   }
   return (
-    <div className={`flex items-stretch gap-1 border-b border-line ${className}`}>
+    <div role="tablist" className={`flex items-stretch gap-1 border-b border-line ${className}`}>
       {items.map((item) => (
         <button
           key={item.key}
           type="button"
+          role="tab"
+          aria-selected={value === item.key}
           disabled={item.disabled}
           onClick={() => onChange(item.key)}
           className={`relative flex min-w-[72px] flex-col items-center gap-1 px-3 py-2.5 text-xs font-semibold transition-colors ${

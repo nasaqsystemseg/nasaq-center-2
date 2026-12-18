@@ -4,7 +4,7 @@ import { createExam, enterExamScore } from './exams';
 import { registerAttendance } from './attendance';
 import { endSession } from './sessions';
 import { registerSubscriptionPayment } from './payments';
-import { compareGroups, performanceData, recomputeAnalytics } from './analytics';
+import { compareGroups, performanceData, performanceStudents, recomputeAnalytics } from './analytics';
 
 let f: Fixture;
 
@@ -59,6 +59,29 @@ describe('analytics — performance data', () => {
     expect(performanceData(f.db, f.settings, AT, RANGE, true).kpis.revenueCents).toBe(50000);
   });
 
+  it('pages the students table on the server and keeps the total', () => {
+    const first = performanceStudents(f.db, f.settings, AT, RANGE, { page: 1, pageSize: 2, sort: 'score-desc' });
+    expect(first.total).toBe(3);
+    expect(first.items).toHaveLength(2);
+    const second = performanceStudents(f.db, f.settings, AT, RANGE, { page: 2, pageSize: 2, sort: 'score-desc' });
+    expect(second.items).toHaveLength(1);
+    expect(second.items[0]!.studentId).not.toBe(first.items[0]!.studentId);
+  });
+
+  it('filters the students page by search, risk and group', () => {
+    expect(performanceStudents(f.db, f.settings, AT, RANGE, { search: 'سارة' }).total).toBe(1);
+    expect(performanceStudents(f.db, f.settings, AT, RANGE, { search: '1001' }).total).toBe(1);
+    const group = performanceStudents(f.db, f.settings, AT, { ...RANGE, groupId: 1 });
+    expect(group.total).toBe(2);
+    const red = performanceStudents(f.db, f.settings, AT, { ...RANGE, risk: 'red' });
+    expect(red.items.every((row) => row.risk === 'red')).toBe(true);
+  });
+
+  it('can omit the full student list from the dashboard payload', () => {
+    expect(performanceData(f.db, f.settings, AT, RANGE, false, { omitStudents: true }).students).toEqual([]);
+    expect(performanceData(f.db, f.settings, AT, RANGE, false).students).toHaveLength(3);
+  });
+
   it('compares two groups and their exam averages', () => {
     f.db
       .prepare(
@@ -71,6 +94,64 @@ describe('analytics — performance data', () => {
     expect(comparison.a).toMatchObject({ name: 'مجموعة 1', avgDegree: 60, attendanceRate: 50 });
     expect(comparison.b).toMatchObject({ name: 'مجموعة 2', avgDegree: null, attendanceRate: null });
     expect(comparison.exams[0]).toMatchObject({ name: 'امتحان يناير', aAvg: 60 });
+  });
+});
+
+describe('analytics — follow-ups count towards the score (decision 2)', () => {
+  function addDaily(degrees: Record<number, number>): number {
+    const id = createExam(
+      f.db,
+      f.admin,
+      { name: 'متابعة الحصة', kind: 'daily', gradeId: 1, groupId: 1, maxDegree: 10, passDegree: 5, date: '2026-01-19' },
+      AT,
+    ).id;
+    for (const [code, degree] of Object.entries(degrees)) {
+      enterExamScore(f.db, f.admin, id, { code: Number(code) }, degree, AT, false);
+    }
+    return id;
+  }
+
+  it('blends follow-ups into the student average and exposes them', () => {
+    addDaily({ 1001: 10, 1002: 5 });
+    const data = performanceData(f.db, f.settings, AT, RANGE, false);
+    const first = data.students.find((s) => s.code === 1001)!;
+    // exam 80 at 60% and a 100% daily follow-up at 40% -> 88.
+    expect(first).toMatchObject({ avgDegree: 88, followupAvg: 100, followupCount: 1 });
+    expect(first.score).toBeCloseTo(91.6, 1);
+    expect(data.students.find((s) => s.code === 1002)).toMatchObject({ avgDegree: 44, followupAvg: 50 });
+    expect(data.kpis).toMatchObject({ avgDegree: 66, followupAvg: 75, followupCount: 2 });
+    expect(data.followups).toMatchObject([{ name: 'متابعة الحصة', kind: 'daily', avgPercent: 75 }]);
+  });
+
+  it('keeps the exam table exam-only', () => {
+    addDaily({ 1001: 10 });
+    const data = performanceData(f.db, f.settings, AT, RANGE, false);
+    expect(data.exams.map((e) => e.name)).toEqual(['امتحان يناير']);
+    expect(data.followups).toHaveLength(1);
+  });
+
+  it('writes the follow-up average beside the student score row', () => {
+    addDaily({ 1001: 10 });
+    recomputeAnalytics(f.db, f.settings, f.admin, AT);
+    const row = f.db
+      .prepare('SELECT avg_degree_pct, followup_avg_pct, score FROM analytics_students WHERE student_id=?')
+      .get(f.students[0]!.id) as { avg_degree_pct: number; followup_avg_pct: number; score: number };
+    expect(row.avg_degree_pct).toBe(88);
+    expect(row.followup_avg_pct).toBe(100);
+    expect(row.score).toBeCloseTo(91.6, 1);
+  });
+
+  it('lets a low daily follow-up turn a student at risk', () => {
+    const id = createExam(
+      f.db,
+      f.admin,
+      { name: 'متابعات ضعيفة', kind: 'daily', gradeId: 1, groupId: 1, maxDegree: 10, passDegree: 5, date: '2026-01-23' },
+      AT,
+    ).id;
+    for (const code of [1001, 1002]) enterExamScore(f.db, f.admin, id, { code }, 0, AT, false);
+    const data = performanceData(f.db, f.settings, AT, RANGE, false);
+    expect(data.students.find((s) => s.code === 1001)!.risk).not.toBe('green');
+    expect(data.students.find((s) => s.code === 1001)!.riskReasons).toContain('low_grades');
   });
 });
 

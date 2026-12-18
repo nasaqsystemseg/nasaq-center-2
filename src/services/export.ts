@@ -35,6 +35,43 @@ export function exportBarcodePdf(html: string, fileName: string): Promise<Export
   return invoke<ExportResult>('exports.barcodePdf', { html, fileName });
 }
 
+export interface PrinterInfo {
+  name: string;
+  displayName: string;
+  description: string;
+  status: number;
+  isDefault: boolean;
+}
+
+/** Printers installed on this computer, as the print dialog sees them. */
+export function listPrinters(): Promise<PrinterInfo[]> {
+  return invoke<PrinterInfo[]>('printers.list');
+}
+
+/** Sends the printable HTML to the real print dialog from the main process. */
+export function printBarcodeCards(
+  html: string,
+  fileName = 'بطاقات-الطلاب',
+  deviceName: string | null = null,
+): Promise<{ printed: boolean; failureReason: string | null }> {
+  return invoke<{ printed: boolean; failureReason: string | null }>('exports.print', { html, fileName, deviceName });
+}
+
+/** Prints a report through the main process (needs `reports.export`). */
+export function printReport(
+  html: string,
+  fileName = 'تقرير',
+  landscape = false,
+  deviceName: string | null = null,
+): Promise<{ printed: boolean; failureReason: string | null }> {
+  return invoke<{ printed: boolean; failureReason: string | null }>('exports.printReport', {
+    html,
+    fileName,
+    landscape,
+    deviceName,
+  });
+}
+
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')

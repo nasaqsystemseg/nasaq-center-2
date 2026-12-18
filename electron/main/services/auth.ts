@@ -3,6 +3,7 @@ import type { DB } from '../db/connection';
 import type { SettingsService } from './settings';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
+import { toLocalISO } from '@shared/domain/time';
 
 export interface AuthStatus {
   needsSetup: boolean;
@@ -140,7 +141,7 @@ export class AuthService {
       entityId: username,
       details: { kind, failures: count },
       userId: null,
-      at: this.now().toISOString(),
+      at: toLocalISO(this.now()),
     });
   }
 
@@ -175,7 +176,7 @@ export class AuthService {
     if (!/^[a-zA-Z0-9_.-]{3,40}$/.test(username)) throw new Error('INVALID_USERNAME');
     if (password.length < 6) throw new Error('WEAK_PASSWORD');
     if (displayName.length < 2) throw new Error('INVALID_DISPLAY_NAME');
-    const at = this.now().toISOString();
+    const at = toLocalISO(this.now());
     const passwordHash = await hashSecret(password);
     const result = this.db
       .prepare(
@@ -212,7 +213,7 @@ export class AuthService {
     this.current = toSession(row);
     this.locked = false;
     this.lastActivity = Date.now();
-    const at = this.now().toISOString();
+    const at = toLocalISO(this.now());
     this.db.prepare('UPDATE users SET last_login_at=? WHERE id=?').run(at, row.id);
     writeLog(this.db, { action: 'auth.login', entity: 'users', entityId: row.id, details: { role: 'admin' }, userId: row.id, at });
     return this.current;
@@ -242,7 +243,7 @@ export class AuthService {
     this.current = toSession(matched);
     this.locked = false;
     this.lastActivity = Date.now();
-    const at = this.now().toISOString();
+    const at = toLocalISO(this.now());
     this.db.prepare('UPDATE users SET last_login_at=? WHERE id=?').run(at, matched.id);
     writeLog(this.db, { action: 'auth.login', entity: 'users', entityId: matched.id, details: { role: 'secretary' }, userId: matched.id, at });
     return this.current;
@@ -293,7 +294,7 @@ export class AuthService {
         entityId: user.id,
         details: {},
         userId: user.id,
-        at: this.now().toISOString(),
+        at: toLocalISO(this.now()),
       });
     }
     this.current = null;

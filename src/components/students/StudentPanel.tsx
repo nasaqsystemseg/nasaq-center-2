@@ -80,6 +80,7 @@ export function StudentPanel({
   const canCancelPayment = usePerm('payments.cancel');
   const canManageExemptions = usePerm('exemptions.manage');
   const canViewExams = usePerm('page.exams');
+  const canViewFollowups = usePerm('followups.view');
   const settings = useAppStore((s) => s.bootstrap?.settings ?? {});
   const exemptionEnabled = settings['collection.exemptionEnabled'] !== false;
   const toast = useAppStore((s) => s.toast);
@@ -102,6 +103,20 @@ export function StudentPanel({
     [studentId, open, tab],
     Boolean(open && studentId && canViewExams && tab === 'exams'),
   );
+  const { data: dailyHistory } = useQuery<StudentDetail['exams']>(
+    'followups.studentHistory',
+    { id: studentId ?? 0, kind: 'daily' },
+    [studentId, open, tab],
+    Boolean(open && studentId && canViewFollowups && tab === 'exams'),
+  );
+  const { data: weeklyHistory } = useQuery<StudentDetail['exams']>(
+    'followups.studentHistory',
+    { id: studentId ?? 0, kind: 'weekly' },
+    [studentId, open, tab],
+    Boolean(open && studentId && canViewFollowups && tab === 'exams'),
+  );
+  const followupAverage = (rows: StudentDetail['exams'] | null | undefined): number | null =>
+    rows && rows.length > 0 ? Math.round((rows.reduce((sum, row) => sum + row.percent, 0) / rows.length) * 10) / 10 : null;
 
   // `system.instantRefresh` OFF: panels reload only from the header button.
   const reloadAfterWrite = () => {
@@ -139,7 +154,9 @@ export function StudentPanel({
   };
 
   const status = data ? STATUS_CHIP[data.status] : null;
-  const examRows = examHistory ?? data?.exams ?? [];
+  // The degrees tab lists exams only; follow-ups have their own log below it so
+  // a student's daily/weekly record is never invisible to the owner.
+  const examRows = (examHistory ?? data?.exams ?? []).filter((row) => row.kind === 'exam');
 
   return (
     <SidePanel
@@ -271,9 +288,14 @@ export function StudentPanel({
                   {data.attendance.length === 0 && <EmptyState title="لا يوجد سجل حضور" />}
                   {data.attendance.map((row) => (
                     <div key={row.id} className="flex items-center justify-between border-b border-line/50 px-4 py-2.5 text-xs last:border-0">
-                      <div>
+                      <div className="min-w-0">
                         <div className="font-semibold text-ink-body">{formatDateShort(row.date)}</div>
                         <div className="text-[10px] text-ink-muted">{row.groupName ?? '—'}</div>
+                        {row.sessionNote && (
+                          <div className="mt-0.5 truncate text-[10px] text-primary-700" title={row.sessionNote}>
+                            ملاحظة الحصة: {row.sessionNote}
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
                         {row.type === 'makeup' && <Chip color="purple" size="sm">تعويض</Chip>}
@@ -368,7 +390,11 @@ export function StudentPanel({
                     <div key={payment.id} className={`border-b border-line/50 px-4 py-2.5 last:border-0 ${payment.status === 'cancelled' ? 'bg-danger-bg/30' : ''}`}>
                       <div className="flex items-center justify-between">
                         <div className="text-xs font-semibold text-ink-body">
-                          {payment.kind === 'handout' ? 'دفع مذكرة' : payment.periodMonth ? `اشتراك ${payment.periodMonth}` : 'اشتراك'}
+                          {payment.kind === 'handout'
+                            ? `دفع مذكرة${payment.handoutName ? ` — ${payment.handoutName}` : ''}`
+                            : payment.periodMonth
+                              ? `اشتراك ${monthLabel(payment.periodMonth)}`
+                              : 'اشتراك'}
                         </div>
                         <div className="flex items-center gap-2">
                           {payment.status === 'cancelled' ? <Chip color="danger" size="sm">ملغي</Chip> : null}
@@ -423,8 +449,27 @@ export function StudentPanel({
           )}
 
           {tab === 'exams' && (
+            <div className="flex flex-col gap-3">
             <Card>
               <CardHeader title="درجات الامتحانات" subtitle={`${examRows.length} امتحان`} />
+              {canViewFollowups && (
+                <div className="grid grid-cols-2 gap-2 border-b border-line/60 p-3">
+                  <div className="rounded-[9px] bg-neutral-bg px-3 py-2">
+                    <div className="text-[10px] font-semibold text-ink-muted">متوسط المتابعة اليومية</div>
+                    <div className="num mt-0.5 text-sm font-extrabold text-ink-strong">
+                      {followupAverage(dailyHistory) == null ? '—' : `${followupAverage(dailyHistory)}%`}
+                    </div>
+                    <div className="text-[9px] text-ink-faint">{dailyHistory?.length ?? 0} متابعة</div>
+                  </div>
+                  <div className="rounded-[9px] bg-neutral-bg px-3 py-2">
+                    <div className="text-[10px] font-semibold text-ink-muted">متوسط المتابعة الأسبوعية</div>
+                    <div className="num mt-0.5 text-sm font-extrabold text-ink-strong">
+                      {followupAverage(weeklyHistory) == null ? '—' : `${followupAverage(weeklyHistory)}%`}
+                    </div>
+                    <div className="text-[9px] text-ink-faint">{weeklyHistory?.length ?? 0} متابعة</div>
+                  </div>
+                </div>
+              )}
               {examRows.length >= 1 && (
                 <div className="border-b border-line/60 p-3">
                   <div className="mb-1 text-[10px] font-semibold text-ink-muted">تطوّر الدرجات عبر الامتحانات</div>
@@ -463,6 +508,42 @@ export function StudentPanel({
                 ))}
               </div>
             </Card>
+            {canViewFollowups && (
+              <Card>
+                <CardHeader
+                  title="سجل المتابعات"
+                  subtitle={`${(dailyHistory?.length ?? 0) + (weeklyHistory?.length ?? 0)} متابعة`}
+                />
+                {([
+                  { key: 'daily', title: 'المتابعة اليومية', rows: dailyHistory ?? [] },
+                  { key: 'weekly', title: 'المتابعة الأسبوعية', rows: weeklyHistory ?? [] },
+                ] as const).map((group) => (
+                  <div key={group.key} data-testid={`student-followups-${group.key}`}>
+                    <div className="border-b border-line/60 bg-neutral-bg/40 px-4 py-1.5 text-[10px] font-bold text-ink-muted">
+                      {group.title}
+                    </div>
+                    {group.rows.length === 0 && <div className="px-4 py-2 text-[10px] text-ink-faint">لا يوجد</div>}
+                    {group.rows.map((row) => (
+                      <div key={row.id} className="flex items-center justify-between border-b border-line/50 px-4 py-2 last:border-0">
+                        <div>
+                          <div className="text-xs font-semibold text-ink-body">{row.name}</div>
+                          <div className="text-[10px] text-ink-muted">{formatDateShort(row.date)}</div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="num text-xs font-bold text-ink-strong">
+                            {row.degree} / {row.maxDegree}
+                          </span>
+                          <Chip color={scoreChipColor(row.percent)} size="sm">
+                            {row.percent.toFixed(0)}%
+                          </Chip>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </Card>
+            )}
+            </div>
           )}
 
           {tab === 'charts' && (

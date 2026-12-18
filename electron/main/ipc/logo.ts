@@ -20,6 +20,11 @@ export function registerLogoHandlers(registry: IpcRegistry): void {
     output,
     permission: 'settings.manage',
     write: true,
+    // Owner report 9: the file dialog is async, so this handler must own its
+    // own execution. Wrapped in the registry's synchronous transaction it
+    // returned a Promise, failed output validation and answered INTERNAL even
+    // though the logo had already been stored.
+    manualTransaction: true,
     handler: async (ctx): Promise<z.infer<typeof output>> => {
       const picked = await dialog.showOpenDialog({
         title: 'اختيار شعار السنتر',

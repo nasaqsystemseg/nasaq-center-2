@@ -7,6 +7,29 @@ import { launchApp, loginAdmin } from './helpers';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'artifacts', 'e2e-exports');
 
+/** The print page reads the printers the computer already has. */
+test('lists the printers installed on this computer', async () => {
+  const { app, page } = await launchApp();
+  try {
+    await loginAdmin(page);
+    const result = await page.evaluate(async () => {
+      const api = (window as unknown as { api: { invoke: (channel: string, payload: unknown) => Promise<unknown> } }).api;
+      return api.invoke('printers.list', undefined);
+    });
+    expect(result).toMatchObject({ ok: true });
+    const printers = (result as { data: { name: string; displayName: string; isDefault: boolean }[] }).data;
+    expect(Array.isArray(printers)).toBe(true);
+    for (const printer of printers) {
+      expect(typeof printer.name).toBe('string');
+      expect(printer.name.length).toBeGreaterThan(0);
+      expect(typeof printer.isDefault).toBe('boolean');
+    }
+    console.log(`printers found: ${printers.length}${printers.length ? ` (default: ${printers.find((p) => p.isDefault)?.name ?? '—'})` : ''}`);
+  } finally {
+    await app.close();
+  }
+});
+
 /** Print-to-PDF and Excel exports through the real IPC surface. */
 test('exports an Arabic PDF and an Excel workbook', async () => {
   fs.rmSync(OUT, { recursive: true, force: true });

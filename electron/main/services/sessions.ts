@@ -68,6 +68,7 @@ interface SessionRow {
   no_roster: number;
   status: 'upcoming' | 'running' | 'finished' | 'cancelled';
   cancel_reason: string | null;
+  notes: string | null;
   started_at: string | null;
   ended_at: string | null;
   roster_count: number;
@@ -112,6 +113,7 @@ function mapSession(row: SessionRow): SessionListItem {
     absentCount: row.absent_count,
     makeupCount: row.makeup_count,
     cancelReason: row.cancel_reason,
+    notes: row.notes ?? null,
     startedAt: row.started_at,
     endedAt: row.ended_at,
   };
@@ -247,6 +249,44 @@ export function cancelSession(db: DB, actor: SessionUser, sessionId: number, rea
 }
 
 /**
+ * B-G (phase 9): an admin brings a cancelled session back to «لم تبدأ» with a
+ * mandatory reason. N-01 still guarantees generation never recreates a
+ * cancelled slot silently; this is the explicit, logged way back. It refuses
+ * when the group already has another active session that day (reopen the day
+ * instead), so one group never ends up with two sessions in one slot.
+ */
+export function reopenSession(db: DB, actor: SessionUser, sessionId: number, reason: string, now: Date): SessionListItem {
+  if (actor.role !== 'admin') throw new Error('FORBIDDEN');
+  if (reason.trim().length < 3) throw new Error('REASON_REQUIRED');
+  const session = db.prepare('SELECT * FROM sessions WHERE id=?').get(sessionId) as
+    | { id: number; status: SessionListItem['status']; group_id: number | null; date: string }
+    | undefined;
+  if (!session) throw new Error('NOT_FOUND:session');
+  if (session.status !== 'cancelled') throw new Error('NOT_CANCELLED');
+  if (session.group_id != null) {
+    const clash = (
+      db
+        .prepare("SELECT COUNT(*) AS n FROM sessions WHERE group_id=? AND date=? AND status!='cancelled' AND id!=?")
+        .get(session.group_id, session.date, sessionId) as { n: number }
+    ).n;
+    if (clash > 0) throw new Error('DAY_HAS_ACTIVE_SESSION');
+  }
+  const at = toLocalISO(now);
+  db.transaction(() => {
+    db.prepare("UPDATE sessions SET status='upcoming', cancelled_at=NULL, cancelled_by=NULL, cancel_reason=NULL WHERE id=?").run(sessionId);
+    writeLog(db, {
+      action: 'session.reopen',
+      entity: 'sessions',
+      entityId: sessionId,
+      details: { reason: reason.trim(), before: 'cancelled', after: 'upcoming', date: session.date },
+      userId: actor.id,
+      at,
+    });
+  })();
+  return getSessionSummary(db, sessionId);
+}
+
+/**
  * Cancels every session of a day that has not started yet (e.g. a public
  * holiday). Started/finished sessions and sessions with attendance are never
  * touched; the reason is mandatory and logged per session.
@@ -328,6 +368,37 @@ export function createExtraSession(db: DB, actor: SessionUser, input: ExtraSessi
     return sessionId;
   })();
   return getSessionSummary(db, id);
+}
+
+/**
+ * Owner improvement (2026-12-17): one free-text note per session (what was
+ * explained / the homework). Empty text removes the note; the change is logged
+ * in the same transaction. Any user who can register attendance may write it.
+ */
+export function setSessionNotes(
+  db: DB,
+  actor: SessionUser,
+  sessionId: number,
+  notes: string | null,
+  now: Date,
+): SessionListItem {
+  const session = db.prepare('SELECT id FROM sessions WHERE id=?').get(sessionId) as { id: number } | undefined;
+  if (!session) throw new Error('NOT_FOUND:session');
+  const cleaned = notes?.trim() ? notes.trim() : null;
+  if (cleaned && cleaned.length > 1000) throw new Error('INVALID_NOTES');
+  const at = toLocalISO(now);
+  db.transaction(() => {
+    db.prepare('UPDATE sessions SET notes=? WHERE id=?').run(cleaned, sessionId);
+    writeLog(db, {
+      action: 'sessions.notes',
+      entity: 'sessions',
+      entityId: sessionId,
+      details: { sessionId, notes: cleaned },
+      userId: actor.id,
+      at,
+    });
+  })();
+  return getSessionSummary(db, sessionId);
 }
 
 export function listSessionEdits(db: DB, sessionId: number, limit = 30): {

@@ -1,7 +1,7 @@
 import type { DB } from '../db/connection';
 import type { SessionUser } from './permissions';
 import { writeLog } from './logs';
-import { endOfMonth, monthKeyOf, startOfMonth, toDateOnly } from '@shared/domain/time';
+import { endOfMonth, monthKeyOf, startOfMonth, toDateOnly, toLocalISO } from '@shared/domain/time';
 
 export interface ExpenseQuery {
   from?: string;
@@ -146,7 +146,7 @@ export function createExpense(db: DB, actor: SessionUser, input: ExpenseInput, n
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) throw new Error('INVALID_AMOUNT');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('INVALID_DATE');
   assertCategory(db, input.categoryId);
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   const result = db
     .prepare(
       `INSERT INTO expenses (category_id, amount_cents, note, date, created_by, created_at, status)
@@ -180,7 +180,7 @@ export function updateExpense(
   }
   if (input.categoryId != null) assertCategory(db, input.categoryId);
   if (input.date != null && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('INVALID_DATE');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.prepare(
     `UPDATE expenses SET category_id=COALESCE(?,category_id), amount_cents=COALESCE(?,amount_cents),
        note=COALESCE(?,note), date=COALESCE(?,date), edited_by=?, edited_at=? WHERE id=?`,
@@ -209,7 +209,7 @@ export function cancelExpense(db: DB, actor: SessionUser, id: number, reason: st
   const row = db.prepare("SELECT id, status FROM expenses WHERE id=?").get(id) as { id: number; status: string } | undefined;
   if (!row) throw new Error('NOT_FOUND:expense');
   if (row.status === 'cancelled') throw new Error('ALREADY_CANCELLED');
-  const at = now.toISOString();
+  const at = toLocalISO(now);
   db.prepare("UPDATE expenses SET status='cancelled', cancelled_at=?, cancelled_by=?, cancel_reason=? WHERE id=?").run(
     at,
     actor.id,
@@ -276,7 +276,7 @@ export function createExpenseCategory(db: DB, actor: SessionUser, name: string, 
     entityId: Number(result.lastInsertRowid),
     details: { name: name.trim(), icon, sort: nextSort },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
   return listExpenseCategories(db).find((c) => c.id === Number(result.lastInsertRowid))!;
 }
@@ -307,7 +307,7 @@ export function updateExpenseCategory(
     entityId: id,
     details: { before, after: input },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
   return listExpenseCategories(db).find((c) => c.id === id)!;
 }
@@ -322,6 +322,6 @@ export function setExpenseCategoryActive(db: DB, actor: SessionUser, id: number,
     entityId: id,
     details: { active },
     userId: actor.id,
-    at: now.toISOString(),
+    at: toLocalISO(now),
   });
 }

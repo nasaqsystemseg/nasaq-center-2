@@ -16,7 +16,7 @@ export function AuthLayout({ children, wide }: { children: ReactNode; wide?: boo
       </div>
 
       <div className="relative z-10 mt-10 flex flex-col items-center">
-        <Logo variant="full" className="h-[152px] w-[290px]" />
+        <Logo variant="full" size="lg" />
       </div>
       <div className={`relative z-10 mb-10 mt-6 w-full ${wide ? 'max-w-[900px]' : 'max-w-[780px]'} px-6`}>{children}</div>
       <div className="relative z-10 mb-4 text-center text-[11px] text-ink-faint">

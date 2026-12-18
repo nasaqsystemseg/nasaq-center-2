@@ -3,7 +3,7 @@ import { AlertTriangle, Bell, BookMarked, CalendarDays, ChevronLeft, CreditCard,
 import { useAppStore } from '@/store/app';
 import { useSettingBool } from '@/lib/settings';
 import { ROUTE_TITLES } from '@/lib/nav';
-import { useQuery } from '@/services/api';
+import { invoke, useQuery } from '@/services/api';
 import { formatDateLong, today } from '@/lib/format';
 import { Chip } from '@/components/ui/chip';
 
@@ -14,6 +14,7 @@ interface AlertRow {
   studentName: string;
   message: string;
   action: string;
+  read?: boolean;
 }
 
 const ALERT_ICON = {
@@ -40,9 +41,11 @@ export function AlertsBell() {
   const canSee = useAppStore((s) => s.bootstrap?.permissions.includes('page.dashboard') ?? false);
   const liveAlerts = useSettingBool('general.liveAlerts', false);
   const instantRefresh = useSettingBool('system.instantRefresh', true);
-  const { data } = useQuery<{ items: AlertRow[]; total: number }>('alerts.list', { limit: 8 }, [canSee]);
+  const { data, reload } = useQuery<{ items: AlertRow[]; total: number; unread: number }>('alerts.list', { limit: 8 }, [canSee]);
   const items = data?.items ?? [];
-  const total = data?.total ?? 0;
+  // The bell badge is the count of UNREAD alerts, never the total number of
+  // conditions on screen (SPEC frame: «دائرة زرقاء بعدد غير المقروء»).
+  const unread = data?.unread ?? 0;
   const seen = useRef<Set<string>>(new Set());
 
   // `general.liveAlerts` ON: poll the alert feed (≤60 s) and toast new
@@ -78,9 +81,9 @@ export function AlertsBell() {
         }`}
       >
         <Bell size={19} />
-        {total > 0 && (
+        {unread > 0 && (
           <span className="absolute -end-1 -top-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-bold leading-none text-white">
-            {total > 99 ? '99+' : total}
+            {unread > 99 ? '99+' : unread}
           </span>
         )}
       </button>
@@ -90,8 +93,8 @@ export function AlertsBell() {
           <div className="absolute -end-1 top-12 z-50 w-[390px] overflow-hidden rounded-[14px] border border-line bg-surface shadow-popup">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <span className="text-sm font-bold text-ink-strong">التنبيهات</span>
-              <Chip color={total > 0 ? 'danger' : 'success'} size="sm">
-                {total} تنبيه
+              <Chip color={unread > 0 ? 'danger' : 'success'} size="sm">
+                {unread > 0 ? `${unread} غير مقروء` : 'لا جديد'}
               </Chip>
             </div>
             <div className="max-h-[380px] overflow-y-auto">
@@ -102,6 +105,10 @@ export function AlertsBell() {
                   type="button"
                   onClick={() => {
                     setOpen(false);
+                    // Dismiss this one for the signed-in user only, then open it.
+                    void invoke('alerts.markRead', { ids: [alert.id] })
+                      .then(() => reload())
+                      .catch(() => undefined);
                     navigate((ACTION_ROUTE[alert.action] ?? 'alerts') as never);
                   }}
                   className="flex w-full items-center gap-2.5 border-b border-line/50 px-4 py-3 text-right transition-colors last:border-0 hover:bg-primary-50/60"
@@ -114,7 +121,10 @@ export function AlertsBell() {
                     {ALERT_ICON[alert.type]}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-bold text-ink-strong">{alert.studentName}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-bold text-ink-strong">{alert.studentName}</span>
+                      {alert.read === false && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary-600" />}
+                    </span>
                     <span className="block truncate text-[10px] text-ink-muted">{alert.message}</span>
                   </span>
                   <ChevronLeft size={14} className="shrink-0 text-ink-faint" />

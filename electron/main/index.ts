@@ -3,7 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { openDatabase, migrate, type DB } from './db/connection';
-import { loadOrCreateDatabaseKey } from './db/keyring';
+import { KeyUnlockRequiredError, loadOrCreateDatabaseKey, unlockDatabaseKey } from './db/keyring';
 import { seedDefaults } from './db/seedDefaults';
 import { applyPendingRestore, runDailyBackupIfDue } from './services/system';
 import { SettingsService } from './services/settings';
@@ -31,6 +31,9 @@ let autoLockTimer: NodeJS.Timeout | null = null;
 let backupTimer: NodeJS.Timeout | null = null;
 let analyticsRefresh: AnalyticsRefreshScheduler | null = null;
 let backupRunning = false;
+// True while the recovery-key window is the only window: closing it must not
+// quit the app, because the unlock handler relaunches the normal bootstrap.
+let keyUnlockPending = false;
 
 function buildPaths(): AppPaths {
   // NASAQ_DATA_DIR lets e2e/visual/soak runs use an isolated profile instead of
@@ -53,6 +56,8 @@ function broadcast(event: string, payload: unknown): void {
 }
 
 function createWindow(): void {
+  // The normal window exists again, so closing the last window may quit.
+  keyUnlockPending = false;
   mainWindow = new BrowserWindow({
     width: 1536,
     height: 1024,
@@ -157,6 +162,137 @@ function showIntegrityFailure(failure: IntegrityFailure): void {
   failureWindow.on('closed', () => app.quit());
 }
 
+/**
+ * Opens the database key, or shows the recovery-key screen when the stored key
+ * cannot be unwrapped after a reinstall or update (B-052). The centre's data is
+ * untouched; the screen only asks for the key shown at first setup.
+ */
+function loadDatabaseKey(paths: AppPaths): { key: string; recoveryKey: string | null } | null {
+  try {
+    return loadOrCreateDatabaseKey(paths.keyFile, paths.recoveryFile);
+  } catch (error) {
+    if (error instanceof KeyUnlockRequiredError) {
+      console.warn('[keyring] stored key cannot be unwrapped; asking for the recovery key');
+      showKeyUnlock(paths);
+      return null;
+    }
+    throw error;
+  }
+}
+
+function showKeyUnlock(paths: AppPaths): void {
+  const hasRecoveryFile = fs.existsSync(paths.recoveryFile);
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>فتح قاعدة البيانات - نسق سنتر</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #F8FAFC; color: #0F172A;
+           display: flex; align-items: center; justify-content: center; }
+    .box { width: 520px; padding: 28px 32px; background: #fff; border: 1px solid #E2E8F0;
+           border-radius: 12px; }
+    h1 { margin: 0 0 10px; font-size: 19px; }
+    p { margin: 0 0 12px; font-size: 14px; line-height: 1.7; color: #475569; }
+    label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+    input { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 15px; direction: ltr;
+            text-align: center; letter-spacing: 1px; border: 1px solid #CBD5E1; border-radius: 8px; }
+    input:focus { outline: 2px solid #0F766E; outline-offset: 1px; }
+    button { margin-top: 14px; width: 100%; padding: 11px 16px; font-size: 15px; font-weight: 600;
+             color: #fff; background: #0F766E; border: 0; border-radius: 8px; cursor: pointer; }
+    button:disabled { background: #94A3B8; cursor: default; }
+    .error { min-height: 22px; margin: 10px 0 0; font-size: 13px; color: #B91C1C; }
+    .hint { font-size: 12px; color: #64748B; margin-top: 14px; }
+  </style></head><body><div class="box">
+    <h1>افتح قاعدة البيانات</h1>
+    <p>تعذر فتح قاعدة البيانات بمفتاح هذا التثبيت، وهذا يحدث بعد تحديث البرنامج أو إعادة تثبيته. بيانات السنتر سليمة ولم تُفقد.</p>
+    <p>أدخل مفتاح الاستعادة الذي ظهر مرة واحدة عند تهيئة البرنامج.</p>
+    <label for="key">مفتاح الاستعادة</label>
+    <input id="key" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-..." autofocus>
+    <button id="submit" type="button">فتح البرنامج</button>
+    <p class="error" id="error"></p>
+    <p class="hint">${hasRecoveryFile ? 'إن لم يكن لديك المفتاح، يمكنك استعادة آخر نسخة احتياطية من داخل البرنامج بعد الفتح.' : 'لا يوجد ملف استعادة في هذا المجلد. أعد النسخة الاحتياطية من مجلد آخر، أو تواصل مع الدعم.'}</p>
+  </div>
+  <script>
+    var input = document.getElementById('key');
+    var button = document.getElementById('submit');
+    var error = document.getElementById('error');
+    var busy = false;
+    function submit() {
+      if (busy) return;
+      var value = input.value.trim();
+      if (!value) { error.textContent = 'أدخل مفتاح الاستعادة أولًا.'; return; }
+      busy = true; button.disabled = true; error.textContent = 'جارٍ التحقق...';
+      window.api.invoke('app.unlockRecovery', { key: value }).then(function (result) {
+        if (result && result.ok) { error.style.color = '#0F766E'; error.textContent = 'تم الفتح، يجري تشغيل البرنامج...'; return; }
+        busy = false; button.disabled = false;
+        error.style.color = '#B91C1C';
+        error.textContent = (result && result.error && result.error.message) || 'تعذر التحقق من المفتاح.';
+        input.focus(); input.select();
+      }).catch(function () {
+        busy = false; button.disabled = false;
+        error.textContent = 'تعذر إرسال المفتاح، أعد المحاولة.';
+      });
+    }
+    button.addEventListener('click', submit);
+    input.addEventListener('keydown', function (event) { if (event.key === 'Enter') submit(); });
+  </script>
+  </body></html>`;
+  const unlockWindow = new BrowserWindow({
+    width: 620,
+    height: 520,
+    resizable: false,
+    backgroundColor: '#F8FAFC',
+    show: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: path.join(mainDir, '../preload/index.cjs'),
+    },
+  });
+
+  const messages: Record<string, string> = {
+    INVALID_RECOVERY_KEY: 'مفتاح الاستعادة غير صحيح. راجع الحروف والأرقام.',
+    NO_RECOVERY_FILE: 'لا يوجد ملف استعادة في هذا المجلد، فلا يمكن التحقق من المفتاح.',
+    UNSUPPORTED_ENCRYPTION: 'هذا الجهاز لا يدعم تشفير المفتاح.',
+  };
+
+  let unlockDone = false;
+  keyUnlockPending = true;
+  ipcMain.removeHandler('app:invoke');
+  ipcMain.handle('app:invoke', async (_event, channel: string, payload: { key?: string }) => {
+    if (channel !== 'app.unlockRecovery') {
+      return { ok: false, error: { code: 'NOT_READY', message: 'البرنامج لم يفتح بعد' } };
+    }
+    try {
+      unlockDatabaseKey(paths.keyFile, paths.recoveryFile, String(payload?.key ?? ''));
+      unlockDone = true;
+      ipcMain.removeHandler('app:invoke');
+      // `keyUnlockPending` stays true until createWindow() runs, otherwise the
+      // empty window list would quit the app before the main window opens.
+      unlockWindow.destroy();
+      void bootstrap();
+      return { ok: true, data: { unlocked: true } };
+    } catch (error) {
+      const code = (error as Error).message;
+      console.error('[keyring] recovery key rejected:', code);
+      return { ok: false, error: { code, message: messages[code] ?? 'مفتاح الاستعادة غير صحيح. راجع الحروف والأرقام.' } };
+    }
+  });
+  unlockWindow.on('closed', () => {
+    if (!unlockDone) app.quit();
+  });
+  // The page is written into about:blank instead of a data: URL: the preload
+  // bridge stays available and no network request is made.
+  unlockWindow.webContents.once('did-finish-load', () => {
+    void unlockWindow.webContents.executeJavaScript(
+      `document.open();document.write(${JSON.stringify(html)});document.close();`,
+    );
+    unlockWindow.show();
+  });
+  void unlockWindow.loadURL('about:blank');
+}
+
 async function bootstrap(): Promise<void> {
   // Packaged builds must match the build manifest before any user data is touched.
   // Development runs from `out/` and has no manifest.
@@ -178,7 +314,8 @@ async function bootstrap(): Promise<void> {
   // A restore requested from the UI is applied before the database is opened.
   applyPendingRestore(paths);
 
-  const key = loadOrCreateDatabaseKey(paths.keyFile, paths.recoveryFile);
+  const key = loadDatabaseKey(paths);
+  if (!key) return;
   db = openDatabase({ file: paths.dbFile, key: key.key });
   migrate(db);
 
@@ -309,6 +446,13 @@ async function bootstrap(): Promise<void> {
   });
 }
 
+// Isolated runs (e2e, visual, soak) must also own their Chromium userData:
+// the single-instance lock is per userData, so without this an installed copy
+// running on the same machine makes the test launch quit immediately.
+if (process.env.NASAQ_DATA_DIR) {
+  app.setPath('userData', path.resolve(process.env.NASAQ_DATA_DIR));
+}
+
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
@@ -353,6 +497,7 @@ if (!gotLock) {
   });
 
   app.on('window-all-closed', () => {
+    if (keyUnlockPending) return;
     if (process.platform !== 'darwin') app.quit();
   });
 

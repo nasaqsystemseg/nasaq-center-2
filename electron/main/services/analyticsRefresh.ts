@@ -56,8 +56,10 @@ export function resolveAnalyticsScope(db: DB, channel: string, input: unknown): 
 
   const code = positive(payload.code);
   if (code) {
-    const row = db.prepare('SELECT id FROM students WHERE code=?').get(code) as { id: number } | undefined;
-    add(row?.id);
+    // A code can exist in more than one grade; refresh every student that holds
+    // it rather than guessing which one the write touched.
+    const rows = db.prepare('SELECT id FROM students WHERE code=?').all(code) as { id: number }[];
+    for (const row of rows) add(row.id);
   }
 
   // Edits/cancellations address an attendance row, not a student.

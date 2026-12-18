@@ -28,6 +28,7 @@ import { StudentPanel } from '@/components/students/StudentPanel';
 import { useQuery, invoke } from '@/services/api';
 import { useAppStore, usePerm } from '@/store/app';
 import { errorText, formatCode, formatDateShort, formatDateTime, formatMoney, percent } from '@/lib/format';
+import { ARABIC_WEEKDAYS } from '@shared/domain/time';
 import type { ExamRow, Grade, Group } from '@shared/types';
 
 type Risk = 'green' | 'yellow' | 'red';
@@ -47,6 +48,10 @@ interface StudentMetric {
   attendanceTotal: number;
   avgDegree: number | null;
   examCount: number;
+  followupAvg: number | null;
+  followupCount: number;
+  dailyAvg: number | null;
+  weeklyAvg: number | null;
   highAbsence: boolean;
   paymentState: string;
   score: number | null;
@@ -54,6 +59,24 @@ interface StudentMetric {
   riskReasons: string[];
   trend: Trend;
   stddev: number;
+  improvement: number | null;
+}
+
+interface GroupDetailData {
+  groupId: number;
+  name: string;
+  gradeName: string;
+  studentsCount: number;
+  trend: { label: string; avgDegree: number | null; attendanceRate: number | null }[];
+  comparison: {
+    groupId: number;
+    name: string;
+    score: number | null;
+    avgDegree: number | null;
+    attendanceRate: number | null;
+    current: boolean;
+  }[];
+  bestTime: { weekday: number; startTime: string; rate: number; sessions: number } | null;
 }
 
 interface PerformanceData {
@@ -65,6 +88,8 @@ interface PerformanceData {
     passRate: number | null;
     passCount: number;
     scoreCount: number;
+    followupAvg: number | null;
+    followupCount: number;
     attendanceRate: number | null;
     present: number;
     attendanceTotal: number;
@@ -81,6 +106,7 @@ interface PerformanceData {
     gradeName: string;
     studentsCount: number;
     avgDegree: number | null;
+    followupAvg: number | null;
     attendanceRate: number | null;
     stddev: number;
     score: number | null;
@@ -88,7 +114,9 @@ interface PerformanceData {
     trend: Trend;
   }[];
   exams: { examId: number; name: string; date: string; avgPercent: number | null; passRate: number | null; difficulty: 'easy' | 'medium' | 'hard' }[];
+  followups: { followupId: number; name: string; kind: 'daily' | 'weekly'; date: string; avgPercent: number | null; passRate: number | null }[];
   students: StudentMetric[];
+  studentsTotal?: number;
   analytics: { updatedAt: string | null; students: number; groups: number };
   snapshot: {
     atRisk: { studentId: number; name: string; risk: Risk }[];
@@ -101,6 +129,13 @@ interface PerformanceData {
     improving: { studentId: number; name: string; code: number; reason: string; action: string }[];
     quickWins: { studentId: number; name: string; code: number; reason: string; action: string }[];
   };
+}
+
+interface PerformanceStudentsPage {
+  items: StudentMetric[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 interface CompareResult {
@@ -133,6 +168,7 @@ function difficultyMeta(value: string): { label: string; color: 'success' | 'war
 
 export function PerformanceScreen() {
   const toast = useAppStore((s) => s.toast);
+  const navigate = useAppStore((s) => s.navigate);
   const canMoney = usePerm('money_view');
   const canRecompute = usePerm('settings.manage');
 
@@ -147,6 +183,8 @@ export function PerformanceScreen() {
   const [studentSearch, setStudentSearch] = useState('');
   const [studentSort, setStudentSort] = useState('score-desc');
   const [studentRisk, setStudentRisk] = useState('all');
+  const [studentMinAbsent, setStudentMinAbsent] = useState('');
+  const [studentMaxDegree, setStudentMaxDegree] = useState('');
   const [studentPage, setStudentPage] = useState(1);
   const [studentPanelId, setStudentPanelId] = useState<number | null>(null);
   const [groupPanelId, setGroupPanelId] = useState<number | null>(null);
@@ -169,55 +207,69 @@ export function PerformanceScreen() {
       examId: examId ? Number(examId) : undefined,
       studentStatus: studentStatus as 'active' | 'paused' | 'all',
       risk: risk as Risk | 'all',
+      // 100k students were 39 MB over IPC. The table pages on the server.
+      omitStudents: true,
     }),
     [gradeId, groupId, from, to, examId, studentStatus, risk],
   );
 
   const { data, loading, error, reload } = useQuery<PerformanceData>('performance.data', payload, [payload]);
 
-  const filteredStudents = useMemo(() => {
-    let rows = data?.students ?? [];
-    if (studentRisk !== 'all') rows = rows.filter((s) => s.risk === studentRisk);
-    if (studentSearch.trim()) {
-      const q = studentSearch.trim().toLowerCase();
-      rows = rows.filter((s) => s.name.toLowerCase().includes(q) || String(s.code).includes(q));
-    }
-    const sorted = [...rows];
-    switch (studentSort) {
-      case 'score-asc':
-        sorted.sort((a, b) => (a.score ?? -1) - (b.score ?? -1));
-        break;
-      case 'degree-desc':
-        sorted.sort((a, b) => (b.avgDegree ?? -1) - (a.avgDegree ?? -1));
-        break;
-      case 'degree-asc':
-        sorted.sort((a, b) => (a.avgDegree ?? -1) - (b.avgDegree ?? -1));
-        break;
-      case 'attendance-desc':
-        sorted.sort((a, b) => (b.attendanceRate ?? -1) - (a.attendanceRate ?? -1));
-        break;
-      case 'attendance-asc':
-        sorted.sort((a, b) => (a.attendanceRate ?? -1) - (b.attendanceRate ?? -1));
-        break;
-      default:
-        sorted.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-    }
-    return sorted;
-  }, [data, studentRisk, studentSearch, studentSort]);
-
-  // Rendering 100k table rows froze the screen; the list is paged in the UI.
+  // Rendering 100k table rows froze the screen, and shipping them all froze the
+  // IPC bridge. The server filters, sorts and pages; the screen renders 50.
   const STUDENTS_PAGE_SIZE = 50;
-  const studentPageCount = Math.max(1, Math.ceil(filteredStudents.length / STUDENTS_PAGE_SIZE));
-  const safeStudentPage = Math.min(studentPage, studentPageCount);
-  const pagedStudents = filteredStudents.slice(
-    (safeStudentPage - 1) * STUDENTS_PAGE_SIZE,
-    safeStudentPage * STUDENTS_PAGE_SIZE,
+  const studentPayload = useMemo(
+    () => ({
+      gradeId: gradeId ? Number(gradeId) : undefined,
+      groupId: groupId ? Number(groupId) : undefined,
+      from: from || undefined,
+      to: to || undefined,
+      examId: examId ? Number(examId) : undefined,
+      studentStatus: studentStatus as 'active' | 'paused' | 'all',
+      risk: studentRisk === 'all' ? undefined : studentRisk,
+      search: studentSearch.trim() || undefined,
+      minAbsent: studentMinAbsent.trim() === '' ? undefined : Math.max(0, Number(studentMinAbsent)),
+      maxDegree: studentMaxDegree.trim() === '' ? undefined : Math.max(0, Number(studentMaxDegree)),
+      sort: studentSort,
+      page: studentPage,
+      pageSize: STUDENTS_PAGE_SIZE,
+    }),
+    [gradeId, groupId, from, to, examId, studentStatus, studentRisk, studentSearch, studentMinAbsent, studentMaxDegree, studentSort, studentPage],
   );
+  const { data: studentData, loading: studentsLoading } = useQuery<PerformanceStudentsPage>(
+    'performance.students',
+    studentPayload,
+    [studentPayload],
+  );
+  const pagedStudents = studentData?.items ?? [];
+  const studentsTotal = studentData?.total ?? 0;
+  const studentPageCount = Math.max(1, Math.ceil(studentsTotal / STUDENTS_PAGE_SIZE));
+  const safeStudentPage = Math.min(studentPage, studentPageCount);
 
   const activeGroup = data?.groups.find((g) => g.groupId === groupPanelId) ?? null;
-  const groupStudents = useMemo(
-    () => (data?.students ?? []).filter((s) => s.groupId === groupPanelId),
-    [data, groupPanelId],
+  const groupStudentsPayload = useMemo(
+    () => ({
+      groupId: groupPanelId ?? undefined,
+      from: from || undefined,
+      to: to || undefined,
+      studentStatus: 'active' as const,
+      page: 1,
+      pageSize: 500,
+    }),
+    [groupPanelId, from, to],
+  );
+  const { data: groupStudentsData } = useQuery<PerformanceStudentsPage>(
+    'performance.students',
+    groupStudentsPayload,
+    [groupStudentsPayload],
+    groupPanelId != null,
+  );
+  const groupStudents = groupStudentsData?.items ?? [];
+  const { data: groupDetailData } = useQuery<GroupDetailData>(
+    'performance.groupDetail',
+    { groupId: groupPanelId ?? 1, from: from || undefined, to: to || undefined },
+    [groupPanelId, from, to],
+    groupPanelId != null,
   );
 
   const runCompare = async () => {
@@ -335,6 +387,14 @@ export function PerformanceScreen() {
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-5 gap-2">
               <KpiCard label="متوسط الدرجات" value={percent(data.kpis.avgDegree, 1)} sub={`من ${data.kpis.scoreCount} درجة`} delta={data.kpis.deltas.avgDegree} icon={<Award size={18} />} tone="purple" />
+              <KpiCard
+                label="متوسط المتابعات"
+                value={percent(data.kpis.followupAvg, 1)}
+                sub={`من ${data.kpis.followupCount} متابعة`}
+                delta={null}
+                icon={<Target size={18} />}
+                tone="success"
+              />
               <KpiCard label="نسبة النجاح" value={percent(data.kpis.passRate)} sub={`${data.kpis.passCount} من ${data.kpis.scoreCount}`} delta={data.kpis.deltas.passRate} icon={<Trophy size={18} />} tone="success" />
               <KpiCard label="متوسط الحضور" value={percent(data.kpis.attendanceRate)} sub={`${data.kpis.present} من ${data.kpis.attendanceTotal} حصة`} delta={data.kpis.deltas.attendanceRate} icon={<Users size={18} />} tone="primary" />
               <KpiCard label="عدد الطلاب" value={data.kpis.activeStudents} sub="طالب نشط" delta={data.kpis.deltas.activeStudents} icon={<Users size={18} />} tone="warning" />
@@ -386,7 +446,19 @@ export function PerformanceScreen() {
                   </thead>
                   <tbody>
                     {data.groups.slice(0, 6).map((g) => (
-                      <tr key={g.groupId} className="h-9 cursor-pointer border-b border-line/50 text-[11px] hover:bg-primary-50/50" onClick={() => { setGroupPanelId(g.groupId); setTab('groups'); }}>
+                      <tr
+                        key={g.groupId}
+                        tabIndex={0}
+                        className="h-9 cursor-pointer border-b border-line/50 text-[11px] hover:bg-primary-50/50"
+                        onClick={() => { setGroupPanelId(g.groupId); setTab('groups'); }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            setGroupPanelId(g.groupId);
+                            setTab('groups');
+                          }
+                        }}
+                      >
                         <td className="px-2 font-semibold text-ink-strong">{g.name}</td>
                         <td className="num px-2">{g.studentsCount}</td>
                         <td className="num px-2">{percent(g.avgDegree, 1)}</td>
@@ -428,11 +500,42 @@ export function PerformanceScreen() {
                   </tbody>
                 </table>
               </Card>
+
+              <Card className="mt-3 overflow-hidden">
+                <div className="border-b border-line px-3 py-2.5 text-xs font-bold text-ink-strong">
+                  المتابعات ({data.followups.length})
+                </div>
+                <table className="w-full text-right">
+                  <thead className="bg-tablehead text-[10px] text-ink-muted">
+                    <tr className="h-8">
+                      <th className="px-2 font-semibold">المتابعة</th>
+                      <th className="px-2 font-semibold">النوع</th>
+                      <th className="px-2 font-semibold">متوسط الدرجات</th>
+                      <th className="px-2 font-semibold">نسبة النجاح</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.followups.slice(0, 8).map((f) => (
+                      <tr key={f.followupId} className="h-9 border-b border-line/50 text-[11px]">
+                        <td className="px-2 font-semibold text-ink-strong">{f.name}</td>
+                        <td className="px-2">
+                          <Chip size="sm" color={f.kind === 'daily' ? 'primary' : 'purple'}>
+                            {f.kind === 'daily' ? 'يومية' : 'أسبوعية'}
+                          </Chip>
+                        </td>
+                        <td className="num px-2">{percent(f.avgPercent, 1)}</td>
+                        <td className="num px-2">{percent(f.passRate)}</td>
+                      </tr>
+                    ))}
+                    {data.followups.length === 0 && <tr><td colSpan={4} className="py-6 text-center text-[10px] text-ink-muted">لا توجد متابعات في الفترة</td></tr>}
+                  </tbody>
+                </table>
+              </Card>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
               <InfoBox title="طريقة حساب Score">
-                <p>Score = (متوسط الدرجات × 70%) + (نسبة الحضور × 30%) مع خصم نقاط التراجع.</p>
+                <p>Score = (متوسط الدرجات × 70%) + (نسبة الحضور × 30%) مع خصم نقاط التراجع. متوسط الدرجات يجمع الامتحانات والمتابعات بنسب إعدادات الأداء.</p>
                 <p className="mt-1 text-[10px] text-ink-faint">الوزن قابل للتعديل من إعدادات الأداء.</p>
               </InfoBox>
               <InfoBox title="مؤشر الخطر">
@@ -523,7 +626,18 @@ export function PerformanceScreen() {
               </thead>
               <tbody>
                 {data.groups.map((g, index) => (
-                  <tr key={g.groupId} className="h-11 cursor-pointer border-b border-line/50 text-xs hover:bg-primary-50/50" onClick={() => setGroupPanelId(g.groupId)}>
+                  <tr
+                    key={g.groupId}
+                    tabIndex={0}
+                    className="h-11 cursor-pointer border-b border-line/50 text-xs hover:bg-primary-50/50"
+                    onClick={() => setGroupPanelId(g.groupId)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setGroupPanelId(g.groupId);
+                      }
+                    }}
+                  >
                     <td className="num px-3 text-ink-muted">{index + 1}</td>
                     <td className="px-3 font-semibold text-ink-strong">{g.name} — {g.gradeName}</td>
                     <td className="num px-3">{g.studentsCount}</td>
@@ -580,10 +694,38 @@ export function PerformanceScreen() {
                 { value: 'green', label: 'منخفض' },
               ]} />
             </div>
+            <div className="w-[120px]">
+              <Input
+                label="غياب أكثر من"
+                type="number"
+                min={0}
+                value={studentMinAbsent}
+                onChange={(e) => { setStudentPage(1); setStudentMinAbsent(e.target.value.replace(/[^\d]/g, '')); }}
+                placeholder="مثال: 2"
+                dir="ltr"
+                className="num text-center"
+                data-testid="perf-min-absent"
+              />
+            </div>
+            <div className="w-[120px]">
+              <Input
+                label="درجة أقل من"
+                type="number"
+                min={0}
+                max={100}
+                value={studentMaxDegree}
+                onChange={(e) => { setStudentPage(1); setStudentMaxDegree(e.target.value.replace(/[^\d.]/g, '')); }}
+                placeholder="مثال: 50"
+                dir="ltr"
+                className="num text-center"
+                data-testid="perf-max-degree"
+              />
+            </div>
             <div className="min-w-[160px]">
               <Select compact label="الترتيب" value={studentSort} onChange={(e) => { setStudentPage(1); setStudentSort(e.target.value); }} options={[
                 { value: 'score-desc', label: 'أعلى Score' },
                 { value: 'score-asc', label: 'أقل Score' },
+                { value: 'improve-desc', label: 'أعلى تحسن' },
                 { value: 'degree-desc', label: 'أعلى درجات' },
                 { value: 'degree-asc', label: 'أقل درجات' },
                 { value: 'attendance-desc', label: 'أعلى حضور' },
@@ -591,11 +733,12 @@ export function PerformanceScreen() {
               ]} />
             </div>
             <span className="text-[11px] text-ink-muted">
-              {filteredStudents.length} طالب · صفحة {safeStudentPage} من {studentPageCount}
+              {studentsTotal} طالب · صفحة {safeStudentPage} من {studentPageCount}
             </span>
           </Card>
 
           <Card className="overflow-hidden">
+            {studentsLoading && <div className="border-b border-line bg-neutral-bg/60 px-3 py-1.5 text-[10px] text-ink-muted">جارٍ تحميل الصفحة…</div>}
             <table className="w-full text-right">
               <thead className="bg-tablehead text-[11px] text-ink-muted">
                 <tr className="h-10">
@@ -606,13 +749,25 @@ export function PerformanceScreen() {
                   <th className="px-3 font-semibold">متوسط الدرجات</th>
                   <th className="px-3 font-semibold">نسبة الحضور</th>
                   <th className="px-3 font-semibold">الغياب</th>
+                  <th className="px-3 font-semibold">التحسن</th>
                   <th className="px-3 font-semibold">الخطر</th>
                   <th className="px-3 font-semibold">الاتجاه</th>
                 </tr>
               </thead>
               <tbody>
                 {pagedStudents.map((s) => (
-                  <tr key={s.studentId} className="h-11 cursor-pointer border-b border-line/50 text-xs hover:bg-primary-50/50" onClick={() => setStudentPanelId(s.studentId)}>
+                  <tr
+                    key={s.studentId}
+                    tabIndex={0}
+                    className="h-11 cursor-pointer border-b border-line/50 text-xs hover:bg-primary-50/50"
+                    onClick={() => setStudentPanelId(s.studentId)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setStudentPanelId(s.studentId);
+                      }
+                    }}
+                  >
                     <td className="px-3 font-semibold text-ink-strong">{s.name}</td>
                     <td className="num px-3 text-ink-muted">{formatCode(s.code)}</td>
                     <td className="px-3 text-ink-muted">{s.groupName ?? '—'}</td>
@@ -620,14 +775,17 @@ export function PerformanceScreen() {
                     <td className="num px-3">{percent(s.avgDegree, 1)}</td>
                     <td className="num px-3">{percent(s.attendanceRate)}</td>
                     <td className="num px-3">{s.absent}</td>
+                    <td className={`num px-3 font-bold ${s.improvement == null ? 'text-ink-faint' : s.improvement > 0 ? 'text-success' : s.improvement < 0 ? 'text-danger' : 'text-ink-muted'}`}>
+                      {s.improvement == null ? '—' : `${s.improvement > 0 ? '+' : ''}${s.improvement}`}
+                    </td>
                     <td className="px-3"><Chip size="sm" color={RISK_META[s.risk].color}>{RISK_META[s.risk].label}</Chip></td>
                     <td className="px-3">{TREND_ICON[s.trend]}</td>
                   </tr>
                 ))}
-                {filteredStudents.length === 0 && <tr><td colSpan={9}><EmptyState title="لا يوجد طلاب" description="لا توجد نتائج مطابقة للفلاتر" /></td></tr>}
+                {studentsTotal === 0 && !studentsLoading && <tr><td colSpan={10}><EmptyState title="لا يوجد طلاب" description="لا توجد نتائج مطابقة للفلاتر" /></td></tr>}
               </tbody>
             </table>
-            {filteredStudents.length > STUDENTS_PAGE_SIZE && (
+            {studentsTotal > STUDENTS_PAGE_SIZE && (
               <div className="flex items-center justify-between border-t border-line px-3 py-2">
                 <button
                   type="button"
@@ -638,7 +796,7 @@ export function PerformanceScreen() {
                   السابق
                 </button>
                 <span className="num text-[11px] text-ink-muted">
-                  {(safeStudentPage - 1) * STUDENTS_PAGE_SIZE + 1}–{Math.min(safeStudentPage * STUDENTS_PAGE_SIZE, filteredStudents.length)} من {filteredStudents.length}
+                  {(safeStudentPage - 1) * STUDENTS_PAGE_SIZE + 1}–{Math.min(safeStudentPage * STUDENTS_PAGE_SIZE, studentsTotal)} من {studentsTotal}
                 </span>
                 <button
                   type="button"
@@ -745,6 +903,60 @@ export function PerformanceScreen() {
               <MiniBox label="نسبة الحضور" value={percent(activeGroup.attendanceRate)} />
               <MiniBox label="Score" value={String(activeGroup.score ?? '—')} />
             </div>
+            {groupDetailData && (
+              <>
+                <Card className="p-3">
+                  <div className="mb-1 text-xs font-bold text-ink-strong">أفضل وقت للحضور</div>
+                  {groupDetailData.bestTime ? (
+                    <div className="flex items-center justify-between rounded-[9px] bg-success-bg/50 px-3 py-2">
+                      <div>
+                        <div className="text-[12px] font-bold text-ink-strong">
+                          {ARABIC_WEEKDAYS[groupDetailData.bestTime.weekday] ?? '—'} · {groupDetailData.bestTime.startTime}
+                        </div>
+                        <div className="text-[10px] text-ink-muted">{groupDetailData.bestTime.sessions} حصة في الفترة</div>
+                      </div>
+                      <div className="num text-lg font-extrabold text-success">{percent(groupDetailData.bestTime.rate)}</div>
+                    </div>
+                  ) : (
+                    <div className="py-2 text-center text-[10px] text-ink-muted">لا توجد حصص مسجلة في الفترة</div>
+                  )}
+                </Card>
+                <Card className="p-3">
+                  <div className="mb-1 text-xs font-bold text-ink-strong">رسم أداء المجموعة</div>
+                  <LineChartBox
+                    data={groupDetailData.trend.map((t) => ({ label: t.label, degree: t.avgDegree, attendance: t.attendanceRate }))}
+                    xKey="label"
+                    lines={[
+                      { key: 'degree', name: 'متوسط الدرجات', color: '#2563EB' },
+                      { key: 'attendance', name: 'نسبة الحضور', color: '#10B981' },
+                    ]}
+                    height={160}
+                  />
+                </Card>
+                <Card className="overflow-hidden">
+                  <div className="border-b border-line px-3 py-2 text-xs font-bold text-ink-strong">مقارنة ببقية المجموعات</div>
+                  <table className="w-full text-right">
+                    <thead className="bg-tablehead text-[10px] text-ink-muted">
+                      <tr className="h-8">
+                        <th className="px-2 font-semibold">المجموعة</th>
+                        <th className="px-2 font-semibold">Score</th>
+                        <th className="px-2 font-semibold">الحضور</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {groupDetailData.comparison.map((g) => (
+                        <tr key={g.groupId} className={`h-8 border-b border-line/50 text-[11px] ${g.current ? 'bg-primary-50/60 font-bold' : ''}`}>
+                          <td className="px-2">{g.name}{g.current ? ' (هذه المجموعة)' : ''}</td>
+                          <td className="num px-2">{g.score ?? '—'}</td>
+                          <td className="num px-2">{percent(g.attendanceRate)}</td>
+                        </tr>
+                      ))}
+                      {groupDetailData.comparison.length === 0 && <tr><td colSpan={3} className="py-4 text-center text-[10px] text-ink-muted">لا توجد مجموعات أخرى في الفترة</td></tr>}
+                    </tbody>
+                  </table>
+                </Card>
+              </>
+            )}
             <Card className="p-3">
               <div className="mb-1 text-xs font-bold text-ink-strong">توزيع الطلاب حسب الخطر</div>
               {(['red', 'yellow', 'green'] as const).map((level) => {
@@ -769,9 +981,9 @@ export function PerformanceScreen() {
                 {groupStudents.length === 0 && <div className="py-6 text-center text-[10px] text-ink-muted">لا يوجد طلاب</div>}
               </div>
             </Card>
-            {compareData && (
+            {!groupDetailData && (
               <div className="rounded-[9px] bg-info-bg px-3 py-2 text-[10px] text-primary-700">
-                استخدم تاب «المقارنات» لمقارنة هذه المجموعة مع مجموعة أخرى.
+                جارٍ تحميل رسم الأداء والمقارنة…
               </div>
             )}
           </div>
@@ -782,9 +994,19 @@ export function PerformanceScreen() {
         studentId={studentPanelId}
         open={studentPanelId != null}
         onClose={() => setStudentPanelId(null)}
-        onEdit={() => toast('info', 'يمكن التعديل من شاشة الطلاب')}
-        onPay={() => toast('info', 'يمكن التحصيل من شاشة التحصيل')}
-        onArchive={() => toast('info', 'يمكن الأرشفة من شاشة الطلاب')}
+        // Each action jumps to the screen that owns it, opened on this student.
+        onEdit={(student) => {
+          setStudentPanelId(null);
+          navigate('students', String(student.id));
+        }}
+        onPay={(student) => {
+          setStudentPanelId(null);
+          navigate('students', String(student.id));
+        }}
+        onArchive={(student) => {
+          setStudentPanelId(null);
+          navigate('students', String(student.id));
+        }}
       />
     </>
   );

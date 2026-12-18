@@ -88,14 +88,17 @@ function countSessions(
   return total;
 }
 
-function ratioBpFor(input: FirstMonthInput, month: string, day: number, lastDay: number): {
+function ratioBpFor(input: FirstMonthInput, month: string, day: number, lastDay: number, forceDaily = false): {
   ratioBp: number;
   method: 'half' | 'daily' | 'sessions';
 } {
   const settings = input.settings;
+  const dailyBp = Math.round(((lastDay - day + 1) / lastDay) * RATIO_BP_FULL);
+  // Late in the month the half-month rule overcharges a few remaining days, so
+  // from `nextMonthAfterDay` the daily rate is used instead.
+  if (forceDaily) return { ratioBp: dailyBp, method: 'daily' };
   if (settings.method === 'half') return { ratioBp: 5000, method: 'half' };
 
-  const dailyBp = Math.round(((lastDay - day + 1) / lastDay) * RATIO_BP_FULL);
   if (settings.method !== 'sessions') return { ratioBp: dailyBp, method: 'daily' };
 
   const groupDays = input.groupDays ?? [];
@@ -121,7 +124,9 @@ export function firstMonthCharge(input: FirstMonthInput): FirstMonthCharge {
     deferred: false,
     ratioBp: RATIO_BP_FULL,
     listPriceCents,
-    amountCents: roundToStep(listPriceCents, settings.roundingCents),
+    // B-E: a full month is charged the list price — rounding exists only for a
+    // prorated amount, otherwise 12,550 would be collected as 12,600.
+    amountCents: listPriceCents,
     method: 'full',
     fromDay: 1,
     toDay: lastDay,
@@ -144,21 +149,10 @@ export function firstMonthCharge(input: FirstMonthInput): FirstMonthCharge {
   }
 
   if (day <= settings.fullMonthUntilDay) return full();
-  if (day > settings.nextMonthAfterDay) {
-    const next = nextMonthKey(month);
-    return {
-      startMonth: next,
-      deferred: true,
-      ratioBp: RATIO_BP_FULL,
-      listPriceCents,
-      amountCents: 0,
-      method: 'full',
-      fromDay: 1,
-      toDay: daysInMonth(next),
-    };
-  }
-
-  const { ratioBp, method } = ratioBpFor(input, month, day, lastDay);
+  // The current month is always the first due month in `prorate` mode: a late
+  // joiner owes the rest of it now, never «غير مستحق بعد». Only the explicit
+  // `next_month` mode defers, so a new student is payable on the day they join.
+  const { ratioBp, method } = ratioBpFor(input, month, day, lastDay, day > settings.nextMonthAfterDay);
   return {
     startMonth: month,
     deferred: false,

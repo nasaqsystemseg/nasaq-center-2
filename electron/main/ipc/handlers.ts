@@ -6,6 +6,7 @@ import { registerPaymentHandlers } from './payments';
 import { registerOperationsHandlers } from './operations';
 import { registerAnalyticsHandlers } from './analytics';
 import { registerExportHandlers } from './exports';
+import { registerPrinterHandlers } from './printers';
 import { registerLogoHandlers } from './logo';
 import { registerSettingsTransferHandlers } from './settingsTransfer';
 
@@ -25,6 +26,7 @@ export function registerHandlers(
   registerOperationsHandlers(registry);
   registerAnalyticsHandlers(registry);
   registerExportHandlers(registry);
+  registerPrinterHandlers(registry);
   registerLogoHandlers(registry);
   registerSettingsTransferHandlers(registry);
 }

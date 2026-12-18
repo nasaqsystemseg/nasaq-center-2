@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { toLocalISO } from '@shared/domain/time';
 import { createFixture, AT, type Fixture } from './test-fixture';
 import { AuthService } from './auth';
 import { createUser, resetPassword, resetPin, updateUser } from './users';
@@ -66,7 +67,8 @@ describe('auth — login', () => {
     expect(auth.current?.username).toBe('admin');
     expect(auth.status().authenticated).toBe(true);
     const row = f.db.prepare('SELECT last_login_at FROM users WHERE id=1').get() as { last_login_at: string };
-    expect(row.last_login_at).toBe(AT.toISOString());
+    // Owner report 10: stored as the centre's local wall clock, not UTC.
+    expect(row.last_login_at).toBe(toLocalISO(AT));
   });
 
   it('rejects a wrong password and writes an auth.failed log row', async () => {

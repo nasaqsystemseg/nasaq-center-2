@@ -1,0 +1,7570 @@
+[
+  {
+    "id": "BTN-ALERTS-001",
+    "route": "alerts",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ALERTS-002",
+    "route": "alerts",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ALERTS-003",
+    "route": "alerts",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ALERTS-004",
+    "route": "alerts",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ALERTS-005",
+    "route": "alerts",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-ALERTS-006",
+    "route": "alerts",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-ALERTS-007",
+    "route": "alerts",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-ALERTS-008",
+    "route": "alerts",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-ALERTS-009",
+    "route": "alerts",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-ALERTS-010",
+    "route": "alerts",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-ALERTS-011",
+    "route": "alerts",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-ALERTS-012",
+    "route": "alerts",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-ALERTS-013",
+    "route": "alerts",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-ALERTS-014",
+    "route": "alerts",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-ALERTS-015",
+    "route": "alerts",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-ALERTS-016",
+    "route": "alerts",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-ALERTS-017",
+    "route": "alerts",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-ALERTS-018",
+    "route": "alerts",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ALERTS-019",
+    "route": "alerts",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-ALERTS-020",
+    "route": "alerts",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-ALERTS-021",
+    "route": "alerts",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ALERTS-022",
+    "route": "alerts",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ALERTS-023",
+    "route": "alerts",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ALERTS-024",
+    "route": "alerts",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ALERTS-027",
+    "route": "alerts",
+    "label": "الكل (138)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ALERTS-028",
+    "route": "alerts",
+    "label": "الدفع (122)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ALERTS-029",
+    "route": "alerts",
+    "label": "الغياب (0)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ALERTS-030",
+    "route": "alerts",
+    "label": "المذكرات (8)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ALERTS-031",
+    "route": "alerts",
+    "label": "المجموعات (0)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ALERTS-032",
+    "route": "alerts",
+    "label": "معلومات (8)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ALERTS-033",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-034",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-035",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-036",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-037",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-038",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-039",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-040",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-041",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-042",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-043",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-044",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-045",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-046",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-047",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-048",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-049",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-050",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-051",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-052",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-053",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-054",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-055",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-056",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-057",
+    "route": "alerts",
+    "label": "فتح الطالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "التنبيهات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-ALERTS-058",
+    "route": "alerts",
+    "label": "السابق",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-ALERTS-059",
+    "route": "alerts",
+    "label": "التالي",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التنبيهات"
+  },
+  {
+    "id": "BTN-ARCHIVE-001",
+    "route": "archive",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ARCHIVE-002",
+    "route": "archive",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ARCHIVE-003",
+    "route": "archive",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ARCHIVE-004",
+    "route": "archive",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ARCHIVE-005",
+    "route": "archive",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-ARCHIVE-006",
+    "route": "archive",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-ARCHIVE-007",
+    "route": "archive",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-ARCHIVE-008",
+    "route": "archive",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-ARCHIVE-009",
+    "route": "archive",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-ARCHIVE-010",
+    "route": "archive",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-ARCHIVE-011",
+    "route": "archive",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-ARCHIVE-012",
+    "route": "archive",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-ARCHIVE-013",
+    "route": "archive",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-ARCHIVE-014",
+    "route": "archive",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-015",
+    "route": "archive",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-ARCHIVE-016",
+    "route": "archive",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-ARCHIVE-017",
+    "route": "archive",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-ARCHIVE-018",
+    "route": "archive",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-ARCHIVE-019",
+    "route": "archive",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-ARCHIVE-020",
+    "route": "archive",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-ARCHIVE-021",
+    "route": "archive",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ARCHIVE-022",
+    "route": "archive",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-023",
+    "route": "archive",
+    "label": "الشهر السابق",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الأحد 1 نوفمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-025",
+    "route": "archive",
+    "label": "الشهر التالي",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الجمعة 1 يناير 2027"
+  },
+  {
+    "id": "BTN-ARCHIVE-026",
+    "route": "archive",
+    "label": "تصدير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ARCHIVE-027",
+    "route": "archive",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-ARCHIVE-028",
+    "route": "archive",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-029",
+    "route": "archive",
+    "label": "الخميس الخميس 3 ديسمبر 2026 1 حصص",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-031",
+    "route": "archive",
+    "label": "الأربعاء الأربعاء 2 ديسمبر 2026 3 حصص",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الأربعاء 2 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-033",
+    "route": "archive",
+    "label": "الثلاثاء الثلاثاء 1 ديسمبر 2026 4 حصص",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الثلاثاء 1 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-035",
+    "route": "archive",
+    "label": "اليوم",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-036",
+    "route": "archive",
+    "label": "10:00 ص - 12:00 م مجموعة 6 الصف الأول الثانوي 0 / 42 حضور / إجمالي",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-037",
+    "route": "archive",
+    "label": "الكل (0)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-038",
+    "route": "archive",
+    "label": "حضر (0)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-039",
+    "route": "archive",
+    "label": "غاب (0)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-040",
+    "route": "archive",
+    "label": "تعويض (0)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-041",
+    "route": "archive",
+    "label": "تعديل الحضور",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-042",
+    "route": "archive",
+    "label": "إضافة تسجيل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-043",
+    "route": "archive",
+    "label": "تعديل الحضور",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-044",
+    "route": "archive",
+    "label": "إضافة تسجيل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-045",
+    "route": "archive",
+    "label": "إلغاء تسجيل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأرشيف | الخميس 3 ديسمبر 2026"
+  },
+  {
+    "id": "BTN-ARCHIVE-046",
+    "route": "archive",
+    "label": "تصدير Excel",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ARCHIVE-047",
+    "route": "archive",
+    "label": "تصدير PDF",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ATTENDANCE-001",
+    "route": "attendance",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ATTENDANCE-002",
+    "route": "attendance",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ATTENDANCE-003",
+    "route": "attendance",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ATTENDANCE-004",
+    "route": "attendance",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ATTENDANCE-005",
+    "route": "attendance",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-ATTENDANCE-006",
+    "route": "attendance",
+    "label": "الحضور",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-007",
+    "route": "attendance",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-ATTENDANCE-008",
+    "route": "attendance",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-ATTENDANCE-009",
+    "route": "attendance",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-ATTENDANCE-010",
+    "route": "attendance",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-ATTENDANCE-011",
+    "route": "attendance",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-ATTENDANCE-012",
+    "route": "attendance",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-ATTENDANCE-013",
+    "route": "attendance",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-ATTENDANCE-014",
+    "route": "attendance",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-ATTENDANCE-015",
+    "route": "attendance",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-ATTENDANCE-016",
+    "route": "attendance",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-ATTENDANCE-017",
+    "route": "attendance",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-ATTENDANCE-018",
+    "route": "attendance",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-ATTENDANCE-019",
+    "route": "attendance",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-ATTENDANCE-020",
+    "route": "attendance",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-ATTENDANCE-021",
+    "route": "attendance",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-ATTENDANCE-022",
+    "route": "attendance",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-023",
+    "route": "attendance",
+    "label": "مجموعة 6 · 10:00 ص",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-024",
+    "route": "attendance",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-ATTENDANCE-025",
+    "route": "attendance",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-026",
+    "route": "attendance",
+    "label": "المالية",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-028",
+    "route": "attendance",
+    "label": "تسجيل حضور",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-029",
+    "route": "attendance",
+    "label": "7",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-030",
+    "route": "attendance",
+    "label": "8",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-031",
+    "route": "attendance",
+    "label": "9",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-032",
+    "route": "attendance",
+    "label": "4",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-033",
+    "route": "attendance",
+    "label": "5",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-034",
+    "route": "attendance",
+    "label": "6",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-035",
+    "route": "attendance",
+    "label": "1",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-036",
+    "route": "attendance",
+    "label": "2",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-037",
+    "route": "attendance",
+    "label": "3",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-038",
+    "route": "attendance",
+    "label": "مسح",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-039",
+    "route": "attendance",
+    "label": "0",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-040",
+    "route": "attendance",
+    "label": "تأكيد",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-041",
+    "route": "attendance",
+    "label": "عمليات",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-ATTENDANCE-042",
+    "route": "attendance",
+    "label": "تراجع عن آخر تسجيل",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-ATTENDANCE-043",
+    "route": "attendance",
+    "label": "بدء الحصة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-044",
+    "route": "attendance",
+    "label": "طلاب المجموعة (42)",
+    "action": "click",
+    "result": "label-missing",
+    "detail": ""
+  },
+  {
+    "id": "BTN-ATTENDANCE-045",
+    "route": "attendance",
+    "label": "تسجيلات الحضور",
+    "action": "click",
+    "result": "label-missing",
+    "detail": ""
+  },
+  {
+    "id": "BTN-ATTENDANCE-047",
+    "route": "attendance",
+    "label": "1233 هشام مصطفى فؤاد مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-048",
+    "route": "attendance",
+    "label": "1234 شريف مصطفى منصور مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-049",
+    "route": "attendance",
+    "label": "1235 عمرو مصطفى مرسي مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-050",
+    "route": "attendance",
+    "label": "1236 عادل مصطفى علي مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-051",
+    "route": "attendance",
+    "label": "1237 وليد مصطفى الشامي مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-052",
+    "route": "attendance",
+    "label": "1238 فارس مصطفى حجازي مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-053",
+    "route": "attendance",
+    "label": "1239 جمال مصطفى عوض مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-054",
+    "route": "attendance",
+    "label": "1240 أنس مصطفى النور مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-055",
+    "route": "attendance",
+    "label": "1241 أحمد عبدالله محمود مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-056",
+    "route": "attendance",
+    "label": "1242 محمد عبدالله الشرقاوي معفي —",
+    "action": "click",
+    "result": "label-missing",
+    "detail": ""
+  },
+  {
+    "id": "BTN-ATTENDANCE-057",
+    "route": "attendance",
+    "label": "1243 محمود عبدالله الشريف مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-058",
+    "route": "attendance",
+    "label": "1244 مصطفى عبدالله العدل مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-059",
+    "route": "attendance",
+    "label": "1245 علي عبدالله السيد مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-060",
+    "route": "attendance",
+    "label": "1246 حسن عبدالله رمضان مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-061",
+    "route": "attendance",
+    "label": "1247 حسين عبدالله قاسم مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-062",
+    "route": "attendance",
+    "label": "1248 يوسف عبدالله الجندي مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-063",
+    "route": "attendance",
+    "label": "1249 كريم عبدالله حسن مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-064",
+    "route": "attendance",
+    "label": "1250 عمر عبدالله مصطفى مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-065",
+    "route": "attendance",
+    "label": "1251 خالد عبدالله سالم مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-066",
+    "route": "attendance",
+    "label": "1252 سامي عبدالله سعد حاجز مذكرة مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-067",
+    "route": "attendance",
+    "label": "1253 إبراهيم عبدالله الهلالي مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-068",
+    "route": "attendance",
+    "label": "1254 طارق عبدالله سليمان مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-069",
+    "route": "attendance",
+    "label": "1255 نور عبدالله عبدالعزيز مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-070",
+    "route": "attendance",
+    "label": "1256 زياد عبدالله زكي مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-071",
+    "route": "attendance",
+    "label": "1257 مروان عبدالله سيف مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-072",
+    "route": "attendance",
+    "label": "1258 أمير عبدالله عبدالله مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-073",
+    "route": "attendance",
+    "label": "1259 آدم عبدالله النجار مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-074",
+    "route": "attendance",
+    "label": "1260 ياسين عبدالله البدري مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-075",
+    "route": "attendance",
+    "label": "1261 سيف عبدالله الطحاوي مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-076",
+    "route": "attendance",
+    "label": "1262 رامي عبدالله إبراهيم مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-077",
+    "route": "attendance",
+    "label": "1263 هشام عبدالله فؤاد مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-078",
+    "route": "attendance",
+    "label": "1264 شريف عبدالله منصور مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-079",
+    "route": "attendance",
+    "label": "1265 عمرو عبدالله مرسي مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-080",
+    "route": "attendance",
+    "label": "1266 عادل عبدالله علي مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-081",
+    "route": "attendance",
+    "label": "1267 وليد عبدالله الشامي مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-082",
+    "route": "attendance",
+    "label": "1268 فارس عبدالله حجازي مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-083",
+    "route": "attendance",
+    "label": "1269 جمال عبدالله عوض مستحق —",
+    "action": "click",
+    "result": "label-missing",
+    "detail": ""
+  },
+  {
+    "id": "BTN-ATTENDANCE-084",
+    "route": "attendance",
+    "label": "1270 أنس عبدالله النور مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-085",
+    "route": "attendance",
+    "label": "1271 أحمد عبدالرحمن محمود مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-086",
+    "route": "attendance",
+    "label": "1272 محمد عبدالرحمن الشرقاوي مستحق —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-087",
+    "route": "attendance",
+    "label": "1273 محمود عبدالرحمن الشريف مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-088",
+    "route": "attendance",
+    "label": "1274 مصطفى عبدالرحمن العدل مدفوع —",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الحضور | إحصائيات الحصة"
+  },
+  {
+    "id": "BTN-ATTENDANCE-089",
+    "route": "attendance",
+    "label": "عرض تفاصيل الحصة",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-BARCODE-001",
+    "route": "barcode",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-BARCODE-002",
+    "route": "barcode",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-BARCODE-003",
+    "route": "barcode",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-BARCODE-004",
+    "route": "barcode",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-BARCODE-005",
+    "route": "barcode",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-BARCODE-006",
+    "route": "barcode",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-BARCODE-007",
+    "route": "barcode",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-BARCODE-008",
+    "route": "barcode",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-BARCODE-009",
+    "route": "barcode",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-BARCODE-010",
+    "route": "barcode",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-BARCODE-011",
+    "route": "barcode",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-BARCODE-012",
+    "route": "barcode",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-BARCODE-013",
+    "route": "barcode",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-BARCODE-014",
+    "route": "barcode",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-BARCODE-015",
+    "route": "barcode",
+    "label": "الباركود",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-016",
+    "route": "barcode",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-BARCODE-017",
+    "route": "barcode",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-BARCODE-018",
+    "route": "barcode",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-BARCODE-019",
+    "route": "barcode",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-BARCODE-020",
+    "route": "barcode",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-BARCODE-021",
+    "route": "barcode",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-BARCODE-022",
+    "route": "barcode",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-023",
+    "route": "barcode",
+    "label": "تصدير PDF",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-BARCODE-024",
+    "route": "barcode",
+    "label": "طباعة",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-BARCODE-025",
+    "route": "barcode",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-BARCODE-026",
+    "route": "barcode",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-031",
+    "route": "barcode",
+    "label": "عرض شبكي",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-032",
+    "route": "barcode",
+    "label": "عرض قائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-034",
+    "route": "barcode",
+    "label": "السابق",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-BARCODE-035",
+    "route": "barcode",
+    "label": "1",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-036",
+    "route": "barcode",
+    "label": "2",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-037",
+    "route": "barcode",
+    "label": "3",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-038",
+    "route": "barcode",
+    "label": "4",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-039",
+    "route": "barcode",
+    "label": "5",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-040",
+    "route": "barcode",
+    "label": "التالي",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الباركود | خيارات الطباعة"
+  },
+  {
+    "id": "BTN-BARCODE-051",
+    "route": "barcode",
+    "label": "طباعة كارت كامل",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-COLLECTION-001",
+    "route": "collection",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-COLLECTION-002",
+    "route": "collection",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-COLLECTION-003",
+    "route": "collection",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-COLLECTION-004",
+    "route": "collection",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-COLLECTION-005",
+    "route": "collection",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-COLLECTION-006",
+    "route": "collection",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-COLLECTION-007",
+    "route": "collection",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-COLLECTION-008",
+    "route": "collection",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-009",
+    "route": "collection",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-COLLECTION-010",
+    "route": "collection",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-COLLECTION-011",
+    "route": "collection",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-COLLECTION-012",
+    "route": "collection",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-COLLECTION-013",
+    "route": "collection",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-COLLECTION-014",
+    "route": "collection",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-COLLECTION-015",
+    "route": "collection",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-COLLECTION-016",
+    "route": "collection",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-COLLECTION-017",
+    "route": "collection",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-COLLECTION-018",
+    "route": "collection",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-COLLECTION-019",
+    "route": "collection",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-COLLECTION-020",
+    "route": "collection",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-COLLECTION-021",
+    "route": "collection",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-COLLECTION-022",
+    "route": "collection",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-024",
+    "route": "collection",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-COLLECTION-025",
+    "route": "collection",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-027",
+    "route": "collection",
+    "label": "تسجيل دفع",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-COLLECTION-028",
+    "route": "collection",
+    "label": "7",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-029",
+    "route": "collection",
+    "label": "8",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-030",
+    "route": "collection",
+    "label": "9",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-031",
+    "route": "collection",
+    "label": "4",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-032",
+    "route": "collection",
+    "label": "5",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-033",
+    "route": "collection",
+    "label": "6",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-034",
+    "route": "collection",
+    "label": "1",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-035",
+    "route": "collection",
+    "label": "2",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-036",
+    "route": "collection",
+    "label": "3",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-037",
+    "route": "collection",
+    "label": "مسح",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-038",
+    "route": "collection",
+    "label": "0",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-039",
+    "route": "collection",
+    "label": "تأكيد",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-040",
+    "route": "collection",
+    "label": "−",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-041",
+    "route": "collection",
+    "label": "+",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-043",
+    "route": "collection",
+    "label": "حجز مذكرة",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-COLLECTION-044",
+    "route": "collection",
+    "label": "دفع مذكرة",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-COLLECTION-046",
+    "route": "collection",
+    "label": "أحمد محمد علي (1001) معفي",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-047",
+    "route": "collection",
+    "label": "محمد محمد الشامي (1002) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-048",
+    "route": "collection",
+    "label": "محمود محمد حجازي (1003) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-049",
+    "route": "collection",
+    "label": "مصطفى محمد عوض (1004) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-050",
+    "route": "collection",
+    "label": "علي محمد النور (1005) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-051",
+    "route": "collection",
+    "label": "حسن محمد محمود (1006) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-052",
+    "route": "collection",
+    "label": "حسين محمد الشرقاوي (1007) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-053",
+    "route": "collection",
+    "label": "يوسف محمد الشريف (1008) مستحق",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-054",
+    "route": "collection",
+    "label": "كريم محمد العدل (1009) مستحق",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-055",
+    "route": "collection",
+    "label": "عمر محمد السيد (1010) مستحق",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-056",
+    "route": "collection",
+    "label": "خالد محمد رمضان (1011) مستحق",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-057",
+    "route": "collection",
+    "label": "سامي محمد قاسم (1012) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-058",
+    "route": "collection",
+    "label": "إبراهيم محمد الجندي (1013) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-059",
+    "route": "collection",
+    "label": "طارق محمد حسن (1014) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-060",
+    "route": "collection",
+    "label": "نور محمد مصطفى (1015) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-061",
+    "route": "collection",
+    "label": "زياد محمد سالم (1016) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-062",
+    "route": "collection",
+    "label": "مروان محمد سعد (1017) مستحق",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-063",
+    "route": "collection",
+    "label": "آدم محمد سليمان (1019) مدفوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-064",
+    "route": "collection",
+    "label": "ياسين محمد عبدالعزيز (1020) مستحق",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-COLLECTION-065",
+    "route": "collection",
+    "label": "سيف محمد زكي (1021) مستحق",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "التحصيل | إرشادات سريعة"
+  },
+  {
+    "id": "BTN-DASHBOARD-001",
+    "route": "dashboard",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-DASHBOARD-002",
+    "route": "dashboard",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-DASHBOARD-003",
+    "route": "dashboard",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-DASHBOARD-004",
+    "route": "dashboard",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-DASHBOARD-005",
+    "route": "dashboard",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الرئيسية | مقارنة الحضور"
+  },
+  {
+    "id": "BTN-DASHBOARD-006",
+    "route": "dashboard",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-DASHBOARD-007",
+    "route": "dashboard",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-DASHBOARD-008",
+    "route": "dashboard",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-DASHBOARD-009",
+    "route": "dashboard",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-DASHBOARD-010",
+    "route": "dashboard",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-DASHBOARD-011",
+    "route": "dashboard",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-DASHBOARD-012",
+    "route": "dashboard",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-DASHBOARD-013",
+    "route": "dashboard",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-DASHBOARD-014",
+    "route": "dashboard",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-DASHBOARD-015",
+    "route": "dashboard",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-DASHBOARD-016",
+    "route": "dashboard",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-DASHBOARD-017",
+    "route": "dashboard",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-DASHBOARD-018",
+    "route": "dashboard",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-DASHBOARD-019",
+    "route": "dashboard",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-DASHBOARD-020",
+    "route": "dashboard",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-DASHBOARD-021",
+    "route": "dashboard",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-DASHBOARD-022",
+    "route": "dashboard",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الرئيسية | مقارنة الحضور"
+  },
+  {
+    "id": "BTN-DASHBOARD-023",
+    "route": "dashboard",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-DASHBOARD-024",
+    "route": "dashboard",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الرئيسية | مقارنة الحضور"
+  },
+  {
+    "id": "BTN-DASHBOARD-025",
+    "route": "dashboard",
+    "label": "تسجيل حضور تسجيل الحضور اليومي بالكود أو الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-DASHBOARD-026",
+    "route": "dashboard",
+    "label": "تسجيل دفع إضافة دفعة اشتراك جديدة",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-DASHBOARD-031",
+    "route": "dashboard",
+    "label": "مجموعة 2 الصف الثالث الثانوي",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-DASHBOARD-032",
+    "route": "dashboard",
+    "label": "عرض الكل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-DASHBOARD-033",
+    "route": "dashboard",
+    "label": "عرض",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection/8"
+  },
+  {
+    "id": "BTN-DASHBOARD-034",
+    "route": "dashboard",
+    "label": "عرض",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection/8"
+  },
+  {
+    "id": "BTN-DASHBOARD-035",
+    "route": "dashboard",
+    "label": "عرض",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection/8"
+  },
+  {
+    "id": "BTN-DASHBOARD-036",
+    "route": "dashboard",
+    "label": "عرض",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection/8"
+  },
+  {
+    "id": "BTN-DASHBOARD-037",
+    "route": "dashboard",
+    "label": "عرض",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection/8"
+  },
+  {
+    "id": "BTN-EXAMS-001",
+    "route": "exams",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-EXAMS-002",
+    "route": "exams",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-EXAMS-003",
+    "route": "exams",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-EXAMS-004",
+    "route": "exams",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-EXAMS-005",
+    "route": "exams",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-EXAMS-006",
+    "route": "exams",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-EXAMS-007",
+    "route": "exams",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-EXAMS-008",
+    "route": "exams",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-EXAMS-009",
+    "route": "exams",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-EXAMS-010",
+    "route": "exams",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-EXAMS-011",
+    "route": "exams",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-EXAMS-012",
+    "route": "exams",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-EXAMS-013",
+    "route": "exams",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-014",
+    "route": "exams",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-EXAMS-015",
+    "route": "exams",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-EXAMS-016",
+    "route": "exams",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-EXAMS-017",
+    "route": "exams",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-EXAMS-018",
+    "route": "exams",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-EXAMS-019",
+    "route": "exams",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-EXAMS-020",
+    "route": "exams",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-EXAMS-021",
+    "route": "exams",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-EXAMS-022",
+    "route": "exams",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-023",
+    "route": "exams",
+    "label": "امتحان جديد",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-024",
+    "route": "exams",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-EXAMS-025",
+    "route": "exams",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-026",
+    "route": "exams",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-027",
+    "route": "exams",
+    "label": "متابعة يومية",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات"
+  },
+  {
+    "id": "BTN-EXAMS-028",
+    "route": "exams",
+    "label": "متابعة أسبوعية",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات"
+  },
+  {
+    "id": "BTN-EXAMS-033",
+    "route": "exams",
+    "label": "7",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-034",
+    "route": "exams",
+    "label": "8",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-035",
+    "route": "exams",
+    "label": "9",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-036",
+    "route": "exams",
+    "label": "4",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-037",
+    "route": "exams",
+    "label": "5",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-038",
+    "route": "exams",
+    "label": "6",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-039",
+    "route": "exams",
+    "label": "1",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-040",
+    "route": "exams",
+    "label": "2",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-041",
+    "route": "exams",
+    "label": "3",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-042",
+    "route": "exams",
+    "label": "مسح",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-043",
+    "route": "exams",
+    "label": "0",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-044",
+    "route": "exams",
+    "label": "تأكيد",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-045",
+    "route": "exams",
+    "label": "مسح",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-046",
+    "route": "exams",
+    "label": "جلب",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-047",
+    "route": "exams",
+    "label": "Excel",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-048",
+    "route": "exams",
+    "label": "الكل",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-049",
+    "route": "exams",
+    "label": "تم",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-050",
+    "route": "exams",
+    "label": "متبقي",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إدخال الدرجة"
+  },
+  {
+    "id": "BTN-EXAMS-051",
+    "route": "exams",
+    "label": "إبراهيم أحمد الجندي 1043 91",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إبراهيم أحمد الجندي"
+  },
+  {
+    "id": "BTN-EXAMS-052",
+    "route": "exams",
+    "label": "إبراهيم محمد الجندي 1013 82",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | إبراهيم محمد الجندي"
+  },
+  {
+    "id": "BTN-EXAMS-053",
+    "route": "exams",
+    "label": "أحمد أحمد علي 1031 45",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | أحمد أحمد علي"
+  },
+  {
+    "id": "BTN-EXAMS-054",
+    "route": "exams",
+    "label": "أحمد محمد علي 1001 38",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-EXAMS-055",
+    "route": "exams",
+    "label": "آدم أحمد سليمان 1049 31",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | آدم أحمد سليمان"
+  },
+  {
+    "id": "BTN-EXAMS-056",
+    "route": "exams",
+    "label": "آدم محمد سليمان 1019 75",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | آدم محمد سليمان"
+  },
+  {
+    "id": "BTN-EXAMS-057",
+    "route": "exams",
+    "label": "أمير أحمد الهلالي 1048 46",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | أمير أحمد الهلالي"
+  },
+  {
+    "id": "BTN-EXAMS-058",
+    "route": "exams",
+    "label": "أنس محمد مرسي 1030 50",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | أنس محمد مرسي"
+  },
+  {
+    "id": "BTN-EXAMS-059",
+    "route": "exams",
+    "label": "جمال محمد منصور 1029 92",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | جمال محمد منصور"
+  },
+  {
+    "id": "BTN-EXAMS-060",
+    "route": "exams",
+    "label": "حسن أحمد محمود 1036 61",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | حسن أحمد محمود"
+  },
+  {
+    "id": "BTN-EXAMS-061",
+    "route": "exams",
+    "label": "حسن محمد محمود 1006 85",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | حسن محمد محمود"
+  },
+  {
+    "id": "BTN-EXAMS-062",
+    "route": "exams",
+    "label": "حسين أحمد الشرقاوي 1037 —",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | حسين أحمد الشرقاوي"
+  },
+  {
+    "id": "BTN-EXAMS-063",
+    "route": "exams",
+    "label": "حسين محمد الشرقاوي 1007 73",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | حسين محمد الشرقاوي"
+  },
+  {
+    "id": "BTN-EXAMS-064",
+    "route": "exams",
+    "label": "خالد أحمد رمضان 1041 79",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | خالد أحمد رمضان"
+  },
+  {
+    "id": "BTN-EXAMS-065",
+    "route": "exams",
+    "label": "خالد محمد رمضان 1011 72",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | خالد محمد رمضان"
+  },
+  {
+    "id": "BTN-EXAMS-066",
+    "route": "exams",
+    "label": "رامي محمد سيف 1022 87",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | رامي محمد سيف"
+  },
+  {
+    "id": "BTN-EXAMS-067",
+    "route": "exams",
+    "label": "زياد أحمد سالم 1046 52",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | زياد أحمد سالم"
+  },
+  {
+    "id": "BTN-EXAMS-068",
+    "route": "exams",
+    "label": "زياد محمد سالم 1016 80",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | زياد محمد سالم"
+  },
+  {
+    "id": "BTN-EXAMS-069",
+    "route": "exams",
+    "label": "سامي أحمد قاسم 1042 98",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | سامي أحمد قاسم"
+  },
+  {
+    "id": "BTN-EXAMS-070",
+    "route": "exams",
+    "label": "سامي محمد قاسم 1012 69",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | سامي محمد قاسم"
+  },
+  {
+    "id": "BTN-EXAMS-071",
+    "route": "exams",
+    "label": "سيف محمد زكي 1021 32",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | سيف محمد زكي"
+  },
+  {
+    "id": "BTN-EXAMS-072",
+    "route": "exams",
+    "label": "طارق أحمد حسن 1044 71",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | طارق أحمد حسن"
+  },
+  {
+    "id": "BTN-EXAMS-073",
+    "route": "exams",
+    "label": "طارق محمد حسن 1014 73",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | طارق محمد حسن"
+  },
+  {
+    "id": "BTN-EXAMS-074",
+    "route": "exams",
+    "label": "عادل محمد الطحاوي 1026 54",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | عادل محمد الطحاوي"
+  },
+  {
+    "id": "BTN-EXAMS-075",
+    "route": "exams",
+    "label": "علي أحمد النور 1035 86",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | علي أحمد النور"
+  },
+  {
+    "id": "BTN-EXAMS-076",
+    "route": "exams",
+    "label": "علي محمد النور 1005 37",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | علي محمد النور"
+  },
+  {
+    "id": "BTN-EXAMS-077",
+    "route": "exams",
+    "label": "عمر أحمد السيد 1040 80",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | عمر أحمد السيد"
+  },
+  {
+    "id": "BTN-EXAMS-078",
+    "route": "exams",
+    "label": "عمر محمد السيد 1010 45",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | عمر محمد السيد"
+  },
+  {
+    "id": "BTN-EXAMS-079",
+    "route": "exams",
+    "label": "عمرو محمد البدري 1025 50",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | عمرو محمد البدري"
+  },
+  {
+    "id": "BTN-EXAMS-080",
+    "route": "exams",
+    "label": "فارس محمد فؤاد 1028 38",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | فارس محمد فؤاد"
+  },
+  {
+    "id": "BTN-EXAMS-081",
+    "route": "exams",
+    "label": "كريم أحمد العدل 1039 64",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | كريم أحمد العدل"
+  },
+  {
+    "id": "BTN-EXAMS-082",
+    "route": "exams",
+    "label": "كريم محمد العدل 1009 43",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | كريم محمد العدل"
+  },
+  {
+    "id": "BTN-EXAMS-083",
+    "route": "exams",
+    "label": "محمد أحمد الشامي 1032 59",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | محمد أحمد الشامي"
+  },
+  {
+    "id": "BTN-EXAMS-084",
+    "route": "exams",
+    "label": "محمد محمد الشامي 1002 36",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | محمد محمد الشامي"
+  },
+  {
+    "id": "BTN-EXAMS-085",
+    "route": "exams",
+    "label": "محمود أحمد حجازي 1033 35",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | محمود أحمد حجازي"
+  },
+  {
+    "id": "BTN-EXAMS-086",
+    "route": "exams",
+    "label": "محمود محمد حجازي 1003 30",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | محمود محمد حجازي"
+  },
+  {
+    "id": "BTN-EXAMS-087",
+    "route": "exams",
+    "label": "مروان أحمد سعد 1047 39",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | مروان أحمد سعد"
+  },
+  {
+    "id": "BTN-EXAMS-088",
+    "route": "exams",
+    "label": "مروان محمد سعد 1017 58",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | مروان محمد سعد"
+  },
+  {
+    "id": "BTN-EXAMS-089",
+    "route": "exams",
+    "label": "مصطفى أحمد عوض 1034 68",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | مصطفى أحمد عوض"
+  },
+  {
+    "id": "BTN-EXAMS-090",
+    "route": "exams",
+    "label": "مصطفى محمد عوض 1004 73",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | مصطفى محمد عوض"
+  },
+  {
+    "id": "BTN-EXAMS-091",
+    "route": "exams",
+    "label": "نور أحمد مصطفى 1045 70",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | نور أحمد مصطفى"
+  },
+  {
+    "id": "BTN-EXAMS-092",
+    "route": "exams",
+    "label": "نور محمد مصطفى 1015 88",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | نور محمد مصطفى"
+  },
+  {
+    "id": "BTN-EXAMS-093",
+    "route": "exams",
+    "label": "هشام محمد عبدالله 1023 52",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | هشام محمد عبدالله"
+  },
+  {
+    "id": "BTN-EXAMS-094",
+    "route": "exams",
+    "label": "وليد محمد إبراهيم 1027 33",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | وليد محمد إبراهيم"
+  },
+  {
+    "id": "BTN-EXAMS-095",
+    "route": "exams",
+    "label": "ياسين أحمد عبدالعزيز 1050 46",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | ياسين أحمد عبدالعزيز"
+  },
+  {
+    "id": "BTN-EXAMS-096",
+    "route": "exams",
+    "label": "ياسين محمد عبدالعزيز 1020 63",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | ياسين محمد عبدالعزيز"
+  },
+  {
+    "id": "BTN-EXAMS-097",
+    "route": "exams",
+    "label": "يوسف أحمد الشريف 1038 86",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | يوسف أحمد الشريف"
+  },
+  {
+    "id": "BTN-EXAMS-098",
+    "route": "exams",
+    "label": "يوسف محمد الشريف 1008 86",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الامتحانات | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-EXPENSES-001",
+    "route": "expenses",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-EXPENSES-002",
+    "route": "expenses",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-EXPENSES-003",
+    "route": "expenses",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-EXPENSES-004",
+    "route": "expenses",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-EXPENSES-005",
+    "route": "expenses",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-EXPENSES-006",
+    "route": "expenses",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-EXPENSES-007",
+    "route": "expenses",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-EXPENSES-008",
+    "route": "expenses",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-EXPENSES-009",
+    "route": "expenses",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-EXPENSES-010",
+    "route": "expenses",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-EXPENSES-011",
+    "route": "expenses",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المصروفات"
+  },
+  {
+    "id": "BTN-EXPENSES-012",
+    "route": "expenses",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-EXPENSES-013",
+    "route": "expenses",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-EXPENSES-014",
+    "route": "expenses",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-EXPENSES-015",
+    "route": "expenses",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-EXPENSES-016",
+    "route": "expenses",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-EXPENSES-017",
+    "route": "expenses",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-EXPENSES-018",
+    "route": "expenses",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-EXPENSES-019",
+    "route": "expenses",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-EXPENSES-020",
+    "route": "expenses",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-EXPENSES-021",
+    "route": "expenses",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-EXPENSES-022",
+    "route": "expenses",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المصروفات"
+  },
+  {
+    "id": "BTN-EXPENSES-023",
+    "route": "expenses",
+    "label": "إدارة الأنواع",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إدارة أنواع المصروفات"
+  },
+  {
+    "id": "BTN-EXPENSES-024",
+    "route": "expenses",
+    "label": "إضافة مصروف",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إضافة مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-025",
+    "route": "expenses",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-EXPENSES-026",
+    "route": "expenses",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المصروفات"
+  },
+  {
+    "id": "BTN-EXPENSES-031",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-032",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-033",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-034",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-035",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-036",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-037",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-038",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-039",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-040",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-041",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-042",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-043",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-044",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-045",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-046",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-047",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-048",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-049",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-050",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-051",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-052",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-053",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-054",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-055",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-056",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-057",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-058",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-059",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-060",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-061",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-062",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-063",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-064",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-065",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-066",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-067",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-068",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-069",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-070",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-071",
+    "route": "expenses",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | تعديل مصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-072",
+    "route": "expenses",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المصروفات | إلغاء المصروف"
+  },
+  {
+    "id": "BTN-EXPENSES-073",
+    "route": "expenses",
+    "label": "الصفحة السابقة",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-EXPENSES-074",
+    "route": "expenses",
+    "label": "1",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المصروفات"
+  },
+  {
+    "id": "BTN-EXPENSES-075",
+    "route": "expenses",
+    "label": "الصفحة التالية",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-GROUPS-001",
+    "route": "groups",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-GROUPS-002",
+    "route": "groups",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-GROUPS-003",
+    "route": "groups",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-GROUPS-004",
+    "route": "groups",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-GROUPS-005",
+    "route": "groups",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-GROUPS-006",
+    "route": "groups",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-GROUPS-007",
+    "route": "groups",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المجموعات | الحصص الشغالة الآن"
+  },
+  {
+    "id": "BTN-GROUPS-008",
+    "route": "groups",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-GROUPS-009",
+    "route": "groups",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-GROUPS-010",
+    "route": "groups",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-GROUPS-011",
+    "route": "groups",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-GROUPS-012",
+    "route": "groups",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-GROUPS-013",
+    "route": "groups",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-GROUPS-014",
+    "route": "groups",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-GROUPS-015",
+    "route": "groups",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-GROUPS-016",
+    "route": "groups",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-GROUPS-017",
+    "route": "groups",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-GROUPS-018",
+    "route": "groups",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-GROUPS-019",
+    "route": "groups",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-GROUPS-020",
+    "route": "groups",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-GROUPS-021",
+    "route": "groups",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-GROUPS-022",
+    "route": "groups",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المجموعات | الحصص الشغالة الآن"
+  },
+  {
+    "id": "BTN-GROUPS-023",
+    "route": "groups",
+    "label": "اليوم السابق",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المجموعات | الحصص الشغالة الآن"
+  },
+  {
+    "id": "BTN-GROUPS-025",
+    "route": "groups",
+    "label": "اليوم التالي",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المجموعات"
+  },
+  {
+    "id": "BTN-GROUPS-026",
+    "route": "groups",
+    "label": "اليوم",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المجموعات | الحصص الشغالة الآن"
+  },
+  {
+    "id": "BTN-GROUPS-027",
+    "route": "groups",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-GROUPS-028",
+    "route": "groups",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المجموعات | الحصص الشغالة الآن"
+  },
+  {
+    "id": "BTN-GROUPS-029",
+    "route": "groups",
+    "label": "مجموعة جديدة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المجموعات | الحصص الشغالة الآن"
+  },
+  {
+    "id": "BTN-GROUPS-030",
+    "route": "groups",
+    "label": "إدارة المجموعات",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المجموعات | الحصص الشغالة الآن"
+  },
+  {
+    "id": "BTN-GROUPS-031",
+    "route": "groups",
+    "label": "اليوم",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المجموعات | الحصص الشغالة الآن"
+  },
+  {
+    "id": "BTN-GROUPS-032",
+    "route": "groups",
+    "label": "الأسبوع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المجموعات"
+  },
+  {
+    "id": "BTN-GROUPS-033",
+    "route": "groups",
+    "label": "10:00 ص - 12:00 م مجموعة 6 الصف الأول الثانوي · 1ث 42 طالب 0 / 42 حضور / إجمالي 0%",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المجموعات | الحصص الشغالة الآن"
+  },
+  {
+    "id": "BTN-GROUPS-034",
+    "route": "groups",
+    "label": "إضافة حصة جديدة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المجموعات | الحصص الشغالة الآن"
+  },
+  {
+    "id": "BTN-HANDOUTS-001",
+    "route": "handouts",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-HANDOUTS-002",
+    "route": "handouts",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-HANDOUTS-003",
+    "route": "handouts",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-HANDOUTS-004",
+    "route": "handouts",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-HANDOUTS-005",
+    "route": "handouts",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-HANDOUTS-006",
+    "route": "handouts",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-HANDOUTS-007",
+    "route": "handouts",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-HANDOUTS-008",
+    "route": "handouts",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-HANDOUTS-009",
+    "route": "handouts",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-HANDOUTS-010",
+    "route": "handouts",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-HANDOUTS-011",
+    "route": "handouts",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-HANDOUTS-012",
+    "route": "handouts",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-013",
+    "route": "handouts",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-HANDOUTS-014",
+    "route": "handouts",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-HANDOUTS-015",
+    "route": "handouts",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-HANDOUTS-016",
+    "route": "handouts",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-HANDOUTS-017",
+    "route": "handouts",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-HANDOUTS-018",
+    "route": "handouts",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-HANDOUTS-019",
+    "route": "handouts",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-HANDOUTS-020",
+    "route": "handouts",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-HANDOUTS-021",
+    "route": "handouts",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-HANDOUTS-022",
+    "route": "handouts",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-023",
+    "route": "handouts",
+    "label": "تصنيف جديد",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المذكرات | تصنيف مذكرات جديد"
+  },
+  {
+    "id": "BTN-HANDOUTS-024",
+    "route": "handouts",
+    "label": "إضافة مذكرة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "المذكرات | إضافة مذكرة"
+  },
+  {
+    "id": "BTN-HANDOUTS-025",
+    "route": "handouts",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-HANDOUTS-026",
+    "route": "handouts",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-027",
+    "route": "handouts",
+    "label": "أرشيف العمليات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-028",
+    "route": "handouts",
+    "label": "إدارة المذكرات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-029",
+    "route": "handouts",
+    "label": "الكل",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-030",
+    "route": "handouts",
+    "label": "حجز",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-031",
+    "route": "handouts",
+    "label": "دفع",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-032",
+    "route": "handouts",
+    "label": "تسليم",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-036",
+    "route": "handouts",
+    "label": "الصفحة السابقة",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-HANDOUTS-037",
+    "route": "handouts",
+    "label": "1",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-038",
+    "route": "handouts",
+    "label": "2",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-HANDOUTS-039",
+    "route": "handouts",
+    "label": "الصفحة التالية",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المذكرات"
+  },
+  {
+    "id": "BTN-PAYMENTS-001",
+    "route": "payments",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PAYMENTS-002",
+    "route": "payments",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PAYMENTS-003",
+    "route": "payments",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PAYMENTS-004",
+    "route": "payments",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PAYMENTS-005",
+    "route": "payments",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-PAYMENTS-006",
+    "route": "payments",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-PAYMENTS-007",
+    "route": "payments",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-PAYMENTS-008",
+    "route": "payments",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-PAYMENTS-009",
+    "route": "payments",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المدفوعات"
+  },
+  {
+    "id": "BTN-PAYMENTS-010",
+    "route": "payments",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-PAYMENTS-011",
+    "route": "payments",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-PAYMENTS-012",
+    "route": "payments",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-PAYMENTS-013",
+    "route": "payments",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-PAYMENTS-014",
+    "route": "payments",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-PAYMENTS-015",
+    "route": "payments",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-PAYMENTS-016",
+    "route": "payments",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-PAYMENTS-017",
+    "route": "payments",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-PAYMENTS-018",
+    "route": "payments",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-PAYMENTS-019",
+    "route": "payments",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-PAYMENTS-020",
+    "route": "payments",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-PAYMENTS-021",
+    "route": "payments",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PAYMENTS-022",
+    "route": "payments",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المدفوعات"
+  },
+  {
+    "id": "BTN-PAYMENTS-023",
+    "route": "payments",
+    "label": "تصدير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PAYMENTS-024",
+    "route": "payments",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-PAYMENTS-025",
+    "route": "payments",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المدفوعات"
+  },
+  {
+    "id": "BTN-PAYMENTS-033",
+    "route": "payments",
+    "label": "الصفحة السابقة",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-PAYMENTS-034",
+    "route": "payments",
+    "label": "1",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المدفوعات"
+  },
+  {
+    "id": "BTN-PAYMENTS-035",
+    "route": "payments",
+    "label": "2",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المدفوعات"
+  },
+  {
+    "id": "BTN-PAYMENTS-036",
+    "route": "payments",
+    "label": "3",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المدفوعات"
+  },
+  {
+    "id": "BTN-PAYMENTS-037",
+    "route": "payments",
+    "label": "4",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المدفوعات"
+  },
+  {
+    "id": "BTN-PAYMENTS-038",
+    "route": "payments",
+    "label": "5",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المدفوعات"
+  },
+  {
+    "id": "BTN-PAYMENTS-039",
+    "route": "payments",
+    "label": "الصفحة التالية",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "المدفوعات"
+  },
+  {
+    "id": "BTN-PERFORMANCE-001",
+    "route": "performance",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PERFORMANCE-002",
+    "route": "performance",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PERFORMANCE-003",
+    "route": "performance",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PERFORMANCE-004",
+    "route": "performance",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PERFORMANCE-005",
+    "route": "performance",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-PERFORMANCE-006",
+    "route": "performance",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-PERFORMANCE-007",
+    "route": "performance",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-PERFORMANCE-008",
+    "route": "performance",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-PERFORMANCE-009",
+    "route": "performance",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-PERFORMANCE-010",
+    "route": "performance",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-PERFORMANCE-011",
+    "route": "performance",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-PERFORMANCE-012",
+    "route": "performance",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-PERFORMANCE-013",
+    "route": "performance",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-PERFORMANCE-014",
+    "route": "performance",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-PERFORMANCE-015",
+    "route": "performance",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-PERFORMANCE-016",
+    "route": "performance",
+    "label": "الأداء",
+    "action": "click",
+    "result": "toast",
+    "detail": " |  | "
+  },
+  {
+    "id": "BTN-PERFORMANCE-017",
+    "route": "performance",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-PERFORMANCE-018",
+    "route": "performance",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-PERFORMANCE-019",
+    "route": "performance",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-PERFORMANCE-020",
+    "route": "performance",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-PERFORMANCE-021",
+    "route": "performance",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PERFORMANCE-022",
+    "route": "performance",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "toast",
+    "detail": " |  | "
+  },
+  {
+    "id": "BTN-PERFORMANCE-024",
+    "route": "performance",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "toast",
+    "detail": " |  | "
+  },
+  {
+    "id": "BTN-PERFORMANCE-025",
+    "route": "performance",
+    "label": "إعادة حساب",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-PERFORMANCE-026",
+    "route": "performance",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-PERFORMANCE-027",
+    "route": "performance",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "toast",
+    "detail": " |  | "
+  },
+  {
+    "id": "BTN-PERFORMANCE-035",
+    "route": "performance",
+    "label": "Overview",
+    "action": "click",
+    "result": "toast",
+    "detail": " |  | "
+  },
+  {
+    "id": "BTN-PERFORMANCE-036",
+    "route": "performance",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-PERFORMANCE-037",
+    "route": "performance",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-PERFORMANCE-038",
+    "route": "performance",
+    "label": "المؤشرات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأداء | معرضون للتسرب"
+  },
+  {
+    "id": "BTN-PERFORMANCE-039",
+    "route": "performance",
+    "label": "المقارنات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الأداء"
+  },
+  {
+    "id": "BTN-PERFORMANCE-040",
+    "route": "performance",
+    "label": "ياسين عبدالله البدري (260)",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأداء | تطور الأداء (متوسط الدرجات)"
+  },
+  {
+    "id": "BTN-PERFORMANCE-041",
+    "route": "performance",
+    "label": "زياد يوسف سعد 95.8",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأداء | تطور الأداء (متوسط الدرجات)"
+  },
+  {
+    "id": "BTN-PERFORMANCE-042",
+    "route": "performance",
+    "label": "شريف أحمد الشرقاوي 94.7",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأداء | تطور الأداء (متوسط الدرجات)"
+  },
+  {
+    "id": "BTN-PERFORMANCE-043",
+    "route": "performance",
+    "label": "خالد يوسف قاسم 93.2",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأداء | تطور الأداء (متوسط الدرجات)"
+  },
+  {
+    "id": "BTN-PERFORMANCE-044",
+    "route": "performance",
+    "label": "رامي محمد سيف 92.6",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأداء | تطور الأداء (متوسط الدرجات)"
+  },
+  {
+    "id": "BTN-PERFORMANCE-045",
+    "route": "performance",
+    "label": "عادل خالد إبراهيم 91.4",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأداء | تطور الأداء (متوسط الدرجات)"
+  },
+  {
+    "id": "BTN-PERFORMANCE-046",
+    "route": "performance",
+    "label": "مجموعة 5 93%",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأداء | مجموعة 5"
+  },
+  {
+    "id": "BTN-PERFORMANCE-047",
+    "route": "performance",
+    "label": "مجموعة 1 92%",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الأداء | مجموعة 1"
+  },
+  {
+    "id": "BTN-REPORTS-001",
+    "route": "reports",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-REPORTS-002",
+    "route": "reports",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-REPORTS-003",
+    "route": "reports",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-REPORTS-004",
+    "route": "reports",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-REPORTS-005",
+    "route": "reports",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-REPORTS-006",
+    "route": "reports",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-REPORTS-007",
+    "route": "reports",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-REPORTS-008",
+    "route": "reports",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-REPORTS-009",
+    "route": "reports",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-REPORTS-010",
+    "route": "reports",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-REPORTS-011",
+    "route": "reports",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-REPORTS-012",
+    "route": "reports",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-REPORTS-013",
+    "route": "reports",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-REPORTS-014",
+    "route": "reports",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-REPORTS-015",
+    "route": "reports",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-REPORTS-016",
+    "route": "reports",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-REPORTS-017",
+    "route": "reports",
+    "label": "التقارير",
+    "action": "click",
+    "result": "toast",
+    "detail": ""
+  },
+  {
+    "id": "BTN-REPORTS-018",
+    "route": "reports",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-REPORTS-019",
+    "route": "reports",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-REPORTS-020",
+    "route": "reports",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-REPORTS-021",
+    "route": "reports",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-REPORTS-022",
+    "route": "reports",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "toast",
+    "detail": ""
+  },
+  {
+    "id": "BTN-REPORTS-023",
+    "route": "reports",
+    "label": "Excel",
+    "action": "click",
+    "result": "toast",
+    "detail": ""
+  },
+  {
+    "id": "BTN-REPORTS-024",
+    "route": "reports",
+    "label": "PDF",
+    "action": "click",
+    "result": "toast",
+    "detail": ""
+  },
+  {
+    "id": "BTN-REPORTS-025",
+    "route": "reports",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-REPORTS-026",
+    "route": "reports",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "toast",
+    "detail": ""
+  },
+  {
+    "id": "BTN-REPORTS-027",
+    "route": "reports",
+    "label": "الشهر السابق",
+    "action": "click",
+    "result": "toast",
+    "detail": ""
+  },
+  {
+    "id": "BTN-REPORTS-029",
+    "route": "reports",
+    "label": "الشهر التالي",
+    "action": "click",
+    "result": "toast",
+    "detail": ""
+  },
+  {
+    "id": "BTN-REPORTS-033",
+    "route": "reports",
+    "label": "مقارنة شهر بشهر",
+    "action": "click",
+    "result": "toast",
+    "detail": ""
+  },
+  {
+    "id": "BTN-REPORTS-034",
+    "route": "reports",
+    "label": "المالي",
+    "action": "click",
+    "result": "toast",
+    "detail": ""
+  },
+  {
+    "id": "BTN-REPORTS-035",
+    "route": "reports",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-REPORTS-036",
+    "route": "reports",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-REPORTS-037",
+    "route": "reports",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-REPORTS-038",
+    "route": "reports",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-REPORTS-040",
+    "route": "reports",
+    "label": "عرض التقرير الكامل",
+    "action": "click",
+    "result": "toast",
+    "detail": ""
+  },
+  {
+    "id": "BTN-SETTINGS-001",
+    "route": "settings",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SETTINGS-002",
+    "route": "settings",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SETTINGS-003",
+    "route": "settings",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SETTINGS-004",
+    "route": "settings",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SETTINGS-005",
+    "route": "settings",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-SETTINGS-006",
+    "route": "settings",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-SETTINGS-007",
+    "route": "settings",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-SETTINGS-008",
+    "route": "settings",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-SETTINGS-009",
+    "route": "settings",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-SETTINGS-010",
+    "route": "settings",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-SETTINGS-011",
+    "route": "settings",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-SETTINGS-012",
+    "route": "settings",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-SETTINGS-013",
+    "route": "settings",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-SETTINGS-014",
+    "route": "settings",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-SETTINGS-015",
+    "route": "settings",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-SETTINGS-016",
+    "route": "settings",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-SETTINGS-017",
+    "route": "settings",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-SETTINGS-018",
+    "route": "settings",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-SETTINGS-019",
+    "route": "settings",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-020",
+    "route": "settings",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-SETTINGS-021",
+    "route": "settings",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SETTINGS-022",
+    "route": "settings",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-023",
+    "route": "settings",
+    "label": "إعادة ضبط الإعدادات",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-024",
+    "route": "settings",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-SETTINGS-025",
+    "route": "settings",
+    "label": "حفظ الإعدادات",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-SETTINGS-026",
+    "route": "settings",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-SETTINGS-027",
+    "route": "settings",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-028",
+    "route": "settings",
+    "label": "عام",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-029",
+    "route": "settings",
+    "label": "الحسابات والصلاحيات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | المستخدمون"
+  },
+  {
+    "id": "BTN-SETTINGS-030",
+    "route": "settings",
+    "label": "الطلاب والكود",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | الطلاب والكود"
+  },
+  {
+    "id": "BTN-SETTINGS-031",
+    "route": "settings",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-SETTINGS-032",
+    "route": "settings",
+    "label": "التحصيل والإعفاء",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | نظام التحصيل"
+  },
+  {
+    "id": "BTN-SETTINGS-033",
+    "route": "settings",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-SETTINGS-034",
+    "route": "settings",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-SETTINGS-035",
+    "route": "settings",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-SETTINGS-036",
+    "route": "settings",
+    "label": "الأداء والتنبيهات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | نسب Score"
+  },
+  {
+    "id": "BTN-SETTINGS-037",
+    "route": "settings",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-SETTINGS-038",
+    "route": "settings",
+    "label": "النسخ الاحتياطي",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | إعدادات النسخ الاحتياطي"
+  },
+  {
+    "id": "BTN-SETTINGS-039",
+    "route": "settings",
+    "label": "الأمان والترخيص",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | الترخيص"
+  },
+  {
+    "id": "BTN-SETTINGS-040",
+    "route": "settings",
+    "label": "الواجهة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | المظهر"
+  },
+  {
+    "id": "BTN-SETTINGS-042",
+    "route": "settings",
+    "label": "رفع شعار (PNG/JPG/SVG حتى 1 ميجا)",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-045",
+    "route": "settings",
+    "label": "الأحد",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-046",
+    "route": "settings",
+    "label": "الإثنين",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-047",
+    "route": "settings",
+    "label": "الثلاثاء",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-048",
+    "route": "settings",
+    "label": "الأربعاء",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-049",
+    "route": "settings",
+    "label": "الخميس",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-050",
+    "route": "settings",
+    "label": "الجمعة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-051",
+    "route": "settings",
+    "label": "السبت",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-052",
+    "route": "settings",
+    "label": "09:00 ص",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-054",
+    "route": "settings",
+    "label": "10:00 م",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-060",
+    "route": "settings",
+    "label": "منع العمل بعد وقت الإغلاق",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-061",
+    "route": "settings",
+    "label": "قفل الشاشة بعد فترة خمول",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-063",
+    "route": "settings",
+    "label": "عرض التنبيهات الفورية",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-064",
+    "route": "settings",
+    "label": "تأكيد العمليات الحساسة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-065",
+    "route": "settings",
+    "label": "إظهار التلميحات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-066",
+    "route": "settings",
+    "label": "تشغيل الأصوات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-067",
+    "route": "settings",
+    "label": "التحديث الفوري للبيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-075",
+    "route": "settings",
+    "label": "تصفير",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-076",
+    "route": "settings",
+    "label": "إعادة ضبط",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الإعدادات | معلومات السنتر"
+  },
+  {
+    "id": "BTN-SETTINGS-077",
+    "route": "settings",
+    "label": "قفل",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الشاشة مقفولة"
+  },
+  {
+    "id": "BTN-SETTINGS-079",
+    "route": "settings",
+    "label": "تصدير الإعدادات",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SETTINGS-080",
+    "route": "settings",
+    "label": "استيراد الإعدادات",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SETTINGS-081",
+    "route": "settings",
+    "label": "عرض سجل التغييرات",
+    "action": "click",
+    "result": "label-missing",
+    "detail": ""
+  },
+  {
+    "id": "BTN-SETTINGS-082",
+    "route": "settings",
+    "label": "إلغاء",
+    "action": "click",
+    "result": "label-missing",
+    "detail": ""
+  },
+  {
+    "id": "BTN-SETTINGS-083",
+    "route": "settings",
+    "label": "حفظ الإعدادات",
+    "action": "click",
+    "result": "label-missing",
+    "detail": ""
+  },
+  {
+    "id": "BTN-STUDENTS-001",
+    "route": "students",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-STUDENTS-002",
+    "route": "students",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-STUDENTS-003",
+    "route": "students",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-STUDENTS-004",
+    "route": "students",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-STUDENTS-005",
+    "route": "students",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-STUDENTS-006",
+    "route": "students",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-STUDENTS-007",
+    "route": "students",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-STUDENTS-008",
+    "route": "students",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-STUDENTS-009",
+    "route": "students",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-STUDENTS-010",
+    "route": "students",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-011",
+    "route": "students",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-STUDENTS-012",
+    "route": "students",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-STUDENTS-013",
+    "route": "students",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-STUDENTS-014",
+    "route": "students",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-STUDENTS-015",
+    "route": "students",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-STUDENTS-016",
+    "route": "students",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-STUDENTS-017",
+    "route": "students",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-STUDENTS-018",
+    "route": "students",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-STUDENTS-019",
+    "route": "students",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-STUDENTS-020",
+    "route": "students",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/system"
+  },
+  {
+    "id": "BTN-STUDENTS-021",
+    "route": "students",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-STUDENTS-022",
+    "route": "students",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-024",
+    "route": "students",
+    "label": "إضافة طالب",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إضافة طالب جديد"
+  },
+  {
+    "id": "BTN-STUDENTS-025",
+    "route": "students",
+    "label": "خيارات الإضافة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-026",
+    "route": "students",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-STUDENTS-027",
+    "route": "students",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-032",
+    "route": "students",
+    "label": "غياب عالٍ",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-033",
+    "route": "students",
+    "label": "إعادة تعيين",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-034",
+    "route": "students",
+    "label": "حفظ الفلتر",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | حفظ الفلتر الحالي"
+  },
+  {
+    "id": "BTN-STUDENTS-038",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-039",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-040",
+    "route": "students",
+    "label": "إجراءات أحمد محمد علي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-043",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-044",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | محمد محمد الشامي"
+  },
+  {
+    "id": "BTN-STUDENTS-045",
+    "route": "students",
+    "label": "إجراءات محمد محمد الشامي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات محمد محمد الشامي"
+  },
+  {
+    "id": "BTN-STUDENTS-048",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-049",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | محمود محمد حجازي"
+  },
+  {
+    "id": "BTN-STUDENTS-050",
+    "route": "students",
+    "label": "إجراءات محمود محمد حجازي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات محمود محمد حجازي"
+  },
+  {
+    "id": "BTN-STUDENTS-053",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-054",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-055",
+    "route": "students",
+    "label": "إجراءات مصطفى محمد عوض",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات مصطفى محمد عوض"
+  },
+  {
+    "id": "BTN-STUDENTS-058",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-059",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-060",
+    "route": "students",
+    "label": "إجراءات علي محمد النور",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات علي محمد النور"
+  },
+  {
+    "id": "BTN-STUDENTS-063",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-064",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-065",
+    "route": "students",
+    "label": "إجراءات حسن محمد محمود",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات حسن محمد محمود"
+  },
+  {
+    "id": "BTN-STUDENTS-068",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-069",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-070",
+    "route": "students",
+    "label": "إجراءات حسين محمد الشرقاوي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات حسين محمد الشرقاوي"
+  },
+  {
+    "id": "BTN-STUDENTS-073",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-074",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-STUDENTS-075",
+    "route": "students",
+    "label": "إجراءات يوسف محمد الشريف",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات يوسف محمد الشريف"
+  },
+  {
+    "id": "BTN-STUDENTS-078",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-079",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-080",
+    "route": "students",
+    "label": "إجراءات كريم محمد العدل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات كريم محمد العدل"
+  },
+  {
+    "id": "BTN-STUDENTS-083",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-084",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-085",
+    "route": "students",
+    "label": "إجراءات عمر محمد السيد",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات عمر محمد السيد"
+  },
+  {
+    "id": "BTN-STUDENTS-088",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-089",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-090",
+    "route": "students",
+    "label": "إجراءات خالد محمد رمضان",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات خالد محمد رمضان"
+  },
+  {
+    "id": "BTN-STUDENTS-093",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-094",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-095",
+    "route": "students",
+    "label": "إجراءات سامي محمد قاسم",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات سامي محمد قاسم"
+  },
+  {
+    "id": "BTN-STUDENTS-098",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-099",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-100",
+    "route": "students",
+    "label": "إجراءات إبراهيم محمد الجندي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات إبراهيم محمد الجندي"
+  },
+  {
+    "id": "BTN-STUDENTS-103",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-104",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-105",
+    "route": "students",
+    "label": "إجراءات طارق محمد حسن",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات طارق محمد حسن"
+  },
+  {
+    "id": "BTN-STUDENTS-108",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-109",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-110",
+    "route": "students",
+    "label": "إجراءات نور محمد مصطفى",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات نور محمد مصطفى"
+  },
+  {
+    "id": "BTN-STUDENTS-113",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-114",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-115",
+    "route": "students",
+    "label": "إجراءات زياد محمد سالم",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات زياد محمد سالم"
+  },
+  {
+    "id": "BTN-STUDENTS-118",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-119",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-120",
+    "route": "students",
+    "label": "إجراءات مروان محمد سعد",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات مروان محمد سعد"
+  },
+  {
+    "id": "BTN-STUDENTS-123",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-124",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-125",
+    "route": "students",
+    "label": "إجراءات آدم محمد سليمان",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات آدم محمد سليمان"
+  },
+  {
+    "id": "BTN-STUDENTS-128",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-129",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-130",
+    "route": "students",
+    "label": "إجراءات ياسين محمد عبدالعزيز",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات ياسين محمد عبدالعزيز"
+  },
+  {
+    "id": "BTN-STUDENTS-133",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-134",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-135",
+    "route": "students",
+    "label": "إجراءات سيف محمد زكي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات سيف محمد زكي"
+  },
+  {
+    "id": "BTN-STUDENTS-138",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-139",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-140",
+    "route": "students",
+    "label": "إجراءات رامي محمد سيف",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات رامي محمد سيف"
+  },
+  {
+    "id": "BTN-STUDENTS-143",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-144",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-145",
+    "route": "students",
+    "label": "إجراءات هشام محمد عبدالله",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات هشام محمد عبدالله"
+  },
+  {
+    "id": "BTN-STUDENTS-148",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-149",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-150",
+    "route": "students",
+    "label": "إجراءات عمرو محمد البدري",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات عمرو محمد البدري"
+  },
+  {
+    "id": "BTN-STUDENTS-153",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-154",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-155",
+    "route": "students",
+    "label": "إجراءات عادل محمد الطحاوي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات عادل محمد الطحاوي"
+  },
+  {
+    "id": "BTN-STUDENTS-158",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-159",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-160",
+    "route": "students",
+    "label": "إجراءات وليد محمد إبراهيم",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات وليد محمد إبراهيم"
+  },
+  {
+    "id": "BTN-STUDENTS-163",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-164",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-165",
+    "route": "students",
+    "label": "إجراءات فارس محمد فؤاد",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات فارس محمد فؤاد"
+  },
+  {
+    "id": "BTN-STUDENTS-168",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-169",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-170",
+    "route": "students",
+    "label": "إجراءات جمال محمد منصور",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات جمال محمد منصور"
+  },
+  {
+    "id": "BTN-STUDENTS-173",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-174",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-175",
+    "route": "students",
+    "label": "إجراءات أنس محمد مرسي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات أنس محمد مرسي"
+  },
+  {
+    "id": "BTN-STUDENTS-178",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-179",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-180",
+    "route": "students",
+    "label": "إجراءات أحمد أحمد علي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات أحمد أحمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-183",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-184",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-185",
+    "route": "students",
+    "label": "إجراءات محمد أحمد الشامي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات محمد أحمد الشامي"
+  },
+  {
+    "id": "BTN-STUDENTS-188",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-189",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-190",
+    "route": "students",
+    "label": "إجراءات محمود أحمد حجازي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات محمود أحمد حجازي"
+  },
+  {
+    "id": "BTN-STUDENTS-193",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-194",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-195",
+    "route": "students",
+    "label": "إجراءات مصطفى أحمد عوض",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات مصطفى أحمد عوض"
+  },
+  {
+    "id": "BTN-STUDENTS-198",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-199",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-200",
+    "route": "students",
+    "label": "إجراءات علي أحمد النور",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات علي أحمد النور"
+  },
+  {
+    "id": "BTN-STUDENTS-203",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-204",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-205",
+    "route": "students",
+    "label": "إجراءات حسن أحمد محمود",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات حسن أحمد محمود"
+  },
+  {
+    "id": "BTN-STUDENTS-208",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-209",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-210",
+    "route": "students",
+    "label": "إجراءات حسين أحمد الشرقاوي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات حسين أحمد الشرقاوي"
+  },
+  {
+    "id": "BTN-STUDENTS-213",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-214",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-215",
+    "route": "students",
+    "label": "إجراءات يوسف أحمد الشريف",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات يوسف أحمد الشريف"
+  },
+  {
+    "id": "BTN-STUDENTS-218",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-219",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-220",
+    "route": "students",
+    "label": "إجراءات كريم أحمد العدل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات كريم أحمد العدل"
+  },
+  {
+    "id": "BTN-STUDENTS-223",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-224",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-225",
+    "route": "students",
+    "label": "إجراءات عمر أحمد السيد",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات عمر أحمد السيد"
+  },
+  {
+    "id": "BTN-STUDENTS-228",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-229",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-230",
+    "route": "students",
+    "label": "إجراءات خالد أحمد رمضان",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات خالد أحمد رمضان"
+  },
+  {
+    "id": "BTN-STUDENTS-233",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-234",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-235",
+    "route": "students",
+    "label": "إجراءات سامي أحمد قاسم",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات سامي أحمد قاسم"
+  },
+  {
+    "id": "BTN-STUDENTS-238",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-239",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-240",
+    "route": "students",
+    "label": "إجراءات إبراهيم أحمد الجندي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات إبراهيم أحمد الجندي"
+  },
+  {
+    "id": "BTN-STUDENTS-243",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-244",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-245",
+    "route": "students",
+    "label": "إجراءات طارق أحمد حسن",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات طارق أحمد حسن"
+  },
+  {
+    "id": "BTN-STUDENTS-248",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-249",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-250",
+    "route": "students",
+    "label": "إجراءات نور أحمد مصطفى",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات نور أحمد مصطفى"
+  },
+  {
+    "id": "BTN-STUDENTS-253",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-254",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-255",
+    "route": "students",
+    "label": "إجراءات زياد أحمد سالم",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات زياد أحمد سالم"
+  },
+  {
+    "id": "BTN-STUDENTS-258",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-259",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-260",
+    "route": "students",
+    "label": "إجراءات مروان أحمد سعد",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات مروان أحمد سعد"
+  },
+  {
+    "id": "BTN-STUDENTS-263",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-264",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-265",
+    "route": "students",
+    "label": "إجراءات أمير أحمد الهلالي",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات أمير أحمد الهلالي"
+  },
+  {
+    "id": "BTN-STUDENTS-268",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-269",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-270",
+    "route": "students",
+    "label": "إجراءات آدم أحمد سليمان",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات آدم أحمد سليمان"
+  },
+  {
+    "id": "BTN-STUDENTS-273",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-274",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-275",
+    "route": "students",
+    "label": "إجراءات ياسين أحمد عبدالعزيز",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات ياسين أحمد عبدالعزيز"
+  },
+  {
+    "id": "BTN-STUDENTS-278",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-279",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "label-missing",
+    "detail": ""
+  },
+  {
+    "id": "BTN-STUDENTS-280",
+    "route": "students",
+    "label": "إجراءات سيف أحمد عوض",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات سيف أحمد عوض"
+  },
+  {
+    "id": "BTN-STUDENTS-283",
+    "route": "students",
+    "label": "تعديل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | تعديل بيانات الطالب"
+  },
+  {
+    "id": "BTN-STUDENTS-284",
+    "route": "students",
+    "label": "فتح البطاقة",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | أحمد محمد علي"
+  },
+  {
+    "id": "BTN-STUDENTS-285",
+    "route": "students",
+    "label": "إجراءات رامي أحمد النور",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "الطلاب | إجراءات رامي أحمد النور"
+  },
+  {
+    "id": "BTN-STUDENTS-286",
+    "route": "students",
+    "label": "الصفحة السابقة",
+    "action": "click",
+    "result": "disabled",
+    "detail": ""
+  },
+  {
+    "id": "BTN-STUDENTS-287",
+    "route": "students",
+    "label": "1",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-288",
+    "route": "students",
+    "label": "2",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-289",
+    "route": "students",
+    "label": "3",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-290",
+    "route": "students",
+    "label": "4",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-291",
+    "route": "students",
+    "label": "5",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-292",
+    "route": "students",
+    "label": "6",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-293",
+    "route": "students",
+    "label": "7",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-STUDENTS-294",
+    "route": "students",
+    "label": "الصفحة التالية",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "الطلاب"
+  },
+  {
+    "id": "BTN-SYSTEM-001",
+    "route": "system",
+    "label": "نسخ معلومات التشخيص",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SYSTEM-002",
+    "route": "system",
+    "label": "تصغير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SYSTEM-003",
+    "route": "system",
+    "label": "تكبير",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SYSTEM-004",
+    "route": "system",
+    "label": "إغلاق",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SYSTEM-005",
+    "route": "system",
+    "label": "الرئيسية",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/dashboard"
+  },
+  {
+    "id": "BTN-SYSTEM-006",
+    "route": "system",
+    "label": "الحضور",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/attendance"
+  },
+  {
+    "id": "BTN-SYSTEM-007",
+    "route": "system",
+    "label": "المجموعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/groups"
+  },
+  {
+    "id": "BTN-SYSTEM-008",
+    "route": "system",
+    "label": "التحصيل",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/collection"
+  },
+  {
+    "id": "BTN-SYSTEM-009",
+    "route": "system",
+    "label": "المدفوعات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/payments"
+  },
+  {
+    "id": "BTN-SYSTEM-010",
+    "route": "system",
+    "label": "الطلاب",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/students"
+  },
+  {
+    "id": "BTN-SYSTEM-011",
+    "route": "system",
+    "label": "المصروفات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/expenses"
+  },
+  {
+    "id": "BTN-SYSTEM-012",
+    "route": "system",
+    "label": "المذكرات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/handouts"
+  },
+  {
+    "id": "BTN-SYSTEM-013",
+    "route": "system",
+    "label": "الامتحانات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/exams"
+  },
+  {
+    "id": "BTN-SYSTEM-014",
+    "route": "system",
+    "label": "الأرشيف",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/archive"
+  },
+  {
+    "id": "BTN-SYSTEM-015",
+    "route": "system",
+    "label": "الباركود",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/barcode"
+  },
+  {
+    "id": "BTN-SYSTEM-016",
+    "route": "system",
+    "label": "الأداء",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/performance"
+  },
+  {
+    "id": "BTN-SYSTEM-017",
+    "route": "system",
+    "label": "التقارير",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/reports"
+  },
+  {
+    "id": "BTN-SYSTEM-018",
+    "route": "system",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-SYSTEM-019",
+    "route": "system",
+    "label": "الإعدادات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings"
+  },
+  {
+    "id": "BTN-SYSTEM-020",
+    "route": "system",
+    "label": "معلومات النظام",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "معلومات النظام | معلومات الجهاز"
+  },
+  {
+    "id": "BTN-SYSTEM-021",
+    "route": "system",
+    "label": "تسجيل خروج",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SYSTEM-022",
+    "route": "system",
+    "label": "طي القائمة",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "معلومات النظام | معلومات الجهاز"
+  },
+  {
+    "id": "BTN-SYSTEM-023",
+    "route": "system",
+    "label": "تحديث",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "معلومات النظام | معلومات الجهاز"
+  },
+  {
+    "id": "BTN-SYSTEM-024",
+    "route": "system",
+    "label": "التنبيهات",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/alerts"
+  },
+  {
+    "id": "BTN-SYSTEM-025",
+    "route": "system",
+    "label": "تحديث البيانات",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "معلومات النظام | معلومات الجهاز"
+  },
+  {
+    "id": "BTN-SYSTEM-026",
+    "route": "system",
+    "label": "عرض كل الأخطاء",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "معلومات النظام | معلومات الجهاز"
+  },
+  {
+    "id": "BTN-SYSTEM-027",
+    "route": "system",
+    "label": "عرض كل السجل",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "معلومات النظام | معلومات الجهاز"
+  },
+  {
+    "id": "BTN-SYSTEM-028",
+    "route": "system",
+    "label": "إنشاء نسخة احتياطية الآن",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SYSTEM-029",
+    "route": "system",
+    "label": "النسخ المحفوظة (0)",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "معلومات النظام | معلومات الجهاز"
+  },
+  {
+    "id": "BTN-SYSTEM-030",
+    "route": "system",
+    "label": "نسخ معرف الجهاز",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "معلومات النظام | معلومات الجهاز"
+  },
+  {
+    "id": "BTN-SYSTEM-031",
+    "route": "system",
+    "label": "إدارة الترخيص",
+    "action": "click",
+    "result": "navigated",
+    "detail": "/settings/license"
+  },
+  {
+    "id": "BTN-SYSTEM-032",
+    "route": "system",
+    "label": "إعادة تشغيل النظام",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SYSTEM-033",
+    "route": "system",
+    "label": "إعادة حساب التحليلات",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SYSTEM-034",
+    "route": "system",
+    "label": "إنشاء نسخة احتياطية",
+    "action": "skipped-risk",
+    "result": "not-run",
+    "detail": "native dialog / bulk generation / destructive — dedicated scenario"
+  },
+  {
+    "id": "BTN-SYSTEM-035",
+    "route": "system",
+    "label": "تنظيف الكاش",
+    "action": "click",
+    "result": "no-visible-change",
+    "detail": "معلومات النظام | معلومات الجهاز"
+  },
+  {
+    "id": "BTN-SYSTEM-036",
+    "route": "system",
+    "label": "عرض سجلات النظام",
+    "action": "click",
+    "result": "opened-dialog",
+    "detail": "معلومات النظام | معلومات الجهاز"
+  }
+]

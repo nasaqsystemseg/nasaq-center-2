@@ -175,7 +175,10 @@ export async function seedDemo(deps: SeedDemoDeps): Promise<void> {
   }
   const students: SeededStudent[] = [];
   let studentIndex = 0;
-  let code = settings.getNumber('students.codeStart') || 1001;
+  // Demo data follows the per-grade numbering: each grade starts again at the
+  // configured first number.
+  const codeStart = settings.getNumber('students.codeStart') || 1001;
+  const nextCodeByGrade = new Map<number, number>();
 
   for (let g = 0; g < GROUPS.length; g += 1) {
     const group = GROUPS[g]!;
@@ -191,6 +194,8 @@ export async function seedDemo(deps: SeedDemoDeps): Promise<void> {
       registered.setHours(9 + Math.floor(rng() * 10), Math.floor(rng() * 60), 0, 0);
       const registeredDate = toDateOnly(registered);
       const archivedAt = status === 'archived' ? toLocalISO(new Date(now.getTime() - 3 * 86_400_000)) : null;
+      const code = nextCodeByGrade.get(group.gradeId) ?? codeStart;
+      nextCodeByGrade.set(group.gradeId, code + 1);
       const result = insertStudent.run(
         code,
         name,
@@ -200,7 +205,7 @@ export async function seedDemo(deps: SeedDemoDeps): Promise<void> {
         status,
         null,
         i % 13 === 0 ? 'متابعة مستمرة مع ولي الأمر' : null,
-        registered.toISOString(),
+        toLocalISO(registered),
         archivedAt,
         status === 'archived' ? adminId : null,
       );
@@ -214,7 +219,6 @@ export async function seedDemo(deps: SeedDemoDeps): Promise<void> {
         registeredDate,
         active: status === 'active',
       });
-      code += 1;
       studentIndex += 1;
     }
   }
@@ -328,7 +332,7 @@ export async function seedDemo(deps: SeedDemoDeps): Promise<void> {
       secretaryId,
       endedAt,
       secretaryId,
-      new Date(`${date}T12:00:00`).toISOString(),
+      toLocalISO(new Date(`${date}T12:00:00`)),
     );
     const sessionId = Number(result.lastInsertRowid);
     insertAttendance.run(
@@ -369,7 +373,7 @@ export async function seedDemo(deps: SeedDemoDeps): Promise<void> {
         null,
         'إعفاء حالة اجتماعية',
         adminId,
-        new Date(`${currentMonth}-01T10:00:00`).toISOString(),
+        toLocalISO(new Date(`${currentMonth}-01T10:00:00`)),
       );
     } else if (index % 61 === 7) {
       exemptionPercent.set(student.id, 50);
@@ -381,7 +385,7 @@ export async function seedDemo(deps: SeedDemoDeps): Promise<void> {
         null,
         'خصم أخوة',
         adminId,
-        new Date(`${currentMonth}-01T10:00:00`).toISOString(),
+        toLocalISO(new Date(`${currentMonth}-01T10:00:00`)),
       );
     }
   });
@@ -418,7 +422,7 @@ export async function seedDemo(deps: SeedDemoDeps): Promise<void> {
         custom ? 1 : 0,
         custom ? 'خصم نقدي' : null,
         receipt % 7 === 0 ? adminId : secretaryId,
-        createdAt.toISOString(),
+        toLocalISO(createdAt),
       );
       receipt += 1;
     }
@@ -560,6 +564,47 @@ export async function seedDemo(deps: SeedDemoDeps): Promise<void> {
         secretaryId,
         new Date(`${date}T${String(10 + (student.id % 8)).padStart(2, '0')}:30:00`).toISOString(),
       );
+    }
+  }
+
+  // ---- Follow-ups (daily and weekly) ------------------------------------
+  const insertFollowup = db.prepare(
+    `INSERT INTO exams (name, kind, grade_id, group_id, max_degree, pass_degree, date, created_by, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?)`,
+  );
+  const followupSamples: { name: string; kind: 'daily' | 'weekly'; maxDegree: number; offset: number }[] = [
+    { name: 'متابعة الواجب', kind: 'daily', maxDegree: 10, offset: 2 },
+    { name: 'كويز الحصة', kind: 'daily', maxDegree: 10, offset: 4 },
+    { name: 'تقييم الأسبوع', kind: 'weekly', maxDegree: 20, offset: 8 },
+  ];
+  for (let g = 0; g < GROUPS.length; g += 1) {
+    const group = GROUPS[g]!;
+    const groupId = groupIds[g]!;
+    const members = students.filter((student) => student.active && student.groupId === groupId);
+    for (const item of followupSamples) {
+      const date = addDays(today, -(item.offset + g));
+      const result = insertFollowup.run(
+        item.name,
+        item.kind,
+        group.gradeId,
+        groupId,
+        item.maxDegree,
+        item.maxDegree / 2,
+        date,
+        adminId,
+        new Date(`${date}T08:30:00`).toISOString(),
+      );
+      const followupId = Number(result.lastInsertRowid);
+      for (const student of members) {
+        if (!chance(0.85)) continue;
+        insertScore.run(
+          followupId,
+          student.id,
+          Math.round(item.maxDegree * (0.4 + rng() * 0.6) * 10) / 10,
+          secretaryId,
+          new Date(`${date}T09:00:00`).toISOString(),
+        );
+      }
     }
   }
 

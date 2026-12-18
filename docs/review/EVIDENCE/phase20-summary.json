@@ -1,0 +1,129 @@
+{
+  "at": "2026-12-01T04:39:54.760Z",
+  "profile": "artifacts\\persona\\phase20-profile",
+  "zone": "Africa/Cairo",
+  "passed": 24,
+  "failed": 0,
+  "results": [
+    {
+      "label": "admin reaches the shell",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "the app has an upcoming session to cancel",
+      "ok": true,
+      "detail": "[[129,\"upcoming\"],[130,\"upcoming\"],[131,\"upcoming\"],[132,\"upcoming\"]]"
+    },
+    {
+      "label": "K-01 the cancelled session stays cancelled after 3 lists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "K-01 no replacement session was generated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "K-02 every session of the day is cancelled",
+      "ok": true,
+      "detail": "[\"cancelled\",\"cancelled\",\"cancelled\"]"
+    },
+    {
+      "label": "K-01 after restart the session is still cancelled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "K-02 after restart the day is still cancelled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "K-19 the session is upcoming again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "K-19 exactly one active session for that group/date",
+      "ok": true,
+      "detail": "[129]"
+    },
+    {
+      "label": "K-19 refuses to reopen a session that is not cancelled",
+      "ok": true,
+      "detail": "Error: sessions.reopen: NOT_CANCELLED — الحصة غير ملغية — لا حاجة لإعادة فتحها"
+    },
+    {
+      "label": "the app has a student with an unpaid month",
+      "ok": true,
+      "detail": "محمد محمد الشامي"
+    },
+    {
+      "label": "K-16 the second call replays the same receipt",
+      "ok": true,
+      "detail": "1 / 1"
+    },
+    {
+      "label": "K-04 exactly one payment row was written",
+      "ok": true,
+      "detail": "1 of 1"
+    },
+    {
+      "label": "a fresh student is created for the receipt test",
+      "ok": true,
+      "detail": "359"
+    },
+    {
+      "label": "K-05 three months under one receipt",
+      "ok": true,
+      "detail": "[\"2026-12\",\"2027-01\",\"2027-02\"]"
+    },
+    {
+      "label": "K-05 every month of the receipt is cancelled",
+      "ok": true,
+      "detail": "[\"cancelled\",\"cancelled\",\"cancelled\"]"
+    },
+    {
+      "label": "K-06 the recorded amount equals the discounted charge",
+      "ok": true,
+      "detail": "5000 / 5000"
+    },
+    {
+      "label": "K-10 the due amount of a registered student is unchanged",
+      "ok": true,
+      "detail": "0 / 0"
+    },
+    {
+      "label": "K-10 the frozen start month is unchanged",
+      "ok": true,
+      "detail": "2026-07 / 2026-07"
+    },
+    {
+      "label": "K-13 the student is archived",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "K-13 the student is active again with the same code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "K-18 the name finds nothing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "K-18 the phone finds nothing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "K-18 the payment stays (money is never deleted)",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

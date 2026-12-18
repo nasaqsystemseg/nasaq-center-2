@@ -111,7 +111,13 @@ export function PaymentsLogScreen() {
 
   const columns: Column<PaymentOperation>[] = [
     { key: 'name', header: 'اسم الطالب', render: (row) => <span className="font-semibold text-ink-strong">{row.studentName}</span> },
-    { key: 'code', header: 'الكود', width: '80px', render: (row) => <span className="num text-ink-muted">{row.studentCode}</span> },
+    {
+      key: 'code',
+      header: 'الكود',
+      width: '80px',
+      // A reused code moves the anonymised row to a negative archive code.
+      render: (row) => <span className="num text-ink-muted">{row.studentCode > 0 ? row.studentCode : '—'}</span>,
+    },
     { key: 'grade', header: 'الصف', width: '120px', render: (row) => row.gradeName ?? '—' },
     {
       key: 'kind',
@@ -321,7 +327,7 @@ export function PaymentsLogScreen() {
               <div className="border-b border-line px-4 py-2.5 text-xs font-bold text-ink-strong">البيانات الأساسية</div>
               <div className="grid grid-cols-2 gap-3 p-4 text-xs">
                 <InfoLine label="اسم الطالب" value={detail.studentName} />
-                <InfoLine label="الكود" value={String(detail.studentCode)} />
+                <InfoLine label="الكود" value={detail.studentCode > 0 ? String(detail.studentCode) : '—'} />
                 <InfoLine label="الصف" value={detail.gradeName ?? '—'} />
                 <InfoLine label="نوع العملية" value={OP_LABEL[detail.operationType] ?? detail.operationType} />
                 {detail.periodMonth && <InfoLine label="شهر الاشتراك" value={monthLabel(detail.periodMonth)} />}

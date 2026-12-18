@@ -1,3 +1,4 @@
+import { toLocalISO } from '@shared/domain/time';
 import type { DB } from '../db/connection';
 import type { SettingsService } from '../services/settings';
 import { writeLog } from '../services/logs';
@@ -20,7 +21,7 @@ const DEFAULT_GRADES = [
 
 /** Idempotent defaults required on a fresh database. Never overwrites user rows. */
 export function seedDefaults(db: DB, settings: SettingsService, options: SeedOptions = {}): void {
-  const at = (options.now ?? new Date()).toISOString();
+  const at = toLocalISO(options.now ?? new Date());
   if (options.settings !== false) settings.ensureDefaults();
 
   if (options.grades !== false) {

@@ -8,8 +8,8 @@ import { Checkbox, Radio } from '@/components/ui/toggle';
 import { EmptyState, Skeleton } from '@/components/ui/feedback';
 import { Barcode, barcodeDataUrl } from '@/components/ui/barcode';
 import { Logo } from '@/components/ui/logo';
-import { useQuery } from '@/services/api';
-import { exportBarcodePdf } from '@/services/export';
+import { useQuery, invoke } from '@/services/api';
+import { exportBarcodePdf, listPrinters, printBarcodeCards, type PrinterInfo } from '@/services/export';
 import { errorText, formatCode, today } from '@/lib/format';
 import { useAppStore } from '@/store/app';
 import type { Grade, Group, StudentListItem } from '@shared/types';
@@ -22,6 +22,12 @@ const CARD_SIZES: Record<CardSize, { label: string; width: number; height: numbe
   medium: { label: 'بطاقة متوسطة (100 × 65 mm)', width: 100, height: 65 },
   large: { label: 'بطاقة كبيرة (120 × 80 mm)', width: 120, height: 80 },
 };
+
+/** A4 with the 8mm print margins; used to fit the chosen card and columns. */
+const PRINTABLE_WIDTH_MM = 194;
+const SAVED_PRINTER_KEY = 'nasaq.print.printer';
+/** Printing every matching student in one job; above this the page count stops. */
+const PRINT_CAP = 2000;
 
 export function BarcodeScreen() {
   const toast = useAppStore((s) => s.toast);
@@ -68,13 +74,91 @@ export function BarcodeScreen() {
   }, [gradeId, groupId, search, sort]);
 
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [printBusy, setPrintBusy] = useState(false);
+  const [printers, setPrinters] = useState<PrinterInfo[]>([]);
+  const [printersLoading, setPrintersLoading] = useState(true);
+  const [printerTick, setPrinterTick] = useState(0);
+  const [printer, setPrinter] = useState(() => window.localStorage.getItem(SAVED_PRINTER_KEY) ?? '');
 
-  const buildCardsHtml = (): string | null => {
-    const items = rows;
-    if (items.length === 0) {
+  // Read the printers the computer already has (Windows spooler) so the user
+  // picks the right device instead of guessing inside the system dialog.
+  useEffect(() => {
+    let alive = true;
+    setPrintersLoading(true);
+    listPrinters()
+      .then((list) => {
+        if (!alive) return;
+        setPrinters(list);
+        // A saved printer that was uninstalled falls back to the default.
+        setPrinter((current) => (current && !list.some((p) => p.name === current) ? '' : current));
+      })
+      .catch(() => {
+        if (alive) setPrinters([]);
+      })
+      .finally(() => {
+        if (alive) setPrintersLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [printerTick]);
+
+  useEffect(() => {
+    window.localStorage.setItem(SAVED_PRINTER_KEY, printer);
+  }, [printer]);
+
+  const printerOptions = useMemo(
+    () => printers.map((p) => ({ value: p.name, label: `${p.displayName}${p.isDefault ? ' — الافتراضية' : ''}` })),
+    [printers],
+  );
+  const defaultPrinterLabel = printers.find((p) => p.isDefault)?.displayName ?? null;
+
+  /**
+   * Everything the current filter matches, not only the visible page: the
+   * print and PDF buttons used to send the 24 cards on screen.
+   */
+  const collectForPrint = async (): Promise<StudentListItem[] | null> => {
+    if (rows.length === 0) {
       toast('warning', 'لا يوجد طلاب لطباعة كروت لهم');
       return null;
     }
+    const query = {
+      q: search.trim() || undefined,
+      gradeId: gradeId ? Number(gradeId) : undefined,
+      groupId: groupId ? Number(groupId) : undefined,
+      status: 'active',
+      sort,
+      direction: 'asc',
+    };
+    const all: StudentListItem[] = [];
+    for (let pageNo = 1; all.length < PRINT_CAP; pageNo += 1) {
+      const result = await invoke<{ items: StudentListItem[]; total: number }>('students.list', {
+        ...query,
+        page: pageNo,
+        pageSize: 200,
+      });
+      all.push(...result.items);
+      if (result.items.length < 200 || all.length >= result.total) break;
+    }
+    if (all.length > PRINT_CAP) {
+      toast('warning', `العدد أكبر من الحد: ستُطبع أول ${PRINT_CAP} بطاقة`);
+    }
+    return all.slice(0, PRINT_CAP);
+  };
+
+  const printFailure = (printed: boolean, failureReason: string | null, count: number) => {
+    if (printed) {
+      toast('success', `تم إرسال ${count} بطاقة إلى الطابعة`);
+      return;
+    }
+    if (!failureReason || /cancel/i.test(failureReason)) {
+      toast('info', 'أُلغيت الطباعة');
+      return;
+    }
+    toast('warning', `لم تتم الطباعة: ${failureReason}`);
+  };
+
+  const buildCardsHtml = (items: StudentListItem[]): string => {
     const centerName = String(settings['center.name'] ?? 'نسق سنتر');
     const cards = items
       .map((student) => {
@@ -85,61 +169,59 @@ export function BarcodeScreen() {
             ${showName ? `<div class="name">${escapeHtml(student.name)}</div>` : ''}
             ${showCode ? `<div class="code">${formatCode(student.code)}</div>` : ''}
           </div>
-          ${image ? `<img src="${image}" alt="${formatCode(student.code)}" />` : ''}
+          ${image ? `<img class="barcode" src="${image}" alt="${formatCode(student.code)}" />` : ''}
           ${showCode ? `<div class="under">${formatCode(student.code)}</div>` : ''}
         </div>`;
       })
       .join('');
     const size = CARD_SIZES[cardSize];
+    // 4 columns of 86mm cards ran off the A4 edge, so the requested column
+    // count is clamped to what the paper can hold.
+    const maxColumns = Math.max(1, Math.floor((PRINTABLE_WIDTH_MM + 5) / (size.width + 5)));
+    const columnsOnPaper = Math.min(columns, maxColumns);
+    const barcodeHeight = cardSize === 'large' ? 18 : cardSize === 'medium' ? 16 : 14;
     const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8" />
       <style>
-        @page { margin: 8mm; }
+        @page { size: A4; margin: 8mm; }
         * { box-sizing: border-box; }
         body { margin: 0; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; color: #0F2350; }
-        .grid { display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: 5mm; }
-        .card { border: 1px solid #D7E1F0; border-radius: 4mm; padding: 3mm; text-align: center; page-break-inside: avoid;
-                width: ${size.width}mm; min-height: ${size.height}mm; display: flex; flex-direction: column; justify-content: space-between; }
+        .grid { display: grid; grid-template-columns: repeat(${columnsOnPaper}, minmax(0, 1fr)); gap: 5mm; }
+        .card { border: 1px solid #D7E1F0; border-radius: 4mm; padding: 3mm; text-align: center; break-inside: avoid;
+                width: 100%; max-width: ${size.width}mm; min-height: ${size.height}mm; margin: 0 auto;
+                display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
         .logo { font-size: 7pt; font-weight: 700; color: #2563EB; }
         .logo-img { max-height: 9mm; max-width: 70%; object-fit: contain; margin: 0 auto 1mm; }
         .name { font-size: 10pt; font-weight: 700; margin-top: 1mm; }
         .code { font-size: 8pt; color: #64748B; }
-        .card img { width: 100%; max-height: 18mm; object-fit: contain; }
+        .card img.barcode { height: ${barcodeHeight}mm; width: auto; max-width: 100%; object-fit: contain; }
         .under { font-size: 9pt; font-weight: 700; letter-spacing: 0.5px; }
-        @media print { .card { break-inside: avoid; } }
       </style></head><body><div class="grid">${cards}</div></body></html>`;
     return html;
   };
 
-  const printCards = () => {
-    const html = buildCardsHtml();
-    if (!html) return;
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '-10000px';
-    iframe.style.width = '210mm';
-    iframe.style.height = '297mm';
-    document.body.appendChild(iframe);
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      iframe.remove();
-      return;
+  // Owner report 8: the real print dialog comes from the main process, so the
+  // same HTML that is exported to PDF is what reaches the printer.
+  const printCards = async () => {
+    if (printBusy) return;
+    setPrintBusy(true);
+    try {
+      const items = await collectForPrint();
+      if (!items) return;
+      const result = await printBarcodeCards(buildCardsHtml(items), 'بطاقات-الطلاب', printer || null);
+      printFailure(result.printed, result.failureReason, items.length);
+    } catch (error) {
+      toast('error', errorText(error));
+    } finally {
+      setPrintBusy(false);
     }
-    doc.open();
-    doc.write(html);
-    doc.close();
-    window.setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      window.setTimeout(() => iframe.remove(), 1500);
-    }, 250);
   };
 
   const savePdf = async () => {
-    const html = buildCardsHtml();
-    if (!html) return;
     setPdfBusy(true);
     try {
-      const result = await exportBarcodePdf(html, `بطاقات-الطلاب-${today()}.pdf`);
+      const items = await collectForPrint();
+      if (!items) return;
+      const result = await exportBarcodePdf(buildCardsHtml(items), `بطاقات-الطلاب-${today()}.pdf`);
       if (!result.canceled) toast('success', 'تم حفظ ملف PDF');
     } catch (error) {
       toast('error', errorText(error));
@@ -157,7 +239,7 @@ export function BarcodeScreen() {
             <Button variant="secondary" icon={<FileText size={16} />} onClick={() => void savePdf()} loading={pdfBusy}>
               تصدير PDF
             </Button>
-            <Button icon={<Printer size={17} />} onClick={printCards}>
+            <Button icon={<Printer size={17} />} onClick={() => void printCards()} loading={printBusy}>
               طباعة
             </Button>
           </div>
@@ -334,7 +416,7 @@ export function BarcodeScreen() {
 
           <div className="flex items-center gap-1.5 text-[10px] text-success">
             <BarcodeIcon size={13} />
-            جميع الأكواد فريدة وجاهزة للاستخدام
+            الأكواد فريدة داخل كل صف وجاهزة للاستخدام
           </div>
         </div>
 
@@ -347,6 +429,39 @@ export function BarcodeScreen() {
               </h3>
             </div>
             <div className="flex flex-col gap-3 p-3">
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold text-ink-muted">
+                  <span>الطابعة</span>
+                  <button
+                    type="button"
+                    onClick={() => setPrinterTick((t) => t + 1)}
+                    aria-label="تحديث قائمة الطابعات"
+                    className="rounded px-1 text-[10px] font-semibold text-primary-700 hover:underline"
+                  >
+                    تحديث
+                  </button>
+                </div>
+                <Select
+                  compact
+                  value={printer}
+                  onChange={(e) => setPrinter(e.target.value)}
+                  options={printerOptions}
+                  placeholder={
+                    printersLoading
+                      ? 'جارٍ قراءة الطابعات...'
+                      : defaultPrinterLabel
+                        ? `الافتراضية (${defaultPrinterLabel})`
+                        : 'الطابعة الافتراضية'
+                  }
+                />
+                <div className="mt-1 text-[10px] text-ink-muted">
+                  {printersLoading
+                    ? 'جارٍ قراءة الطابعات المثبتة...'
+                    : printers.length === 0
+                      ? 'لا توجد طابعات مثبتة على هذا الجهاز. ستظهر نافذة الطباعة لاختيار طابعة عند الطباعة.'
+                      : `عدد الطابعات المثبتة: ${printers.length}. تُطبع كل نتائج البحث، وليس الصفحة الظاهرة فقط.`}
+                </div>
+              </div>
               <div>
                 <div className="mb-1.5 text-[10px] font-semibold text-ink-muted">حجم الباركود</div>
                 <div className="flex gap-2">
@@ -397,7 +512,7 @@ export function BarcodeScreen() {
               </div>
               {showCode && <div className="num mt-1 text-xs font-bold text-ink-strong">{rows[0]?.code ?? 1001}</div>}
             </div>
-            <Button fullWidth className="mt-3" icon={<Printer size={16} />} onClick={printCards}>
+            <Button fullWidth className="mt-3" icon={<Printer size={16} />} onClick={() => void printCards()} loading={printBusy}>
               طباعة كارت كامل
             </Button>
           </Card>

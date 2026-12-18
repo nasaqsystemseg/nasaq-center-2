@@ -5,7 +5,6 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Download,
   FileSpreadsheet,
   FileText,
   Info,
@@ -228,16 +227,9 @@ export function ArchiveScreen() {
           <div className="flex items-center gap-2">
             <Button variant="secondary" icon={<ChevronRight size={16} />} onClick={() => shiftMonth(-1)} aria-label="الشهر السابق" />
             <div className="w-[150px]">
-              <Select compact value={month} onChange={(e) => { setMonth(e.target.value); setDate(`${e.target.value}-01`); }} options={monthOptions} aria-label="الشهر" />
+              <Select compact value={month} onChange={(e) => { setMonth(e.target.value); setDate(`${e.target.value}-01`); }} options={monthOptions} aria-label="الشهر" data-testid="archive-month" />
             </div>
             <Button variant="secondary" icon={<ChevronLeft size={16} />} onClick={() => shiftMonth(1)} aria-label="الشهر التالي" />
-            <Button
-              variant="secondary"
-              icon={<Download size={16} />}
-              onClick={() => toast('info', 'سيتم تجهيز ملف التصدير بعد ربط التقارير')}
-            >
-              تصدير
-            </Button>
           </div>
         }
       />
@@ -272,7 +264,7 @@ export function ArchiveScreen() {
                       <span className={`h-2 w-2 rounded-full ${meta.dot}`} data-testid="archive-day-dot" />
                       <span className="text-[10px] font-semibold text-ink-muted">{item.sessions} حصص</span>
                       {item.hasNotes && (
-                        <span data-testid="archive-day-notes" title="ملاحظات على تسجيلات اليوم">
+                        <span data-testid="archive-day-notes" title="ملاحظة حصة مسجلة في هذا اليوم">
                           <FileText size={13} className="text-ink-muted" />
                         </span>
                       )}
@@ -359,6 +351,12 @@ export function ArchiveScreen() {
                     <div>
                       <div className="text-xs font-bold text-ink-strong">تفاصيل {activeSession.groupName}</div>
                       <div className="num text-[10px] text-ink-muted">{formatTime12(activeSession.startTime)} - {formatTime12(activeSession.endTime)}</div>
+                      {activeSession.notes && (
+                        <div className="mt-1 flex max-w-[520px] items-start gap-1.5 rounded-[8px] bg-primary-50/70 px-2 py-1 text-[11px] text-primary-700" data-testid="archive-session-note">
+                          <FileText size={13} className="mt-0.5 shrink-0" />
+                          <span className="break-words">ملاحظة الحصة: {activeSession.notes}</span>
+                        </div>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Tabs

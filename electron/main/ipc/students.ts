@@ -14,6 +14,10 @@ import {
   moveStudentsToGroup,
   findStudentByCode,
   getStudentRow,
+  deleteStudent,
+  groupRoster,
+  resetStudentCodeSequence,
+  renumberStudentCodes,
 } from '../services/students';
 import { listGroups, getGroup, createGroup, updateGroup, archiveGroup, generateSessionsForRange, ensureSessionsForDate } from '../services/groups';
 import {
@@ -23,9 +27,11 @@ import {
   startSession,
   endSession,
   cancelSession,
+  reopenSession,
   cancelSessionsForDate,
   createExtraSession,
   listSessionEdits,
+  setSessionNotes,
 } from '../services/sessions';
 import {
   getSessionStudentCard,
@@ -48,6 +54,7 @@ import {
 } from '../services/studentImport';
 import { assertPhotoInput, isValidStoredPhoto, readStudentPhotoDataUrl, removeStudentPhoto, storePhotoFile } from '../services/studentPhotos';
 import { normalizePhotoToPng } from '../services/photoImage';
+import { groupMonthSheet } from '../services/groupSheet';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -134,9 +141,18 @@ export function registerStudentHandlers(
     permission: 'page.students',
     handler: (ctx, input) => {
       const grades = listGrades(ctx.db).map((g) => ({ id: g.id, shortName: g.shortName }));
-      const result = listStudents(ctx.db, ctx.settings, input ?? {}, ctx.now(), grades);
       const money = hasPermission(ctx.db, ctx.user, 'money_view');
       const phone = hasPermission(ctx.db, ctx.user, 'phone_view');
+      // QA-ADV SEC-09: the renderer's `canSearchPhone` flag is a hint, never a
+      // permission — a payload cannot turn on phone search without `phone_view`.
+      const result = listStudents(
+        ctx.db,
+        ctx.settings,
+        { ...(input ?? {}), canSearchPhone: phone },
+        ctx.now(),
+        grades,
+        { maskExempt: !money },
+      );
       return {
         ...result,
         items: result.items.map((s) => redactStudentItem(s, money, phone)),
@@ -145,13 +161,18 @@ export function registerStudentHandlers(
   });
 
   registry.add('students.get', {
-    input: z.object({ id: z.number().int().positive().optional(), code: z.number().int().positive().optional() }),
+    input: z.object({
+      id: z.number().int().positive().optional(),
+      code: z.number().int().positive().optional(),
+      /** Codes repeat per grade, so a caller that knows the grade must say it. */
+      gradeId: z.number().int().positive().optional(),
+    }),
     output: unknownOutput,
     permission: 'page.students',
     handler: (ctx, input) => {
       let id = input.id;
       if (id == null && input.code != null) {
-        const row = findStudentByCode(ctx.db, input.code);
+        const row = findStudentByCode(ctx.db, input.code, input.gradeId ?? null);
         if (!row) throw new Error('NOT_FOUND:student');
         id = row.id;
       }
@@ -301,6 +322,49 @@ export function registerStudentHandlers(
     },
   });
 
+  // Owner report 5: the admin's permanent delete. Keeps the money rows (see
+  // `deleteStudent`) and removes the student from every list and search.
+  registry.add('students.delete', {
+    input: z.object({
+      id: z.number().int().positive(),
+      reason: z.string().min(3).max(500),
+      confirmCode: z.union([z.number().int(), z.string().max(20)]).optional(),
+    }),
+    output: unknownOutput,
+    permission: 'students.delete',
+    write: true,
+    handler: (ctx, input) => {
+      const photo = ctx.db.prepare('SELECT photo_path FROM students WHERE id=?').get(input.id) as
+        | { photo_path: string | null }
+        | undefined;
+      const result = deleteStudent(ctx.db, ctx.user!, input.id, input, ctx.now());
+      if (photo?.photo_path) removeStudentPhoto(ctx.paths.userData, photo.photo_path);
+      return result;
+    },
+  });
+
+  // Owner report 3: who is inside this group right now.
+  registry.add('groups.roster', {
+    input: idInput,
+    output: unknownOutput,
+    permission: 'page.groups',
+    readOnlyAllowed: true,
+    handler: (ctx, input) => groupRoster(ctx.db, ctx.settings, input.id, ctx.now()),
+  });
+
+  // Owner request: one printable monthly attendance sheet per group.
+  registry.add('groups.monthSheet', {
+    input: z.object({ id: z.number().int().positive(), month: monthKey }),
+    output: unknownOutput,
+    permission: 'page.groups',
+    readOnlyAllowed: true,
+    handler: (ctx, input) => {
+      const sheet = groupMonthSheet(ctx.db, input.id, input.month);
+      if (hasPermission(ctx.db, ctx.user, 'phone_view')) return sheet;
+      return { ...sheet, rows: sheet.rows.map((row) => ({ ...row, phone: null })) };
+    },
+  });
+
   // N-15: change «بداية الاشتراك» before the first payment (admin + reason).
   registry.add('students.setBillingStart', {
     input: z.object({
@@ -345,6 +409,24 @@ export function registerStudentHandlers(
     write: true,
     handler: (ctx, input) =>
       moveStudentsToGroup(ctx.db, ctx.user!, input.ids, input.groupId, ctx.now(), input.overrideCapacity ?? false),
+  });
+
+  // Owner report 4: apply the start number to future students, and (separately,
+  // as an explicit admin action) move the existing students onto the pattern.
+  registry.add('students.resetCodeSequence', {
+    input: z.object({}).optional(),
+    output: unknownOutput,
+    permission: 'settings.manage',
+    write: true,
+    handler: (ctx) => resetStudentCodeSequence(ctx.db, ctx.settings, ctx.user!, ctx.now()),
+  });
+
+  registry.add('students.renumberCodes', {
+    input: z.object({}).optional(),
+    output: unknownOutput,
+    permission: 'settings.manage',
+    write: true,
+    handler: (ctx) => renumberStudentCodes(ctx.db, ctx.settings, ctx.user!, ctx.now()),
   });
 
   registry.add('groups.list', {
@@ -475,6 +557,14 @@ export function registerStudentHandlers(
     handler: (ctx, input) => cancelSession(ctx.db, ctx.user!, input.id, input.reason, ctx.now()),
   });
 
+  registry.add('sessions.reopen', {
+    input: z.object({ id: z.number().int().positive(), reason: z.string().min(3).max(500) }),
+    output: unknownOutput,
+    permission: 'settings.manage',
+    write: true,
+    handler: (ctx, input) => reopenSession(ctx.db, ctx.user!, input.id, input.reason, ctx.now()),
+  });
+
   registry.add('sessions.cancelDay', {
     input: z.object({ date: dateOnly, reason: z.string().min(3).max(500) }),
     output: unknownOutput,
@@ -495,6 +585,14 @@ export function registerStudentHandlers(
     permission: 'attendance.register',
     write: true,
     handler: (ctx, input) => createExtraSession(ctx.db, ctx.user!, input, ctx.now()),
+  });
+
+  registry.add('sessions.setNotes', {
+    input: z.object({ id: z.number().int().positive(), notes: z.string().max(1000).nullable() }),
+    output: unknownOutput,
+    permission: 'attendance.register',
+    write: true,
+    handler: (ctx, input) => setSessionNotes(ctx.db, ctx.user!, input.id, input.notes, ctx.now()),
   });
 
   registry.add('sessions.edits', {

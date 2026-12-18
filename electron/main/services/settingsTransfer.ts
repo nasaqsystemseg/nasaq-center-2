@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { DB } from '../db/connection';
 import { writeLog } from './logs';
 import { LOCKED_SETTINGS, SETTINGS, type SettingsMap, type SettingsService } from './settings';
+import { toLocalISO } from '@shared/domain/time';
 
 /**
  * Settings transfer (T-114 / SPEC 8.13).
@@ -68,7 +69,7 @@ export function exportSettings(settings: SettingsService, now: Date): SettingsEx
   return {
     format: SETTINGS_FILE_FORMAT,
     version: SETTINGS_FILE_VERSION,
-    exportedAt: now.toISOString(),
+    exportedAt: toLocalISO(now),
     centerName: String(current['center.name'] ?? ''),
     settings: out,
   };
@@ -171,7 +172,7 @@ export function importSettings(
         changes: changes.map((entry) => ({ key: entry.key, label: entry.label, before: entry.before, after: entry.after })),
       },
       userId,
-      at: now.toISOString(),
+      at: toLocalISO(now),
     });
   })();
 

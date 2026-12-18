@@ -10,6 +10,10 @@ export interface PaymentRow {
   sessionsCount: number | null;
   amountCents: number;
   status: 'active' | 'cancelled';
+  /** What the month cost when this row was written (snapshot). */
+  listPriceCents?: number | null;
+  /** Proration ratio of this row in basis points (10000 = a full month). */
+  ratioBp?: number | null;
 }
 
 export interface ExemptionRow {
@@ -59,6 +63,11 @@ export interface PaymentStatus {
   exemptionPercent: number;
   paidMonths: string[];
   balanceSessions: number | null;
+  /**
+   * Money already recorded per month (`YYYY-MM`). A month is «paid» only when
+   * this covers the month price, so a partial payment keeps the rest due.
+   */
+  paidByMonth: Record<string, number>;
 }
 
 function activePayments(payments: PaymentRow[]): PaymentRow[] {
@@ -138,7 +147,6 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
   const startMonth = input.billingStartMonth && input.billingStartMonth !== '' ? input.billingStartMonth : firstDueMonth(input.registeredAt, input.startAfterDay);
   const startRatioBp = input.startMonthRatioBp ?? 10000;
   const payments = activePayments(input.payments);
-  const paidSet = new Set(payments.map((p) => p.periodMonth).filter((m): m is string => !!m));
 
   if (input.mode === 'per_session') {
     const paidSessions = payments.reduce((acc, p) => acc + (p.sessionsCount ?? 0), 0);
@@ -164,30 +172,69 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
       exemptionPercent: percent,
       paidMonths: [],
       balanceSessions: balance,
+      paidByMonth: {},
     };
   }
 
-  const monthPayments = payments.filter((p) => p.periodMonth === nowMonth);
-  const amountPaidCents = monthPayments.reduce((acc, p) => acc + p.amountCents, 0);
+  // Money recorded per month. A month is only «paid» when the sum covers its
+  // price, so a partial payment leaves the remainder due (owner report 1).
+  const paidByMonth: Record<string, number> = {};
+  for (const payment of payments) {
+    if (!payment.periodMonth) continue;
+    paidByMonth[payment.periodMonth] = (paidByMonth[payment.periodMonth] ?? 0) + payment.amountCents;
+  }
+  const monthPrice = (month: string): { price: number; percent: number; exempt: boolean } => {
+    const exemption = exemptionForMonth(input.exemptions, month);
+    if (exemption?.type === 'full') return { price: 0, percent: 100, exempt: true };
+    const percent = exemption?.type === 'percent' ? (exemption.percent ?? 0) : 0;
+    // N-15: the first month may be prorated; the exemption applies after that.
+    const base =
+      month === startMonth && input.startMonthAmountCents != null ? input.startMonthAmountCents : input.subscriptionPriceCents;
+    return { price: applyPercent(base, percent), percent, exempt: false };
+  };
+  const isCovered = (month: string): boolean => {
+    const { price, percent, exempt } = monthPrice(month);
+    if (exempt) return false;
+    const monthRows = payments.filter((payment) => payment.periodMonth === month);
+    if (monthRows.length === 0) return false;
+    const recorded = monthRows.reduce((acc, payment) => acc + payment.amountCents, 0);
+    if (recorded <= 0) return false;
+    if (recorded >= price) return true;
+    // B-D: a month is settled when the SUM of its rows reaches the price that
+    // was recorded when they were written (the largest snapshot among them),
+    // so two partial payments followed by a price rise leave no phantom debt.
+    const snapshot = monthRows.reduce((max, payment) => {
+      if (payment.listPriceCents == null) return max;
+      const expected = Math.round((payment.listPriceCents * (payment.ratioBp ?? 10000)) / 10000);
+      return Math.max(max, applyPercent(expected, percent));
+    }, 0);
+    return snapshot > 0 && recorded >= snapshot;
+  };
+  const coveredMonths = [...Object.keys(paidByMonth)].filter(isCovered).sort();
+
+  const currentPrice = monthPrice(nowMonth);
+  const amountPaidCents = paidByMonth[nowMonth] ?? 0;
 
   if (nowMonth < startMonth) {
+    // N-11/§4.1: «غير مستحق بعد» — never shown as paid. A prepaid first month
+    // is paid, because the money for it is already recorded.
+    const prepaid = isCovered(startMonth);
     return {
-      // N-11/§4.1: «غير مستحق بعد» — never shown as paid, not even to the secretary.
-      state: 'not_due',
-      stateForSecretary: 'not_due',
+      state: prepaid ? 'paid' : 'not_due',
+      stateForSecretary: prepaid ? 'paid' : 'not_due',
       periodMonth: nowMonth,
       startMonth,
       startMonthRatioBp: startRatioBp,
       amountDueCents: 0,
       amountPaidCents,
-      exemptionPercent: 0,
-      paidMonths: [...paidSet].sort(),
+      exemptionPercent: currentPrice.percent,
+      paidMonths: coveredMonths,
       balanceSessions: null,
+      paidByMonth,
     };
   }
 
-  const exemption = exemptionForMonth(input.exemptions, nowMonth);
-  if (exemption?.type === 'full') {
+  if (currentPrice.exempt) {
     return {
       state: 'exempt',
       stateForSecretary: 'paid',
@@ -197,18 +244,13 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
       amountDueCents: 0,
       amountPaidCents,
       exemptionPercent: 100,
-      paidMonths: [...paidSet].sort(),
+      paidMonths: coveredMonths,
       balanceSessions: null,
+      paidByMonth,
     };
   }
 
-  const percent = exemption?.type === 'percent' ? (exemption.percent ?? 0) : 0;
-  // N-15: the first month may be prorated; the exemption applies after that.
-  const monthPrice =
-    nowMonth === startMonth && input.startMonthAmountCents != null ? input.startMonthAmountCents : input.subscriptionPriceCents;
-  const price = applyPercent(monthPrice, percent);
-
-  if (paidSet.has(nowMonth)) {
+  if (isCovered(nowMonth)) {
     return {
       state: 'paid',
       stateForSecretary: 'paid',
@@ -217,9 +259,10 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
       startMonthRatioBp: startRatioBp,
       amountDueCents: 0,
       amountPaidCents,
-      exemptionPercent: percent,
-      paidMonths: [...paidSet].sort(),
+      exemptionPercent: currentPrice.percent,
+      paidMonths: coveredMonths,
       balanceSessions: null,
+      paidByMonth,
     };
   }
 
@@ -236,11 +279,13 @@ export function getPaymentStatus(input: PaymentStatusInput): PaymentStatus {
     periodMonth: nowMonth,
     startMonth,
     startMonthRatioBp: startRatioBp,
-    amountDueCents: price,
+    // Only the uncovered part of the month is still owed.
+    amountDueCents: Math.max(0, currentPrice.price - amountPaidCents),
     amountPaidCents,
-    exemptionPercent: percent,
-    paidMonths: [...paidSet].sort(),
+    exemptionPercent: currentPrice.percent,
+    paidMonths: coveredMonths,
     balanceSessions: null,
+    paidByMonth,
   };
 }
 
